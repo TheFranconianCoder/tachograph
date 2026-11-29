@@ -47,8 +47,10 @@
     }
 </script>
 
-{#if newest.length > 0}
-    <div class="operation-strip">
+<div class="operation-strip">
+    {#if newest.length === 0}
+        <p class="operation-empty faint mono">No Git operations yet.</p>
+    {:else}
         {#each newest as operation (operation.id)}
             <div class="operation-row">
                 <div class="operation-line">
@@ -77,12 +79,11 @@
                         </button>
                     {/if}
                 </div>
-                {#if operation.output}
-                    <details class="operation-output">
-                        <summary>Output</summary>
-                        <pre class="mono">{operation.output}</pre>
-                    </details>
-                {/if}
+                <div class="operation-output">
+                    <span class="operation-output__label faint mono">Output</span>
+                    <pre class="mono" class:faint={!operation.output}>{operation.output ||
+                        (terminalStates.has(operation.state) ? 'No output.' : 'Waiting for output…')}</pre>
+                </div>
                 {#if operation.removedRefs && operation.removedRefs.length > 0}
                     <p class="removed mono faint">
                         removed {operation.removedRefs.join(', ')}
@@ -90,19 +91,27 @@
                 {/if}
             </div>
         {/each}
-    </div>
-{/if}
+    {/if}
+</div>
 
 <style>
     .operation-strip {
         display: flex;
         flex-direction: column;
         gap: 6px;
+        height: 210px;
         margin-bottom: 12px;
         padding: 8px 10px;
+        overflow-y: auto;
+        scrollbar-gutter: stable;
         border: 1px solid var(--line);
         border-radius: var(--radius-sm);
         background: var(--bg);
+    }
+
+    .operation-empty {
+        margin: 0;
+        font-size: 10px;
     }
 
     .operation-row {
@@ -144,15 +153,21 @@
         color: var(--info);
     }
 
-    .operation-output summary {
-        color: var(--faint);
+    .operation-output {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .operation-output__label {
         font-size: 9.5px;
-        cursor: pointer;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
     }
 
     .operation-output pre {
-        max-height: 160px;
-        margin: 4px 0 0;
+        height: 64px;
+        margin: 0;
         overflow: auto;
         font-size: 9.5px;
         white-space: pre-wrap;
