@@ -7,8 +7,8 @@
 **Scope:** product direction and milestone plan; M2, M3, the automatic lifecycle path, M4a, M4b,
 M4c, M4d, M4e, M4f, M5 (recovery) and the project Git workflow (changes, graph, compare, sync,
 squash and combine) are implemented. M6 (productization) is current: auto-registration, worktree
-patterns, autostart and the v0.1.0 release tooling are done; onboarding, native installers and the
-optional backup remain.
+patterns, autostart and the release tooling (five binaries plus SHA256SUMS) are done; onboarding,
+native installers and the optional backup remain.
 
 ---
 

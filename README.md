@@ -16,11 +16,12 @@ A tachograph records a journey continuously, without gaps, on a physical chart. 
 same for Git worktrees: it records the states between commits, keeps them out of the project's Git
 graph, and gives every worktree its own timeline.
 
-> **Status:** **v0.1.0 — first release** — every worktree has a snapshot timeline with a file filter,
-> a colored per-file diff, snapshot revert and snapshot labels, recorded by watchexec
+> **Status:** **v1.1.0 — current release** — every worktree has a snapshot timeline with a file
+> filter, a colored per-file diff, snapshot revert and snapshot labels, recorded by watchexec
 > events with an adaptive poll fallback. The project Git drawer adds changes, staging, commits, a
 > commit graph, branch comparison, fetch/pull/push, squash merge and tip-commit combine. Release
-> binaries are built for Linux, macOS and Windows.
+> binaries are built for Linux, macOS and Windows. The architecture and the Git workflow are
+> documented in [`docs/`](docs/README.md).
 
 ---
 
@@ -61,7 +62,7 @@ SHA256SUMS
 Linux and macOS:
 
 ```bash
-curl -LO https://github.com/TheFranconianCoder/tachograph/releases/download/v0.1.0/tachograph-linux-amd64
+curl -LO https://github.com/TheFranconianCoder/tachograph/releases/download/v1.1.0/tachograph-linux-amd64
 chmod +x tachograph-linux-amd64
 install -m 755 tachograph-linux-amd64 ~/.local/bin/tachograph
 tachograph

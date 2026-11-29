@@ -45,7 +45,7 @@ Ask the user for `MAJOR.MINOR.PATCH` unless they already gave one. If they did n
 the commit subjects (Conventional Commits): a breaking change → major, any `feat` → minor, otherwise
 patch. State the proposal; do not publish a version the user has not confirmed.
 
-The first release is `0.1.0`.
+The first release was `0.1.0`; later versions follow Conventional Commits and the existing tags.
 
 ### 3. Write the notes
 
@@ -72,7 +72,7 @@ plain "release it" authorizes step 4.
 ### 4. Publish
 
 ```bash
-.opencode/skills/release/scripts/release.sh 0.1.0
+.opencode/skills/release/scripts/release.sh X.Y.Z
 ```
 
 The script re-runs the preflight, builds the PWA, cross-builds
@@ -83,8 +83,8 @@ The script re-runs the preflight, builds the PWA, cross-builds
 - `dist/tachograph-darwin-arm64`
 - `dist/tachograph-windows-amd64.exe`
 
-plus `dist/SHA256SUMS`, stamps `v0.1.0`, the commit and the build time into `internal/version` via
-`-ldflags`, verifies the binary reports the tag, and runs `gh release create v0.1.0` with the tag
+plus `dist/SHA256SUMS`, stamps `vX.Y.Z`, the commit and the build time into `internal/version` via
+`-ldflags`, verifies the binary reports the tag, and runs `gh release create vX.Y.Z` with the tag
 pointing at `HEAD`. On success it deletes `.release/` and mirrors the tag locally; on failure it
 keeps the notes so the same version can be retried.
 
@@ -93,7 +93,7 @@ There are **no GitHub workflows**: the release is built and published from the d
 ### 5. Verify
 
 ```bash
-gh release view v0.1.0
+gh release view vX.Y.Z
 ```
 
 Report the release URL and the asset list to the user.

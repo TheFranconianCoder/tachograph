@@ -32,7 +32,7 @@ here; the rationale for a rule belongs in an ADR.
 
 ## Current state
 
-`v0.1.0` is the first release, and the feature set is complete for it:
+The current release is `v1.1.0`, with the following feature set:
 
 - **Recording.** Every worktree gets a timeline of snapshots. `watchexec` triggers on change when it
   is installed; an adaptive poll is the fallback and the liveness check. A linked worktree that
