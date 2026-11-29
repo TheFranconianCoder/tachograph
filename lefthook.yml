@@ -6,4 +6,15 @@ pre-commit:
     audit:
       glob: "go.{mod,sum}"
       run: task audit
+    format:go:
+      glob: "*.go"
+      run: task format
       stage_fixed: true
+    check:web:
+      glob: "web/**/*.{ts,svelte,js,json}"
+      run: task web:check
+
+pre-push:
+  commands:
+    check:
+      run: task check

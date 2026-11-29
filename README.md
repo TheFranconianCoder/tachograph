@@ -96,6 +96,7 @@ three renderers.
 task build          # build the UI and the static binary
 task run            # tray + local service, opens the UI
 task run:headless   # service only, no tray, no browser
+task check          # format check, vet, Go tests, web type check
 task audit          # SBOM, vulnerability and license scan
 task hooks          # install the lefthook Git hooks
 ```

@@ -25,6 +25,7 @@ import (
 	"github.com/TheFranconianCoder/tachograph/internal/history"
 	"github.com/TheFranconianCoder/tachograph/internal/lifecycle"
 	"github.com/TheFranconianCoder/tachograph/internal/recorder"
+	"github.com/TheFranconianCoder/tachograph/internal/shellenv"
 	"github.com/TheFranconianCoder/tachograph/internal/snapshotgate"
 	"github.com/TheFranconianCoder/tachograph/internal/stream"
 	"github.com/TheFranconianCoder/tachograph/internal/version"
@@ -89,10 +90,24 @@ type App struct {
 	once    sync.Once
 }
 
+// shellEnvOptOut disables the login-shell PATH lookup when set to 0, false, no or off.
+const shellEnvOptOut = "TACHOGRAPH_SHELL_ENV"
+
 // New creates an app from an already loaded configuration.
 func New(cfg Config, cfgPath string, opts Options, log *slog.Logger) (*App, error) {
 	if log == nil {
 		log = slog.Default()
+	}
+
+	// Take the PATH of the login shell before resolving any tool. Git hooks run
+	// lefthook, which runs task, which runs go and pnpm; a launcher start has none of
+	// those on its PATH even though a terminal has (see ADR 0003).
+	if path, ok := shellenv.Resolve(shellEnvOptOut); ok && path != os.Getenv("PATH") {
+		if err := os.Setenv("PATH", path); err != nil {
+			log.Warn("cannot adopt the login shell PATH", "err", err)
+		} else {
+			log.Info("PATH adopted from the login shell", "path", path)
+		}
 	}
 
 	historyRoot := cfg.History.Root

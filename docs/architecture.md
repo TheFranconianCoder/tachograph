@@ -59,8 +59,9 @@ host, the app logs a warning and keeps serving.
 
 ### Startup sequence
 
-1. `app.New` loads the config, resolves the history root, the diff renderer, the Git engine, and the
-   watcher binary.
+1. `app.New` adopts the login shell's `PATH` (ADR 0003) and then loads the config, resolves the
+   history root, the diff renderer, the Git engine, and the watcher binary. The adopt step is what
+   lets a launcher-started app run Git hooks and find mise-managed tools.
 2. It creates the snapshot gate, the recorder supervisor, the Git operation manager, and the SSE hub.
 3. `Run` writes a default config when none exists, reconciles the autostart entry, and binds
    `127.0.0.1:<server.port>`.
@@ -234,8 +235,34 @@ half-finished index, checkout, pull, or squash. Fetch and push only move refs an
 
 ---
 
+## Quality gates
+
+`task check` is the definition of done: the Go format check, `go vet`, `go test ./...` and
+`task web:check` (Svelte and TypeScript types). The PWA has no unit-test suite yet; a behavior that
+belongs to the frontend is verified by the type check and by the Go API tests that back it.
+
+| Gate | Command | What it proves |
+| --- | --- | --- |
+| Format | `task format:check` | Every Go file is `gofmt`-clean (`task format` rewrites) |
+| Vet | `go vet ./...` | Standard-analysis findings |
+| Tests | `go test ./...` | Discovery, history, recorder, Git flow, diff rendering and the API |
+| Web check | `task web:check` | Svelte and TypeScript types |
+| Supply chain | `task audit` | CycloneDX SBOM (syft), vulnerabilities (grype), licenses (grant) |
+
+`task audit` fails on high and critical vulnerabilities (`.grype.yaml`) and on a license outside
+`.grant.yaml`. The tool versions are pinned in `mise.toml`; `mise install` provisions them.
+`task hooks` installs the lefthook hooks: pre-commit formats and vets Go files, type-checks the web
+app and audits a changed `go.mod`/`go.sum`; pre-push runs `task check`.
+
+Releases are cut from `main` with the `release` skill; the version is stamped into
+`internal/version` at build time. Nothing is committed and no tag is moved by the release.
+
 ## Related documentation
 
 - [Recording and history](recording.md) — snapshots, initialization, timeline, revert, retention.
 - [Git integration](git-integration.md) — exact CLI invocations, validation, and safety.
 - [Product plan](plans/tachograph.md) — milestones and product direction.
+- [ADR 0001](adr/0001-immutable-initialization-prefix.md) — the immutable initialization prefix.
+- [ADR 0002](adr/0002-git-workflow-safety.md) — the Git workflow safety boundaries.
+- [ADR 0003](adr/0003-the-app-inherits-the-login-shell-path.md) — the login-shell PATH.
+- [AGENTS.md](../AGENTS.md) — orientation, non-goals and the working agreements.

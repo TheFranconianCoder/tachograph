@@ -96,9 +96,22 @@ tasks:
     desc: Format Go code
     cmd: gofmt -w .
 
+  format:check:
+    desc: Fail when a Go file is not gofmt-clean
+    cmds:
+      - test -z "$(gofmt -l .)" || { gofmt -l .; echo "run task format"; exit 1; }
+
   test:
     desc: Run the Go tests
     cmd: go test ./...
+
+  check:
+    desc: Run the full quality gate (format, vet, tests, web check)
+    cmds:
+      - task: format:check
+      - go vet ./...
+      - task: test
+      - task: web:check
 
   audit:
     desc: Supply-chain scan (SBOM + vulnerabilities + licenses)

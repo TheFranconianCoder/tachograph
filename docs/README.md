@@ -2,7 +2,8 @@
 
 These documents describe how Tachograph works: the local Go service, the Git-backed recorder, the
 worktree model, the timeline and Git workflow, and the embedded PWA. They complement the
-[README](../README.md), which is the short overview and quick start.
+[README](../README.md), which is the short overview and quick start, and [AGENTS.md](../AGENTS.md),
+which owns orientation and the working agreements.
 
 ## Document map
 
@@ -13,6 +14,7 @@ worktree model, the timeline and Git workflow, and the embedded PWA. They comple
 | [Git integration](git-integration.md) | Project and history repositories, exact Git commands, ref and path validation, diff rendering, locking, credentials |
 | [ADR 0001](adr/0001-immutable-initialization-prefix.md) | Why the initialization prefix is immutable during compaction |
 | [ADR 0002](adr/0002-git-workflow-safety.md) | Safety boundaries for the project Git workflow |
+| [ADR 0003](adr/0003-the-app-inherits-the-login-shell-path.md) | Why the app takes its PATH from the login shell |
 | [Product plan](plans/tachograph.md) | Product direction, milestones, and the implemented scope |
 
 ## Reading paths
@@ -27,6 +29,9 @@ worktree model, the timeline and Git workflow, and the embedded PWA. They comple
   implementation detail.
 - **Working on the API or UI:** read [Architecture](architecture.md) first. It describes the status
   document, the SSE connection, URL-backed views, and the loopback guard.
+- **Working on startup, hooks or tool discovery:** read [Architecture](architecture.md) and
+  [ADR 0003](adr/0003-the-app-inherits-the-login-shell-path.md). A launcher-started app depends on
+  the login-shell PATH for Git hooks and optional tools.
 
 ## Conventions
 
@@ -34,6 +39,9 @@ worktree model, the timeline and Git workflow, and the embedded PWA. They comple
 - Behavior is described from the current implementation, not from a future roadmap.
 - Code references point at the files that own a behavior. When behavior changes, update the matching
   document in the same change.
+- **A decision changes the document that owns it, before the code.** Orientation and the working
+  agreements live in [AGENTS.md](../AGENTS.md); behavior lives in this directory; rationale lives in
+  an ADR under `adr/`.
 - Git commands are shown as examples with placeholders such as `<worktree>` and `<hash>`. Tachograph
   always invokes Git with an argument array, never through a shell string.
 - "Project repository" means the user's real Git repository. "History repository" means Tachograph's

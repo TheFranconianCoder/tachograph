@@ -256,7 +256,9 @@ func TestManagerWithRealWatchexec(t *testing.T) {
 		if path != worktree {
 			t.Fatalf("change path = %q, want %q", path, worktree)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(15 * time.Second):
+		// The suite runs several Git-heavy tests in parallel; a real watchexec can take
+		// longer than the debounce under that load. The wait is a ceiling, not a target.
 		t.Fatal("watchexec did not report the change")
 	}
 }
