@@ -1,0 +1,433 @@
+# Git integration
+
+Tachograph uses the installed **Git CLI** for every repository operation. It does not link a Git
+library and does not reimplement Git semantics. The command line is never built as a shell string:
+program and arguments are passed as an array to `exec.CommandContext`, so shell injection is not
+possible and cancellation kills the Git process.
+
+This document describes the exact interaction. For the recorder's data model, see
+[Recording and history](recording.md). For the process around it, see [Architecture](architecture.md).
+
+---
+
+## Two separate repositories
+
+### The project repository
+
+This is the user's real repository. Tachograph reads and writes it only through `internal/gitflow`:
+changes, staging, commits, merges, sync, tags, worktree removal, and branch removal.
+
+### The history repository
+
+This is Tachograph's own repository below the history root. It stores snapshots and is written only
+by `internal/history`, including compaction.
+
+The two are connected by a linked-worktree placeholder that points its `core.worktree` at the real
+worktree. The project repository never receives snapshot commits, snapshot branches, or snapshot
+reflog entries.
+
+---
+
+## Invocation conventions
+
+The repository wrappers use the same shape (the lightweight discovery and status probes use a
+smaller variant):
+
+```text
+git -c log.showSignature=false -C <directory> <subcommand> <arguments...>
+```
+
+`-C` is used instead of changing the process working directory, so concurrent Git processes can run
+in different repositories without interfering with each other. `log.showSignature=false` keeps
+signature verification text out of machine-readable output; signatures are read explicitly with the
+`%G?` format placeholder.
+
+The wrappers differ slightly by package:
+
+| Package | Additional environment / options |
+| --- | --- |
+| `internal/history` | `-c log.showSignature=false`, `-C`; optional date environment for compaction. |
+| `internal/gitflow` | `LC_ALL=C`, `GIT_TERMINAL_PROMPT=0`; reads prepend `--no-optional-locks`. |
+| `internal/diffview` | `LC_ALL=C`, `GIT_TERMINAL_PROMPT=0`, `GIT_OPTIONAL_LOCKS=0`. |
+| `internal/discovery` | Plain `git -C <directory>`; read-only probes. |
+| `internal/app/dirty.go` | `git --no-optional-locks -C <path> status ...`; five-second timeout. |
+
+Properties shared by the wrappers:
+
+- stdout and stderr are captured separately.
+- A non-zero exit is an error that includes the subcommand and Git's stderr.
+- Exit code 1 is treated as a normal answer for probes such as `diff --quiet`, `show-ref --verify
+  --quiet`, `ls-files -u`, and `diff --no-index`.
+- Commands run under a context, so a timeout or shutdown kills the process.
+- Read-only probes use `--no-optional-locks` or `GIT_OPTIONAL_LOCKS=0` so a background read does not
+  refresh the index and compete with the user's Git commands.
+- Machine-readable formats are preferred: NUL separators (`-z`), `--porcelain=v2`, and
+  NUL-delimited `--format` strings. Localized human output is never parsed.
+
+`gitcmd.ShouldLog` classifies durable writes for `--debug` logging. `git add` is deliberately silent
+because it runs on every poll; the commit is the effective write.
+
+---
+
+## History store commands
+
+### Creating the store
+
+```bash
+git init -b main
+git config extensions.worktreeConfig true
+git config user.name Tachograph
+git config user.email tachograph@localhost
+git config commit.gpgsign false
+git commit --allow-empty -m "base: history initialized"
+```
+
+The signing setting applies only to the history repository. The project's own signing configuration
+is untouched.
+
+### Creating the placeholder
+
+```bash
+git worktree add --no-checkout -b wt/<worktree-dir> <placeholder>
+
+git config --worktree core.worktree <real-worktree>
+git config --worktree local-history.worktree <real-worktree>
+git config --worktree local-history.project <project-id>
+git config --worktree local-history.branch <branch>
+git config --worktree local-history.historyBranch wt/<worktree-dir>
+```
+
+When the branch already exists, `-b` is omitted and the existing branch is reused.
+
+### Taking a snapshot
+
+```bash
+git -C <placeholder> add -A --ignore-errors
+git -C <placeholder> diff --cached --numstat
+git -C <placeholder> commit -m "snap: <RFC3339> [<branch>@<head>]"
+git -C <placeholder> rev-parse HEAD
+```
+
+`--ignore-errors` keeps one broken nested repository from blocking the whole worktree. Git reports
+the affected paths; they are added to the history repository's `info/exclude` and the add is retried
+once.
+
+Because `core.worktree` points at the real directory, `git add -A` reads the real files but writes
+only the placeholder's index. The project's index is never touched.
+
+### Initialization baseline
+
+```bash
+git -C <placeholder> update-ref refs/tachograph/init/<worktree-dir> <hash>
+```
+
+The timeline for a linked worktree starts at this ref. Compaction protects the prefix through this
+commit.
+
+### Reading the history
+
+```bash
+git -C <placeholder> log --format=%H%x00%aI%x00%s ...
+git -C <placeholder> diff-tree --no-commit-id --name-status -r <parent> <hash>
+git -C <placeholder> show -s --format=%H%x00%P%x00%aI%x00%s <hash>
+git -C <placeholder> rev-list --count <from>..<to>
+git -C <placeholder> merge-base --is-ancestor <older> <newer>
+```
+
+### Compaction
+
+```bash
+git -C <repo> for-each-ref --format=%(refname) refs/heads/wt/
+git -C <repo> log --reverse --format=%H%x00%T%x00%aI%x00%s <ref>
+git -C <repo> commit-tree <tree> -p <parent> -m <message>
+git -C <repo> update-ref <ref> <new-tip> <old-tip>
+git -C <repo> reflog expire --expire=now --all
+git -C <repo> gc --prune=now --quiet
+```
+
+`commit-tree` runs with `GIT_AUTHOR_DATE` and `GIT_COMMITTER_DATE` set to the original commit date.
+The three-argument `update-ref` is a compare-and-swap: it refuses to move a branch that changed after
+the retention plan was built.
+
+### Removing a worktree
+
+```bash
+git -C <repo> worktree prune
+git -C <repo> update-ref -d refs/heads/wt/<worktree-dir>
+git -C <repo> update-ref -d refs/tachograph/init/<worktree-dir>
+git -C <repo> reflog expire --expire=now --all
+git -C <repo> gc --prune=now --quiet
+```
+
+When no `wt/` branch remains, the whole project store directory is removed instead.
+
+---
+
+## Project repository reads
+
+`internal/gitflow` resolves a worktree with conservative read probes:
+
+```bash
+git --no-optional-locks -C <dir> rev-parse --show-toplevel
+git --no-optional-locks -C <dir> rev-parse --path-format=absolute --git-common-dir
+git --no-optional-locks -C <dir> worktree list --porcelain
+```
+
+It reads changes and branch state with:
+
+```bash
+git --no-optional-locks -C <dir> status --porcelain=v2 --branch --untracked-files=all -z
+git --no-optional-locks -C <dir> diff --cached --name-only -z
+git --no-optional-locks -C <dir> diff --cached --numstat -z
+git --no-optional-locks -C <dir> ls-files -u -z
+git --no-optional-locks -C <dir> ls-files --error-unmatch -- <path>
+```
+
+The graph and commit detail use:
+
+```bash
+git --no-optional-locks -C <dir> log --format=%H%x00%aI%x00%an%x00%D%x00%s%x00%G?%x00%GS ...
+git --no-optional-locks -C <dir> show -s --format=%H%x00%P%x00%aI%x00%an%x00%s%x00%G?%x00%GS%x00%GK%x00%b <hash>
+git --no-optional-locks -C <dir> for-each-ref --format=...
+git --no-optional-locks -C <dir> rev-list --left-right --count HEAD...@{upstream}
+git --no-optional-locks -C <dir> merge-base --is-ancestor <a> <b>
+```
+
+The graph is cached under `$XDG_DATA_HOME/tachograph/git/<project-id>-graph-v1.json`; a refresh only
+reads refs and prepends commits that appeared after the cached tips.
+
+The source-state marker uses a shorter probe:
+
+```bash
+git --no-optional-locks -C <path> status --porcelain=v2 --branch --untracked-files=normal
+```
+
+It is not a second process per marker: `SQUASH_MSG`, `MERGE_HEAD`, `CHERRY_PICK_HEAD`, and the rebase
+directories are read directly from the per-worktree Git directory.
+
+---
+
+## Project repository writes
+
+The `gitflow.Manager` allows one mutating operation per project. All local mutations are gated
+against snapshots; fetch and push only move refs and stay ungated.
+
+### Staging and commits
+
+```bash
+git -C <dir> add -- <paths>
+git -C <dir> reset -q HEAD -- <paths>
+git -C <dir> rm --cached -q -- <paths>      # only when HEAD does not exist yet
+git -C <dir> apply --cached --whitespace=nowarn -
+git -C <dir> commit -m "<message>"
+git -C <dir> commit --amend -m "<message>" [-S]
+```
+
+Partial staging sends the generated patch on **stdin**, never as a command-line argument. A patch
+fingerprint rejects a selection made against an older diff. Whole-file selections fall back to
+`add`/`reset`, which also handles new and deleted files correctly.
+
+Before a mutation, `ensureMutable` checks:
+
+```bash
+git -C <dir> ls-files -u -z
+git -C <dir> rev-parse --absolute-git-dir
+```
+
+The second command locates `SQUASH_MSG`, `MERGE_HEAD`, `CHERRY_PICK_HEAD`, `rebase-merge`, and
+`rebase-apply`. A conflict or a pending operation rejects the write and asks the user to finish or
+abort it in a terminal. Tachograph never resolves conflicts.
+
+Commit only commits the index. It does not add files implicitly and does not bypass hooks or signing.
+
+### Merge, squash, and combine
+
+```bash
+git -C <dir> merge --ff-only <source>
+git -C <dir> merge --no-ff <source> -m "<message>"
+git -C <dir> merge --squash <source>
+git -C <dir> commit -m "<message>"
+git -C <dir> merge --abort
+git -C <dir> reset --soft <parent>
+git -C <dir> commit -m "<message>"
+```
+
+Squash and merge take a labeled checkpoint snapshot before touching the target. Pull and combine do
+the same. Fast-forward is unavailable when the target has commits the source does not have. A
+conflict is listed; the only in-app action is abort.
+
+### Sync
+
+```bash
+git -C <dir> fetch --all [--prune]
+git -C <dir> fetch <remote> --prune
+git -C <dir> merge --ff-only <upstream-hash>
+git -C <dir> push [-u] <remote> HEAD:refs/heads/<branch>
+```
+
+Pull fetches first, classifies ahead/behind, and only fast-forwards. A diverged branch stops with a
+terminal hint. Push never uses `--force`, `--force-with-lease`, or `--mirror`, and never deletes a
+remote branch. A non-fast-forward rejection is reported with Git's captured output.
+
+### Tags and cleanup
+
+```bash
+git -C <dir> tag [-a] <name> <ref> -m "<message>"
+git -C <dir> tag -d <name>
+git -C <dir> push <remote> refs/tags/<name>
+git -C <dir> worktree remove [--force] <path>
+git -C <dir> branch -D <branch>
+```
+
+Tag pushes are explicit and never push every tag. Branch and worktree removal use previews and
+merged-only checks; a dirty worktree needs an explicit force choice. Remote branches are never
+deleted.
+
+---
+
+## Validation and path safety
+
+Git arguments are validated before they reach the CLI.
+
+**Refs.** `validateRefName` rejects empty names, leading `-`, whitespace, control characters, `..`,
+`@{`, `\`, `//`, `~`, `^`, `:`, `?`, `*`, `[`, `]`, and leading/trailing slashes or trailing dots.
+The name must then resolve to a commit:
+
+```bash
+git --no-optional-locks -C <dir> rev-parse --verify --quiet \
+  --end-of-options '<ref>^{commit}'
+```
+
+A non-hash name is accepted only if it exists under `refs/heads/`, `refs/remotes/`, or `refs/tags/`.
+Revision expressions such as `main~3` or `HEAD@{1}` are refused. Tags are additionally checked with
+`git check-ref-format refs/tags/<name>`.
+
+**Paths.** Repository-relative paths are cleaned, rejected when absolute or escaping `..`, and passed
+after `--`. Diff pathspecs use literal magic (`:(literal)<path>`) so a file named `:foo` or `*.go` is
+matched literally. Patch selections are validated against the current patch before they are applied.
+
+**Repository paths.** The HTTP API accepts timeline and revert paths only from the durable history
+registry (`recorderForPath`); it cannot be pointed at an arbitrary repository.
+
+---
+
+## Diff rendering
+
+All patches go through `internal/diffview`. Git's unified diff is the fallback:
+
+```bash
+git -C <dir> diff --find-renames --unified=1 --no-color \
+  --no-ext-diff --no-textconv <from> <to> [-- <paths>]
+```
+
+Mode variants:
+
+| Mode | Command |
+| --- | --- |
+| Commit range | `git diff ... <from> <to>` |
+| Working tree vs. ref | `git diff ... <from>` |
+| Index vs. HEAD | `git diff --cached ...` |
+| Working tree vs. index | `git diff ...` |
+| Untracked file | `git diff --no-index ... -- /dev/null <file>` |
+
+`--no-ext-diff` and `--no-textconv` keep the plain fallback deterministic and avoid executing
+user-configured diff drivers. `--no-color` keeps the output plain; the UI renders colors itself.
+
+**delta.** Tachograph runs the plain Git diff, trims the result, and pipes it into delta:
+
+```bash
+delta --paging=never --line-numbers --no-gitconfig --width=160 \
+  --true-color=always --tabs=<n> [theme flags]
+```
+
+`--no-gitconfig` and the explicit theme flags make the render deterministic and independent of the
+user's Git configuration.
+
+**difftastic.** Difftastic is used as Git's external diff:
+
+```bash
+GIT_EXTERNAL_DIFF=<difft> \
+DFT_DISPLAY=inline DFT_COLOR=always DFT_WIDTH=160 \
+DFT_CONTEXT=1 DFT_SYNTAX_HIGHLIGHT=on \
+DFT_BACKGROUND=<light|dark> DFT_TAB_WIDTH=<n> \
+git -C <dir> diff --ext-diff ...
+```
+
+A failing external renderer is not an error: the renderer falls back to Git's unified diff. Patches
+are capped at 256 KiB and file lists at 500 entries.
+
+---
+
+## Revert restores blobs, not checkouts
+
+Revert deliberately does not run `git checkout`, `git restore`, or `git apply`. It reads the snapshot
+tree and writes files directly:
+
+```bash
+git -C <placeholder> ls-tree -r -l -z <commit> -- <path>
+git -C <placeholder> cat-file --batch
+```
+
+`ls-tree` supplies the path, type, mode, and blob hash; `cat-file --batch` reads all blobs in one
+process. Go then writes the content with a temporary file and `rename`, checks that the parent
+resolves inside the worktree, refuses directories, and recreates symlinks as symlinks. This keeps a
+partial restore from replacing a good file and avoids invoking a user hook or filter.
+
+---
+
+## Concurrency and locking
+
+| Mechanism | Protected resource | Behavior |
+| --- | --- | --- |
+| Repository mutex | One history repository | Serializes snapshots, label writes, worktree removal, and compaction. |
+| `snapshotgate.Gate` | One worktree | Snapshots take the read lock; mutating Git operations take the write lock. |
+| `gitflow.Manager` | One project | Rejects a second mutating operation with `another Git operation is running`. |
+
+Timeouts: two minutes for a Git engine operation, 30 seconds for a snapshot, five seconds for the
+source status probe, and 30 seconds for the standalone history CLI. Output is bounded and any URL
+userinfo is redacted before an operation is stored or shown.
+
+---
+
+## Credentials and authentication
+
+Credentials stay with Git:
+
+- The user's credential helper is used unchanged.
+- SSH agent and SSH configuration are used unchanged.
+- `GIT_TERMINAL_PROMPT=0` prevents a hidden password prompt from hanging the app.
+- If authentication needs a terminal, the operation fails with Git's message and a hint to run the
+  same command in `tachograph shell` or a terminal.
+- HTTPS tokens in remote URLs are redacted from stored and displayed output.
+
+Tachograph never fetches, pulls, or pushes on its own. There is no startup fetch and no background
+network operation.
+
+---
+
+## Why this approach
+
+**Benefits**
+
+- Full compatibility with hooks, signing, credential helpers, SSH, `.gitattributes`, worktree
+  metadata, and Jujutsu repositories.
+- No second Git implementation whose behavior could diverge from the real one.
+- The project repository remains authoritative for the user's history.
+
+**Costs**
+
+- Process startup overhead and output parsing.
+- A working Git installation is required.
+- Behavior depends on the installed Git version and the user's configuration, which is why
+  deterministic flags and machine-readable formats are used throughout.
+
+Tachograph mitigates the cost with batched reads (`cat-file --batch`, `for-each-ref`, `-z` formats),
+a persisted graph cache, and a watcher that reduces polling.
+
+---
+
+## Related documentation
+
+- [Recording and history](recording.md) — snapshot contents, initialization, retention.
+- [Architecture](architecture.md) — process model, API, and frontend.
+- [ADR 0002](adr/0002-git-workflow-safety.md) — Git workflow safety boundaries.

@@ -303,7 +303,8 @@ resize, click or Escape.
 Deleted worktrees are removed on the next scan: the placeholder, its snapshot branch and its activity
 entry disappear. When it was the project's last worktree, the whole project store (the shared history
 repository) is removed too. A stale `git worktree list` entry (shown as `prunable` by Git) is ignored.
-Recreating a worktree at the same path starts a fresh history.
+Recreating a worktree at the same path starts a fresh history. The full snapshot, initialization and
+retention pipeline is documented in [Recording and history](docs/recording.md).
 
 ### Compaction & retention
 
@@ -395,7 +396,8 @@ reverse of the selected change is written into the worktree: changed and deleted
 from the parent of the oldest selected snapshot, and files added in the selection are removed. Files
 outside the selection are kept, submodules are skipped, and a snapshot is triggered immediately to
 record the revert.
-The diff is capped at 500 files and 256 KiB.
+The diff is capped at 500 files and 256 KiB. The timeline read path, diff renderers and revert
+mechanics are described in [Recording and history](docs/recording.md#timeline).
 
 Projects are listed in one column, newest change first. The filter above the list narrows by project
 name, path, branch or state. The **Active only** toggle keeps projects with uncommitted changes,
@@ -530,6 +532,9 @@ POST /api/v1/git/worktree/delete {"path": "<worktree>", "force": false}
 GET  /api/v1/git/branch/delete?project=<project-id>&branch=<name>
 POST /api/v1/git/branch/delete  {"project": "<project-id>", "branch": "<name>", "commit": "<hash>", "force": false}
 ```
+
+[Git integration](docs/git-integration.md) documents the exact commands behind these endpoints, the
+ref and path validation, the diff renderers, and the locking boundaries.
 
 ### Sync, squash and safety
 
@@ -726,7 +731,7 @@ roots:
 
 ---
 
-## How it will work
+## How it works
 
 - A **root** is a directory that Tachograph scans for repositories and worktrees.
 - A **project** is a Git repository with one or more worktrees.
@@ -740,6 +745,20 @@ roots:
   reverts a snapshot or range into the worktree.
 
 The product plan lives at [`docs/plans/tachograph.md`](docs/plans/tachograph.md).
+
+---
+
+## Documentation
+
+Detailed documentation lives in [`docs/README.md`](docs/README.md). Start there for the document map
+and reading paths.
+
+- [Architecture](docs/architecture.md) — process model, discovery, the status/SSE flow, the HTTP API,
+  the embedded frontend, persistence and concurrency.
+- [Recording and history](docs/recording.md) — snapshot contents, the history store layout,
+  initialization, the trigger pipeline, timeline, revert, labels and retention.
+- [Git integration](docs/git-integration.md) — the exact Git CLI invocations for both repositories,
+  ref and path validation, diff rendering, locking, credentials and safety boundaries.
 
 ---
 

@@ -1,0 +1,44 @@
+# Tachograph documentation
+
+These documents describe how Tachograph works: the local Go service, the Git-backed recorder, the
+worktree model, the timeline and Git workflow, and the embedded PWA. They complement the
+[README](../README.md), which is the short overview and quick start.
+
+## Document map
+
+| Document | What it covers |
+| --- | --- |
+| [Architecture](architecture.md) | Process startup, components, discovery, status and SSE, HTTP API, frontend, persistence, concurrency |
+| [Recording and history](recording.md) | Snapshot contents, history store layout, initialization, triggers, timeline, revert, labels, retention |
+| [Git integration](git-integration.md) | Project and history repositories, exact Git commands, ref and path validation, diff rendering, locking, credentials |
+| [ADR 0001](adr/0001-immutable-initialization-prefix.md) | Why the initialization prefix is immutable during compaction |
+| [ADR 0002](adr/0002-git-workflow-safety.md) | Safety boundaries for the project Git workflow |
+| [Product plan](plans/tachograph.md) | Product direction, milestones, and the implemented scope |
+
+## Reading paths
+
+- **New contributor:** start with [Architecture](architecture.md), then read
+  [Recording and history](recording.md) and [Git integration](git-integration.md).
+- **Working on recording or retention:** read [Recording and history](recording.md) and
+  [ADR 0001](adr/0001-immutable-initialization-prefix.md). The history store and the compaction rules
+  are intentionally coupled.
+- **Working on the Git workflow:** read [Git integration](git-integration.md) and
+  [ADR 0002](adr/0002-git-workflow-safety.md). The safety boundaries are part of the contract, not
+  implementation detail.
+- **Working on the API or UI:** read [Architecture](architecture.md) first. It describes the status
+  document, the SSE connection, URL-backed views, and the loopback guard.
+
+## Conventions
+
+- These documents use American English.
+- Behavior is described from the current implementation, not from a future roadmap.
+- Code references point at the files that own a behavior. When behavior changes, update the matching
+  document in the same change.
+- Git commands are shown as examples with placeholders such as `<worktree>` and `<hash>`. Tachograph
+  always invokes Git with an argument array, never through a shell string.
+- "Project repository" means the user's real Git repository. "History repository" means Tachograph's
+  separate snapshot store. "Placeholder" means the linked-worktree entry inside the history
+  repository that points its `core.worktree` at a real worktree.
+- "Snapshot" means one recorded state: a commit on a worktree's `wt/...` branch.
+- Configuration uses Go duration strings such as `1500ms`, `10s`, or `1h`. API fields named `*Ms`
+  are milliseconds; `uptimeSeconds` is seconds.
