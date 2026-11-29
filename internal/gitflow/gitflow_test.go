@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/TheFranconianCoder/tachograph/internal/testutil"
 )
 
 type fixture struct {
@@ -32,7 +34,7 @@ func newFixture(t *testing.T) fixture {
 	write(t, filepath.Join(main, "base.txt"), "base\n")
 	git(t, main, "add", "-A")
 	git(t, main, "commit", "-m", "base")
-	git(t, main, "tag", "v0.1.0")
+	git(t, main, "tag", "--no-sign", "v0.1.0")
 
 	git(t, root, "init", "--bare", remote)
 	git(t, main, "remote", "add", "origin", remote)
@@ -561,7 +563,7 @@ func write(t *testing.T, path, content string) {
 func git(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	command := exec.Command("git", append([]string{"-C", dir}, args...)...)
-	command.Env = append(os.Environ(), "LC_ALL=C", "GIT_TERMINAL_PROMPT=0")
+	command.Env = append(os.Environ(), testutil.GitEnv()...)
 	output, err := command.CombinedOutput()
 	if err != nil {
 		t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, output)

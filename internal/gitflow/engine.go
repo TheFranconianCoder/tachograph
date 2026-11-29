@@ -203,7 +203,17 @@ func (e *Engine) context(ctx context.Context) (context.Context, context.CancelFu
 }
 
 func (e *Engine) env() []string {
-	return []string{"LC_ALL=C", "GIT_TERMINAL_PROMPT=0"}
+	// The app has no terminal to hand to Git. An editor (tag.gpgSign, a merge
+	// message, a rebase todo) would block the operation forever, so every git
+	// invocation runs with the interactive paths disabled. Credentials are
+	// covered by GIT_TERMINAL_PROMPT=0 plus the user's credential helper.
+	return []string{
+		"LC_ALL=C",
+		"GIT_TERMINAL_PROMPT=0",
+		"GIT_EDITOR=true",
+		"GIT_SEQUENCE_EDITOR=true",
+		"GIT_MERGE_AUTOEDIT=no",
+	}
 }
 
 // read runs a read-only probe with --no-optional-locks so a background read

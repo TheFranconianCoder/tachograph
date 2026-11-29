@@ -15,6 +15,7 @@ which owns orientation and the working agreements.
 | [ADR 0001](adr/0001-immutable-initialization-prefix.md) | Why the initialization prefix is immutable during compaction |
 | [ADR 0002](adr/0002-git-workflow-safety.md) | Safety boundaries for the project Git workflow |
 | [ADR 0003](adr/0003-the-app-inherits-the-login-shell-path.md) | Why the app takes its PATH from the login shell |
+| [ADR 0004](adr/0004-tests-ignore-the-developers-git-config.md) | Why tests ignore the developer's Git configuration |
 | [Product plan](plans/tachograph.md) | Product direction, milestones, and the implemented scope |
 
 ## Reading paths

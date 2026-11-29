@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/TheFranconianCoder/tachograph/internal/testutil"
 )
 
 func TestRenderModes(t *testing.T) {
@@ -76,7 +78,7 @@ func TestBound(t *testing.T) {
 func mustGit(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	command := exec.Command("git", append([]string{"-C", dir}, args...)...)
-	command.Env = append(os.Environ(), "LC_ALL=C", "GIT_TERMINAL_PROMPT=0")
+	command.Env = append(os.Environ(), testutil.GitEnv()...)
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, output)
 	}

@@ -141,6 +141,7 @@ internal/lifecycle/     worktree setup actions
 internal/autostart/     login entry
 internal/shell/         the worktree shell
 internal/shellenv/      the login-shell environment (ADR 0003)
+internal/testutil/       the Git-isolating test environment (ADR 0004)
 internal/tui/           the worktree picker
 internal/stream/        SSE broadcast hub
 internal/version/       build-stamped version, commit and date
@@ -181,6 +182,9 @@ task hooks          # install the lefthook Git hooks
   binary version is stamped at build time through `internal/version` (`-ldflags`); never hand-edit a
   version constant.
 - **Run `task check` before calling work done.** The lefthook pre-push hook runs the same gate.
+- **A test that starts Git uses `internal/testutil.GitEnv`**, directly or through `TestMain`, and
+  never inherits the developer's signing, editor or hooks (ADR 0004). A fixture that creates a tag
+  passes `--no-sign`.
 - **A local `AGENTS.md` is allowed** in a package that uncovers non-obvious behavior worth
   preserving; it must not restate this file.
 

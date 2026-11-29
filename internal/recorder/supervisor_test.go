@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/TheFranconianCoder/tachograph/internal/history"
+	"github.com/TheFranconianCoder/tachograph/internal/testutil"
 )
 
 func TestPollRecordsChangesAndHonoursPause(t *testing.T) {
@@ -373,6 +374,7 @@ func waitFor(t *testing.T, timeout time.Duration, condition func() bool) {
 func mustGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	command := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	command.Env = append(os.Environ(), testutil.GitEnv()...)
 	output, err := command.CombinedOutput()
 	if err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, output)
