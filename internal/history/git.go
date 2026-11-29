@@ -62,7 +62,7 @@ func runGitRawWithEnv(ctx context.Context, dir string, env []string, args ...str
 	write := gitcmd.ShouldLog(args)
 	started := time.Now()
 
-	command := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
+	command := exec.CommandContext(ctx, "git", append([]string{"-c", "log.showSignature=false", "-C", dir}, args...)...)
 	if len(env) > 0 {
 		command.Env = append(os.Environ(), env...)
 	}

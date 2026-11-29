@@ -7,6 +7,8 @@
     import StatusCard from './components/StatusCard.svelte';
     import WorktreeSetupCard from './components/WorktreeSetupCard.svelte';
     import TimelineDrawer from './components/TimelineDrawer.svelte';
+    import GitDrawer from './components/GitDrawer.svelte';
+    import BranchCompareDrawer from './components/BranchCompareDrawer.svelte';
     import Topbar from './components/layout/Topbar.svelte';
     import ConfirmDialog from './components/ui/ConfirmDialog.svelte';
     import EmptyState from './components/ui/EmptyState.svelte';
@@ -14,11 +16,11 @@
     import TooltipLayer from './components/ui/TooltipLayer.svelte';
     import { EventStream } from './lib/events/event-stream';
     import { relativeTime } from './lib/format';
-    import { currentRoute, navigate, startRouter, timelineURL } from './lib/router';
+    import { currentRoute, navigate, startRouter, timelineURL, gitURL, compareURL } from './lib/router';
     import { claimAsPrimary, claimWindow, focusPrimaryWindow } from './lib/single-window';
     import { tooltip } from './lib/tooltip.svelte';
-    import type { Route } from './lib/router';
-    import type { ConnectionState, Status, Worktree } from './lib/types';
+    import type { GitTab, GitURLState, Route } from './lib/router';
+    import type { ConnectionState, Project, Status, Worktree } from './lib/types';
 
     let status = $state<Status | null>(null);
     let actionError = $state<string | null>(null);
@@ -191,30 +193,276 @@
 
     function selectSnapshot(hash: string | null): void {
         if (route.name !== 'timeline') return;
-        navigate(timelineURL(route.worktreeID, hash));
+        navigate(
+            timelineURL(route.worktreeID, hash, [], null, false, route.filter, route.detailFilter)
+        );
     }
 
     function selectRange(from: string, to: string): void {
         if (route.name !== 'timeline') return;
-        navigate(timelineURL(route.worktreeID, to, [], from));
+        navigate(
+            timelineURL(route.worktreeID, to, [], from, false, route.filter, route.detailFilter)
+        );
     }
 
     function toggleAll(): void {
         if (route.name !== 'timeline') return;
-        if (route.all) {
-            navigate(timelineURL(route.worktreeID, null, [], null, false));
-            return;
-        }
-        navigate(timelineURL(route.worktreeID, null, [], null, true));
+        navigate(
+            timelineURL(
+                route.worktreeID,
+                null,
+                [],
+                null,
+                !route.all,
+                route.filter,
+                route.detailFilter
+            )
+        );
     }
 
     function selectFiles(files: string[]): void {
         if (route.name !== 'timeline' || (!route.hash && !route.all)) return;
-        navigate(timelineURL(route.worktreeID, route.hash, files, route.from, route.all));
+        navigate(
+            timelineURL(
+                route.worktreeID,
+                route.hash,
+                files,
+                route.from,
+                route.all,
+                route.filter,
+                route.detailFilter
+            )
+        );
+    }
+
+    function selectTimelineFilter(filter: string): void {
+        if (route.name !== 'timeline') return;
+        navigate(
+            timelineURL(
+                route.worktreeID,
+                route.hash,
+                route.files,
+                route.from,
+                route.all,
+                filter,
+                route.detailFilter
+            ),
+            true
+        );
+    }
+
+    function selectTimelineDetailFilter(detailFilter: string): void {
+        if (route.name !== 'timeline') return;
+        navigate(
+            timelineURL(
+                route.worktreeID,
+                route.hash,
+                route.files,
+                route.from,
+                route.all,
+                route.filter,
+                detailFilter
+            ),
+            true
+        );
     }
 
     function closeTimeline(): void {
         navigate('/', true);
+    }
+
+    function openGit(project: Project): void {
+        if (!project.id) return;
+        navigate(gitURL(project.id));
+    }
+
+    function openGitChanges(project: Project, worktree: Worktree): void {
+        if (!project.id) return;
+        navigate(gitURL(project.id, { tab: 'changes', worktree: worktree.path }));
+    }
+
+    function openGitSync(project: Project, worktree: Worktree): void {
+        if (!project.id) return;
+        navigate(gitURL(project.id, { tab: 'branches', worktree: worktree.path }));
+    }
+
+    function openWorktreeChanges(path: string): void {
+        if (route.name !== 'git') return;
+        navigate(gitURL(route.projectID, { tab: 'changes', worktree: path }));
+    }
+
+    function closeOverlay(): void {
+        navigate('/', true);
+    }
+
+    function backFromCompare(): void {
+        if (route.name !== 'compare') return;
+        if (route.from) {
+            navigate(route.from, true);
+            return;
+        }
+        // A reloaded or shared Compare link has no prior drawer state; rebuild
+        // the History view from both commit sides when they are hashes.
+        const base = commitRef(route.base);
+        const head = commitRef(route.head);
+        if (base || head) {
+            navigate(
+                gitURL(route.projectID, {
+                    tab: 'history',
+                    commit: base ?? head,
+                    headCommit: base && head && base !== head ? head : null,
+                }),
+                true
+            );
+            return;
+        }
+        navigate(gitURL(route.projectID, { tab: 'branches' }), true);
+    }
+
+    function commitRef(value: string | null): string | null {
+        if (!value) return null;
+        return /^[0-9a-f]{7,40}$/i.test(value) ? value : null;
+    }
+
+    function gitState(overrides: Partial<GitURLState> = {}): GitURLState {
+        if (route.name !== 'git') return overrides;
+        return {
+            tab: route.tab,
+            commit: route.commit,
+            worktree: route.worktree,
+            base: route.base,
+            head: route.head,
+            headCommit: route.headCommit,
+            filter: route.filter,
+            detailFilter: route.detailFilter,
+            file: route.file,
+            staged: route.staged,
+            detailFile: route.detailFile,
+            combineMode: route.combineMode,
+            combine: route.combine,
+            ...overrides,
+        };
+    }
+
+    function selectGitTab(tab: GitTab): void {
+        if (route.name !== 'git') return;
+        navigate(gitURL(route.projectID, gitState({ tab })));
+    }
+
+    function forgetGitWorktree(path: string): void {
+        if (route.name !== 'git' || route.worktree !== path) return;
+        // The selected worktree no longer exists; fall back to the project's
+        // default checkout instead of keeping a dead path in the URL.
+        navigate(
+            gitURL(route.projectID, gitState({ worktree: null, file: null, staged: false })),
+            true
+        );
+    }
+
+    function selectGitCommit(hash: string | null): void {
+        if (route.name !== 'git') return;
+        navigate(
+            gitURL(
+                route.projectID,
+                gitState({ commit: hash, headCommit: null, detailFile: null, combineMode: false, combine: [] })
+            )
+        );
+    }
+
+    function selectGitCompareRefs(base: string, head: string): void {
+        if (route.name !== 'git') return;
+        navigate(gitURL(route.projectID, gitState({ base, head })), true);
+    }
+
+    function selectGitHeadCommit(hash: string | null): void {
+        if (route.name !== 'git') return;
+        navigate(gitURL(route.projectID, gitState({ headCommit: hash })), true);
+    }
+
+    function selectGitFilter(filter: string): void {
+        if (route.name !== 'git') return;
+        navigate(gitURL(route.projectID, gitState({ filter })), true);
+    }
+
+    function selectGitDetailFilter(detailFilter: string): void {
+        if (route.name !== 'git') return;
+        navigate(gitURL(route.projectID, gitState({ detailFilter })), true);
+    }
+
+    function selectGitFile(file: string | null, staged: boolean, replace = false): void {
+        if (route.name !== 'git') return;
+        navigate(gitURL(route.projectID, gitState({ file, staged: Boolean(file && staged) })), replace);
+    }
+
+    function selectGitDetailFile(detailFile: string | null): void {
+        if (route.name !== 'git') return;
+        navigate(gitURL(route.projectID, gitState({ detailFile })));
+    }
+
+    function selectGitCombineMode(enabled: boolean): void {
+        if (route.name !== 'git') return;
+        navigate(gitURL(route.projectID, gitState({ combineMode: enabled, combine: [] })));
+    }
+
+    function selectGitCombineSelection(combine: string[]): void {
+        if (route.name !== 'git') return;
+        navigate(gitURL(route.projectID, gitState({ combine })));
+    }
+
+    function openCompare(base: string, head: string, mode: 'feature' | 'both' = 'feature'): void {
+        if (route.name !== 'git' && route.name !== 'compare') return;
+        const from = route.name === 'git' ? gitURL(route.projectID, gitState()) : route.from;
+        navigate(
+            compareURL(route.projectID, {
+                base,
+                head,
+                mode: route.name === 'compare' ? route.mode : mode,
+                from,
+            })
+        );
+    }
+
+    function changeCompare(state: {
+        base?: string | null;
+        head?: string | null;
+        files?: string[];
+        commit?: string | null;
+        mode?: 'feature' | 'both';
+        filter?: string;
+        detailFilter?: string;
+        detailFile?: string | null;
+    }): void {
+        if (route.name !== 'compare') return;
+        const contextChanged =
+            state.base !== undefined ||
+            state.head !== undefined ||
+            state.files !== undefined ||
+            state.commit !== undefined ||
+            state.mode !== undefined;
+        const filterOnly =
+            (state.filter !== undefined || state.detailFilter !== undefined) &&
+            !contextChanged &&
+            state.detailFile === undefined;
+        navigate(
+            compareURL(route.projectID, {
+                base: state.base !== undefined ? state.base : route.base,
+                head: state.head !== undefined ? state.head : route.head,
+                files: state.files !== undefined ? state.files : route.files,
+                commit: state.commit !== undefined ? state.commit : route.commit,
+                mode: state.mode !== undefined ? state.mode : route.mode,
+                from: route.from,
+                filter: state.filter !== undefined ? state.filter : route.filter,
+                detailFilter:
+                    state.detailFilter !== undefined ? state.detailFilter : route.detailFilter,
+                detailFile:
+                    state.detailFile !== undefined
+                        ? state.detailFile
+                        : contextChanged
+                          ? null
+                          : route.detailFile,
+            }),
+            filterOnly
+        );
     }
 
     const filteredProjects = $derived.by(() => {
@@ -573,6 +821,9 @@
                             {copiedPath}
                             {copyPath}
                             onOpenTimeline={openTimeline}
+                            onOpenGit={openGit}
+                            onOpenSync={openGitSync}
+                            onOpenChanges={openGitChanges}
                         />
                     {/each}
                 </div>
@@ -636,10 +887,14 @@
                 selectedFrom={route.name === 'timeline' ? route.from : null}
                 selectedFiles={route.name === 'timeline' ? route.files : []}
                 all={route.name === 'timeline' ? route.all : false}
+                filter={route.name === 'timeline' ? route.filter : ''}
+                detailFilter={route.name === 'timeline' ? route.detailFilter : ''}
                 onSelect={selectSnapshot}
                 onSelectRange={selectRange}
                 onToggleAll={toggleAll}
                 onSelectFiles={selectFiles}
+                onSetFilter={selectTimelineFilter}
+                onSetDetailFilter={selectTimelineDetailFilter}
                 onClose={closeTimeline}
             />
         {/key}
@@ -654,6 +909,59 @@
                 Back to the overview
             </button>
         </div>
+    {/if}
+
+    {#if route.name === 'git'}
+        <GitDrawer
+            projectID={route.projectID}
+            tab={route.tab}
+            commit={route.commit}
+            worktree={route.worktree}
+            base={route.base}
+            head={route.head}
+            headCommit={route.headCommit}
+            filter={route.filter}
+            detailFilter={route.detailFilter}
+            file={route.file}
+            staged={route.staged}
+            detailFile={route.detailFile}
+            combineMode={route.combineMode}
+            combineSelection={route.combine}
+            operations={status?.operations ?? []}
+            graphLimit={status?.git?.graphLimit ?? 200}
+            allowUnrelatedHistories={status?.git?.allowUnrelatedHistories ?? false}
+            {now}
+            onClose={closeOverlay}
+            onTab={selectGitTab}
+            onSelectCommit={selectGitCommit}
+            onSelectCompareRefs={selectGitCompareRefs}
+            onSelectHeadCommit={selectGitHeadCommit}
+            onSelectFilter={selectGitFilter}
+            onSelectDetailFilter={selectGitDetailFilter}
+            onSelectFile={selectGitFile}
+            onSelectDetailFile={selectGitDetailFile}
+            onSetCombineMode={selectGitCombineMode}
+            onSetCombineSelection={selectGitCombineSelection}
+            onCompare={openCompare}
+            onOpenWorktreeChanges={openWorktreeChanges}
+            onWorktreeRemoved={forgetGitWorktree}
+        />
+    {:else if route.name === 'compare'}
+        <BranchCompareDrawer
+            projectID={route.projectID}
+            commit={route.commit}
+            base={route.base}
+            head={route.head}
+            files={route.files}
+            mode={route.mode}
+            filter={route.filter}
+            detailFilter={route.detailFilter}
+            detailFile={route.detailFile}
+            {now}
+            onClose={closeOverlay}
+            onBack={backFromCompare}
+            onChange={changeCompare}
+        />
     {/if}
 </div>
 

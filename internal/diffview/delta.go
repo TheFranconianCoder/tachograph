@@ -1,4 +1,4 @@
-package history
+package diffview
 
 import (
 	"bytes"
@@ -38,7 +38,7 @@ func deltaArgs(theme string, tabWidth int) []string {
 		"--true-color=always",
 		"--tabs=" + strconv.Itoa(difft.NormalizeTabWidth(tabWidth)),
 	}
-	if normalizeDiffTheme(theme) == "light" {
+	if normalizeTheme(theme) == "light" {
 		return append(args,
 			"--light",
 			"--minus-style", `syntax "#fbecea"`,

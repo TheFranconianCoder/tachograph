@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheFranconianCoder/tachograph/internal/difft"
+	"github.com/TheFranconianCoder/tachograph/internal/diffview"
 )
 
 // TimelineEntry is one commit on a worktree's history branch.
@@ -58,7 +58,6 @@ const (
 	timelineDefaultLimit = 50
 	timelineMaxLimit     = 200
 	snapshotMaxFiles     = 500
-	snapshotMaxDiff      = 256 * 1024
 )
 
 // ErrSnapshotNotFound means the commit is not in the history store, usually
@@ -93,7 +92,7 @@ func (r *Recorder) Timeline(ctx context.Context, limit, offset int, file string)
 		args = append(args, lower+"..HEAD")
 	}
 	if file != "" {
-		args = append(args, "--", literalPathspec(file))
+		args = append(args, "--", substringPathspec(file))
 	}
 
 	output, err := runGit(ctx, r.Placeholder, args...)
@@ -343,11 +342,12 @@ func (r *Recorder) SnapshotDetail(ctx context.Context, hash string, files ...str
 				return SnapshotDetail{}, fmt.Errorf("%w: %s", ErrFileNotInSnapshot, file)
 			}
 		}
-		detail.Diff, detail.DiffTool, err = r.diffBetween(ctx, detail.Parent, detail.Hash, selected)
+		var diffTruncated bool
+		detail.Diff, detail.DiffTool, diffTruncated, err = r.diffBetween(ctx, detail.Parent, detail.Hash, selected)
 		if err != nil {
 			return SnapshotDetail{}, err
 		}
-		detail.Diff, detail.Truncated = boundDiff(detail.Diff, detail.Truncated)
+		detail.Truncated = detail.Truncated || diffTruncated
 	}
 	return detail, nil
 }
@@ -408,11 +408,12 @@ func (r *Recorder) RangeDetail(ctx context.Context, from, to string, files ...st
 			return SnapshotDetail{}, fmt.Errorf("%w: %s", ErrFileNotInSnapshot, file)
 		}
 	}
-	detail.Diff, detail.DiffTool, err = r.diffBetween(ctx, start, toHash, selected)
+	var diffTruncated bool
+	detail.Diff, detail.DiffTool, diffTruncated, err = r.diffBetween(ctx, start, toHash, selected)
 	if err != nil {
 		return SnapshotDetail{}, err
 	}
-	detail.Diff, detail.Truncated = boundDiff(detail.Diff, detail.Truncated)
+	detail.Truncated = detail.Truncated || diffTruncated
 
 	if output, err := runGit(ctx, r.Placeholder, "rev-list", "--count", start+".."+toHash); err == nil {
 		if count, err := strconv.Atoi(strings.TrimSpace(output)); err == nil {
@@ -484,11 +485,12 @@ func (r *Recorder) WorktreeDetail(ctx context.Context, files ...string) (Snapsho
 			return SnapshotDetail{}, fmt.Errorf("%w: %s", ErrFileNotInSnapshot, file)
 		}
 	}
-	detail.Diff, detail.DiffTool, err = r.diffBetween(ctx, start, head, selected)
+	var diffTruncated bool
+	detail.Diff, detail.DiffTool, diffTruncated, err = r.diffBetween(ctx, start, head, selected)
 	if err != nil {
 		return SnapshotDetail{}, err
 	}
-	detail.Diff, detail.Truncated = boundDiff(detail.Diff, detail.Truncated)
+	detail.Truncated = detail.Truncated || diffTruncated
 
 	if output, err := runGit(ctx, r.Placeholder, "rev-list", "--count", start+".."+head); err == nil {
 		if count, err := strconv.Atoi(strings.TrimSpace(output)); err == nil {
@@ -570,96 +572,38 @@ func (r *Recorder) changedFiles(ctx context.Context, from, to string) ([]Snapsho
 	return files, truncated, nil
 }
 
-func boundDiff(diff string, truncated bool) (string, bool) {
-	if len(diff) <= snapshotMaxDiff {
-		return diff, truncated
-	}
-	cut := strings.LastIndexByte(diff[:snapshotMaxDiff], '\n')
-	if cut <= 0 {
-		cut = snapshotMaxDiff
-	}
-	return diff[:cut], true
-}
-
-// diffBetween renders the patch between two commits. Delta or difftastic is
-// used when it was resolved and produces output; Git's unified diff is the
-// fallback.
-func (r *Recorder) diffBetween(ctx context.Context, from, to string, files []string) (string, string, error) {
-	pathspec := []string{}
-	if len(files) > 0 {
-		pathspec = append(pathspec, "--")
-		for _, file := range files {
-			pathspec = append(pathspec, literalPathspec(file))
-		}
-	}
-	theme := diffTheme(ctx)
-	tabWidth := difft.NormalizeTabWidth(r.DiffTabWidth)
-
-	if r.Diff.Enabled() {
-		switch r.Diff.Name {
-		case difft.ModeDelta:
-			args := []string{
-				"diff", "--find-renames", "--unified=1",
-				"--no-color", "--no-ext-diff", "--no-textconv", from, to,
-			}
-			args = append(args, pathspec...)
-			diff, err := runGit(ctx, r.Placeholder, args...)
-			if err == nil {
-				if text := strings.TrimSpace(diff); text != "" {
-					rendered, renderErr := runDelta(ctx, r.Diff.Path, text, theme, tabWidth)
-					if renderErr == nil && strings.TrimSpace(rendered) != "" {
-						return rendered, "delta", nil
-					}
-				}
-				return expandDiffTabs(diff, tabWidth), "git", nil
-			}
-		default:
-			env := []string{
-				"GIT_EXTERNAL_DIFF=" + r.Diff.Path,
-				"DFT_DISPLAY=inline",
-				"DFT_COLOR=always",
-				"DFT_WIDTH=160",
-				"DFT_CONTEXT=1",
-				"DFT_SYNTAX_HIGHLIGHT=on",
-				"DFT_BACKGROUND=" + theme,
-				"DFT_TAB_WIDTH=" + strconv.Itoa(tabWidth),
-			}
-			args := []string{
-				"diff", "--find-renames", "--unified=1", "--no-textconv",
-				"--ext-diff", from, to,
-			}
-			args = append(args, pathspec...)
-			output, err := runGitEnv(ctx, r.Placeholder, env, args...)
-			if err == nil {
-				if text := strings.TrimSpace(output); text != "" {
-					return text, "difft", nil
-				}
-			}
-		}
-	}
-
-	args := []string{
-		"diff", "--find-renames", "--unified=1",
-		"--no-color", "--no-ext-diff", "--no-textconv", from, to,
-	}
-	args = append(args, pathspec...)
-	diff, err := runGit(ctx, r.Placeholder, args...)
+// diffBetween renders the patch between two commits through the shared
+// diffview renderer. The renderer already bounds the patch, so its truncation
+// flag must reach the caller.
+func (r *Recorder) diffBetween(ctx context.Context, from, to string, files []string) (string, string, bool, error) {
+	renderer := diffview.Renderer{Tool: r.Diff, TabWidth: r.DiffTabWidth}
+	result, err := renderer.Render(ctx, diffview.Request{
+		Dir:   r.Placeholder,
+		From:  from,
+		To:    to,
+		Files: files,
+	})
 	if err != nil {
-		return "", "", fmt.Errorf("snapshot diff: %w", err)
+		return "", "", false, fmt.Errorf("snapshot diff: %w", err)
 	}
-	return expandDiffTabs(diff, tabWidth), "git", nil
+	return result.Patch, result.Tool, result.Truncated, nil
 }
 
-// expandDiffTabs replaces tabs with spaces in Git's unified diff, which has no
-// tab-width option of its own.
-func expandDiffTabs(diff string, tabWidth int) string {
-	return strings.ReplaceAll(diff, "\t", strings.Repeat(" ", difft.NormalizeTabWidth(tabWidth)))
-}
-
-// literalPathspec disables Git pathspec magic so a file name such as ":foo"
-// is matched literally.
-func literalPathspec(file string) string {
-	return ":(literal)" + file
+// substringPathspec turns a filter into a case-sensitive substring match over
+// the complete relative path, so both "src/foo" and "foo.txt" work. Git
+// wildcard characters in the input are escaped and treated literally.
+func substringPathspec(value string) string {
+	var b strings.Builder
+	b.WriteString("*")
+	for _, r := range value {
+		switch r {
+		case '\\', '*', '?', '[', ']':
+			b.WriteRune('\\')
+		}
+		b.WriteRune(r)
+	}
+	b.WriteString("*")
+	return b.String()
 }
 
 func hasSnapshotFile(files []SnapshotFile, path string) bool {

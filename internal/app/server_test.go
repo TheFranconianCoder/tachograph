@@ -95,6 +95,21 @@ func TestRevertTriggersSnapshotImmediately(t *testing.T) {
 	}
 }
 
+func TestJSONResponsesAreNotCached(t *testing.T) {
+	app := &App{}
+	server := httptest.NewServer(app.handler())
+	defer server.Close()
+
+	response, err := http.Get(server.URL + "/api/v1/health")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.Header.Get("Cache-Control") != "no-store" {
+		t.Errorf("cache-control = %q, want no-store", response.Header.Get("Cache-Control"))
+	}
+}
+
 func waitForApp(t *testing.T, timeout time.Duration, condition func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(timeout)

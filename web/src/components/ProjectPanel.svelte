@@ -4,6 +4,7 @@
     import DirtyMarker from './ui/DirtyMarker.svelte';
     import SyncBadge from './ui/SyncBadge.svelte';
     import WorktreeRow from './WorktreeRow.svelte';
+    import GitStateChips from './GitStateChips.svelte';
     import { lifecycleTitle, progressTitle, relativeTime, watcherTitle } from '../lib/format';
     import { tooltip } from '../lib/tooltip.svelte';
     import type { Project, Worktree } from '../lib/types';
@@ -14,9 +15,21 @@
         copiedPath: string | null;
         copyPath: (path: string) => void;
         onOpenTimeline: (worktree: Worktree) => void;
+        onOpenGit: (project: Project) => void;
+        onOpenSync: (project: Project, worktree: Worktree) => void;
+        onOpenChanges: (project: Project, worktree: Worktree) => void;
     }
 
-    const { project, now, copiedPath, copyPath, onOpenTimeline }: Props = $props();
+    const {
+        project,
+        now,
+        copiedPath,
+        copyPath,
+        onOpenTimeline,
+        onOpenGit,
+        onOpenSync,
+        onOpenChanges,
+    }: Props = $props();
 
     // The project header IS the main worktree row. Linked worktrees follow as
     // their own rows, so the main directory does not appear twice.
@@ -83,11 +96,45 @@
                     <Icon name={copiedPath === project.historyRepo ? 'check' : 'layers'} size={13} />
                 </button>
             {/if}
+            <button
+                type="button"
+                class="icon-btn icon-btn--inline"
+                use:tooltip={main
+                    ? 'Review and commit changes in this worktree'
+                    : 'Changes are unavailable without a worktree'}
+                aria-label="Review changes"
+                disabled={!main}
+                onclick={() => main && onOpenChanges(project, main)}
+            >
+                <Icon name="edit" size={13} />
+            </button>
+            <button
+                type="button"
+                class="icon-btn icon-btn--inline"
+                use:tooltip={project.id ? 'Open the project history' : 'History is unavailable'}
+                aria-label="Open project history"
+                disabled={!project.id}
+                onclick={() => onOpenGit(project)}
+            >
+                <Icon name="history" size={13} />
+            </button>
+            <button
+                type="button"
+                class="icon-btn icon-btn--inline"
+                use:tooltip={project.id && main ? 'Open the project branches' : 'Branches are unavailable'}
+                aria-label="Open project branches"
+                disabled={!project.id || !main}
+                onclick={() => main && onOpenSync(project, main)}
+            >
+                <Icon name="git" size={13} />
+            </button>
             {#if main}
+                <GitStateChips worktree={main} />
                 <SyncBadge
                     ahead={main.ahead ?? 0}
                     behind={main.behind ?? 0}
                     upstream={main.upstream}
+                    onOpen={() => onOpenSync(project, main)}
                 />
             {/if}
         </div>
@@ -124,7 +171,17 @@
     {#if linked.length > 0}
         <ul class="worktree-list">
             {#each linked as worktree (worktree.path)}
-                <WorktreeRow {worktree} {now} {copiedPath} {copyPath} {onOpenTimeline} />
+                <WorktreeRow
+                    {worktree}
+                    {now}
+                    {copiedPath}
+                    {copyPath}
+                    {onOpenTimeline}
+                    onOpenChanges={(target: Worktree) => onOpenChanges(project, target)}
+                    onOpenSync={() => onOpenSync(project, worktree)}
+                    remoteUrls={project.remoteUrls}
+                    baseBranch={main?.branch ?? ''}
+                />
             {/each}
         </ul>
     {/if}

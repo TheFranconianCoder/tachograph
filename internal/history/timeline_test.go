@@ -134,6 +134,14 @@ func TestTimelineAndSnapshotDetail(t *testing.T) {
 		t.Errorf("b.txt timeline = %+v, want only the commit that added b.txt", filtered.Entries)
 	}
 
+	partial, err := recorder.Timeline(ctx, 50, 0, "b.tx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(partial.Entries) != 1 || partial.Entries[0].Hash != third.Hash {
+		t.Errorf("b.tx timeline = %+v, want the same commit as the exact path", partial.Entries)
+	}
+
 	detail, err := recorder.SnapshotDetail(ctx, third.Hash, "")
 	if err != nil {
 		t.Fatalf("SnapshotDetail: %v", err)

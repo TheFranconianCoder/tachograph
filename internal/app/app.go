@@ -21,9 +21,11 @@ import (
 
 	"github.com/TheFranconianCoder/tachograph/internal/difft"
 	"github.com/TheFranconianCoder/tachograph/internal/discovery"
+	"github.com/TheFranconianCoder/tachograph/internal/gitflow"
 	"github.com/TheFranconianCoder/tachograph/internal/history"
 	"github.com/TheFranconianCoder/tachograph/internal/lifecycle"
 	"github.com/TheFranconianCoder/tachograph/internal/recorder"
+	"github.com/TheFranconianCoder/tachograph/internal/snapshotgate"
 	"github.com/TheFranconianCoder/tachograph/internal/stream"
 	"github.com/TheFranconianCoder/tachograph/internal/version"
 	"github.com/TheFranconianCoder/tachograph/internal/watcher"
@@ -44,6 +46,9 @@ type App struct {
 	log          *slog.Logger
 	opts         Options
 	historyStore *history.Store
+	gitEngine    *gitflow.Engine
+	operations   *gitflow.Manager
+	gate         *snapshotgate.Gate
 	supervisor   *recorder.Supervisor
 	watchers     *watcher.Manager
 	hub          *stream.Hub
@@ -127,6 +132,23 @@ func New(cfg Config, cfgPath string, opts Options, log *slog.Logger) (*App, erro
 		initialScan:  true,
 	}
 	instance.hibernateAfter = time.Duration(cfg.Watcher.HibernateAfterMS) * time.Millisecond
+	cacheDir, cacheErr := gitflow.DefaultCacheDir()
+	if cacheErr != nil {
+		log.Warn("could not resolve the Git graph cache; history will not be cached", "err", cacheErr)
+		cacheDir = ""
+	}
+	gitTimeout, timeoutErr := time.ParseDuration(cfg.Git.Timeout)
+	if timeoutErr != nil || gitTimeout <= 0 {
+		gitTimeout = gitflow.DefaultTimeout
+	}
+	instance.gitEngine = gitflow.NewEngine(gitflow.Options{
+		Diff:        historyStore.Diff,
+		TabWidth:    cfg.Diff.TabWidth,
+		CacheDir:    cacheDir,
+		Timeout:     gitTimeout,
+		OutputLimit: cfg.Git.OutputLimit,
+	})
+	instance.gate = snapshotgate.New()
 	compaction, compactionInterval, err := compactionOptions(cfg.History.Compaction)
 	if err != nil {
 		return nil, err
@@ -144,7 +166,31 @@ func New(cfg Config, cfgPath string, opts Options, log *slog.Logger) (*App, erro
 		MaxInterval: time.Duration(cfg.Watcher.PollIntervalMaxMS) * time.Millisecond,
 		Workers:     cfg.Watcher.Workers,
 		Log:         log,
+		Gate:        instance.gate,
 		OnEvent:     instance.recordRecorderEvent,
+	})
+	instance.operations = gitflow.NewManager(gitflow.ManagerOptions{
+		Gate:        instance.gate,
+		OutputLimit: cfg.Git.OutputLimit,
+		OnChange:    instance.notifyStatus,
+		OnFinish: func(operation gitflow.Operation) {
+			if operation.Worktree == "" {
+				return
+			}
+			switch operation.Kind {
+			case "commit", "amend", "merge", "merge-abort", "squash", "squash-abort", "combine", "fetch", "pull", "push":
+			default:
+				return
+			}
+			instance.dirty.wakeUp()
+			if operation.State != gitflow.OperationSucceeded {
+				return
+			}
+			switch operation.Kind {
+			case "pull", "commit", "amend", "merge", "merge-abort", "squash", "squash-abort", "combine":
+				instance.supervisor.Trigger(operation.Worktree)
+			}
+		},
 	})
 	if engine == "watchexec" {
 		instance.watchers = watcher.NewManager(watcher.Options{
@@ -529,6 +575,19 @@ func (a *App) Scan(ctx context.Context) error {
 	a.initialScan = false
 
 	projects := projectList(projectsByKey)
+	if a.gitEngine != nil {
+		for index := range projects {
+			if projects[index].MainWorktree == "" {
+				continue
+			}
+			urls, err := a.gitEngine.RemoteURLs(ctx, projects[index].MainWorktree)
+			if err != nil {
+				a.log.Debug("could not read remote URLs", "project", projects[index].Name, "err", err)
+				continue
+			}
+			projects[index].RemoteURLs = urls
+		}
+	}
 
 	errorsText := ""
 	if len(scanErrors) > 0 {
@@ -686,6 +745,9 @@ func (a *App) requestQuit() {
 
 // shutdown stops the HTTP server with a short grace period.
 func (a *App) shutdown() {
+	if a.operations != nil {
+		a.operations.Close()
+	}
 	if a.server == nil {
 		return
 	}

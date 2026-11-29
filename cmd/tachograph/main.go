@@ -56,6 +56,32 @@ func run(args []string) error {
 		return withConfigPath(func(path string) error { return cmdHistory(args[1:], path) })
 	case "shell":
 		return withConfigPath(func(path string) error { return cmdShell(args[1:], path) })
+	case "graph":
+		return withConfigPath(func(path string) error { return cmdGraph(args[1:], path) })
+	case "compare":
+		return withConfigPath(func(path string) error { return cmdCompare(args[1:], path) })
+	case "changes":
+		return withConfigPath(func(path string) error { return cmdChanges(args[1:], path) })
+	case "stage":
+		return withConfigPath(func(path string) error { return cmdStage(args[1:], path) })
+	case "unstage":
+		return withConfigPath(func(path string) error { return cmdUnstage(args[1:], path) })
+	case "commit":
+		return withConfigPath(func(path string) error { return cmdCommit(args[1:], path) })
+	case "squash":
+		return withConfigPath(func(path string) error { return cmdSquash(args[1:], path) })
+	case "merge":
+		return withConfigPath(func(path string) error { return cmdMerge(args[1:], path) })
+	case "tag":
+		return withConfigPath(func(path string) error { return cmdTag(args[1:], path) })
+	case "combine":
+		return withConfigPath(func(path string) error { return cmdCombine(args[1:], path) })
+	case "fetch":
+		return withConfigPath(func(path string) error { return cmdFetch(args[1:], path) })
+	case "pull":
+		return withConfigPath(func(path string) error { return cmdPull(args[1:], path) })
+	case "push":
+		return withConfigPath(func(path string) error { return cmdPush(args[1:], path) })
 	case "version", "-version", "--version":
 		fmt.Println(version.Full())
 		return nil
@@ -85,6 +111,23 @@ Usage:
   tachograph status [--config PATH] [--port N]                                  print the status report
   tachograph apply [--config PATH] [--port N]                                   distribute copy rules from the root to its child worktrees
   tachograph shell [--config PATH] [--port N] [WORKTREE]                        open a shell in a child worktree
+  tachograph graph [--limit N] [--json] [--config PATH] [--port N]              print the project commit graph (all refs)
+  tachograph compare BASE [HEAD] [--file PATH] [--mode feature|both] [--json]   compare two refs in the current project
+  tachograph changes [PATH] [--json]                                            list staged, unstaged and untracked files
+  tachograph stage PATH... [--all]                                              stage files in the current worktree
+  tachograph unstage PATH... [--all]                                            unstage files in the current worktree
+  tachograph commit -m MESSAGE [--amend [--allow-published]] [--json]           commit or amend the staged changes
+  tachograph merge SOURCE -m MESSAGE [--mode squash|merge|ff-only] [--into PATH] merge a source branch into the target
+  tachograph tag NAME [REF] [-m MESSAGE] [--annotated] [--push] [--remote NAME]          create a tag, optionally push it
+  tachograph tag push NAME [--remote NAME]                                             push an existing tag
+  tachograph squash SOURCE -m MESSAGE [--into PATH] [--allow-unrelated]          squash a source branch into the target
+  tachograph squash SOURCE --preview [--json]                                   show the commits a squash would combine
+  tachograph squash --abort [--into PATH]                                       abort a pending squash
+  tachograph combine HASH... -m MESSAGE [--allow-published] [--json]              combine tip commits into one
+  tachograph combine HASH... --preview [--json]                                 show the combined commit plan
+  tachograph fetch [--json]                                                     fetch every remote and prune stale refs
+  tachograph pull [--json]                                                      fast-forward the current branch from its upstream
+  tachograph push [--set-upstream] [--remote NAME] [--json]                     push (or publish) the current branch
   tachograph history init [--debug] [--data-dir DIR] [PATH]                       create/reuse a worktree's history store
   tachograph history snapshot [--debug] [--data-dir DIR] [PATH]                   snapshot a worktree
   tachograph version                                                            print the version

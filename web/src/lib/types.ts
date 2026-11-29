@@ -1,3 +1,5 @@
+import type { GitOperation } from './git';
+
 export interface Worktree {
     id?: string;
     path: string;
@@ -18,13 +20,20 @@ export interface Worktree {
     upstream?: string;
     ahead?: number;
     behind?: number;
+    conflicts?: number;
+    squash?: boolean;
+    merge?: boolean;
+    rebase?: boolean;
+    cherryPick?: boolean;
     stats?: ChangeStats;
 }
 
 export interface Project {
+    id?: string;
     name: string;
     commonDir: string;
     mainWorktree: string;
+    remoteUrls?: Record<string, string>;
     historyRepo?: string;
     lastChange?: string;
     worktrees: Worktree[];
@@ -46,6 +55,7 @@ export interface ChangeStats {
 }
 
 export interface Activity {
+    id?: string;
     time: string;
     kind: string;
     path?: string;
@@ -71,6 +81,16 @@ export interface WorktreeSetup {
     run: LifecycleRunRule[];
 }
 
+export interface GitSettings {
+    pull: string;
+    merge: string;
+    fetchPrune: boolean;
+    allowUnrelatedHistories: boolean;
+    graphLimit: number;
+    timeout: string;
+    outputLimit: number;
+}
+
 export interface Status {
     name: string;
     version: string;
@@ -84,9 +104,11 @@ export interface Status {
     autostart?: boolean;
     activeOnly: boolean;
     roots: string[];
+    git?: GitSettings;
     projects: Project[];
     worktrees: WorktreeRef[];
     activity: Activity[];
+    operations?: GitOperation[];
     scanning: boolean;
     lastScan?: string;
     scanError?: string;

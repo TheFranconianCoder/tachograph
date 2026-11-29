@@ -60,6 +60,20 @@ diff:
   # Number of spaces a tab occupies in the rendered diff. Applies to delta,
   # difftastic and the git fallback.
   tabWidth: 4
+git:
+  # Pull only fast-forwards. A diverged branch stops and is resolved in a terminal.
+  pull: ff-only
+  # The only merge mode in this release: one ordinary squash commit.
+  merge: squash
+  # Prune remote-tracking refs that disappeared from the remote.
+  fetchPrune: true
+  # Unrelated histories are opt-in; the squash dialog still asks for each merge.
+  allowUnrelatedHistories: false
+  # Default commit graph window. Older commits can be loaded explicitly.
+  graphLimit: 200
+  # Timeout per Git process and the maximum stored operation output.
+  timeout: 2m
+  outputLimit: 16384
 worktrees:
   # Globs for worktrees whose main repository is outside the roots.
   # Absolute paths or paths starting with ~; * ? [] are supported.

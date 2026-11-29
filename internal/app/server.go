@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/TheFranconianCoder/tachograph/internal/gitflow"
 	"github.com/TheFranconianCoder/tachograph/internal/history"
 	"github.com/TheFranconianCoder/tachograph/internal/version"
 	"github.com/TheFranconianCoder/tachograph/internal/web"
@@ -41,15 +42,19 @@ type Status struct {
 	Autostart        bool                `json:"autostart"`
 	ActiveOnly       bool                `json:"activeOnly"`
 	Roots            []string            `json:"roots"`
+	Git              GitConfig           `json:"git"`
 	Projects         []ProjectStatus     `json:"projects"`
 	// Worktrees covers every discovered worktree, including projects the Active
 	// only filter hides from Projects, so the activity table can still resolve
 	// project, branch and timeline links.
 	Worktrees []WorktreeRef `json:"worktrees"`
 	Activity  []Activity    `json:"activity"`
-	Scanning  bool          `json:"scanning"`
-	LastScan  string        `json:"lastScan,omitempty"`
-	ScanError string        `json:"scanError,omitempty"`
+	// Operations are the newest Git operations, oldest first. The Git drawer
+	// watches them over SSE; a CLI commit waits on the same list.
+	Operations []gitflow.Operation `json:"operations,omitempty"`
+	Scanning   bool                `json:"scanning"`
+	LastScan   string              `json:"lastScan,omitempty"`
+	ScanError  string              `json:"scanError,omitempty"`
 }
 
 func (a *App) status() Status {
@@ -65,6 +70,7 @@ func (a *App) status() Status {
 	}
 	scanError := a.scanError
 	activeOnly := a.cfg.UI.ActiveOnly
+	gitConfig := a.cfg.Git
 	a.mu.RUnlock()
 
 	recording := false
@@ -83,7 +89,7 @@ func (a *App) status() Status {
 	if activeOnly {
 		projects = filterActiveProjects(allProjects)
 	}
-	activity := a.activitySnapshot()
+	activity := a.recentActivity()
 
 	return Status{
 		Name:             "Tachograph",
@@ -98,9 +104,11 @@ func (a *App) status() Status {
 		Autostart:        a.autostartSnapshot(),
 		ActiveOnly:       activeOnly,
 		Roots:            roots,
+		Git:              gitConfig,
 		Projects:         projects,
 		Worktrees:        worktreeRefs(allProjects),
 		Activity:         activity,
+		Operations:       a.operationsSnapshot(),
 		Scanning:         scanning,
 		LastScan:         lastScan,
 		ScanError:        scanError,
@@ -119,6 +127,42 @@ func (a *App) handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/snapshot", a.handleSnapshot)
 	mux.HandleFunc("GET /api/v1/range", a.handleRange)
 	mux.HandleFunc("GET /api/v1/worktree-diff", a.handleWorktreeDiff)
+	mux.HandleFunc("GET /api/v1/git", a.handleGitInventory)
+	mux.HandleFunc("GET /api/v1/git/graph", a.handleGitGraph)
+	mux.HandleFunc("GET /api/v1/git/compare", a.handleGitCompare)
+	mux.HandleFunc("GET /api/v1/git/commit", a.handleGitCommit)
+	mux.HandleFunc("GET /api/v1/git/changes", a.handleGitChanges)
+	mux.HandleFunc("GET /api/v1/git/safety", a.handleGitSafety)
+	mux.HandleFunc("GET /api/v1/git/worktree/delete", a.handleGitWorktreeDeletionPreview)
+	mux.HandleFunc("POST /api/v1/git/worktree/delete", a.handleGitWorktreeDelete)
+	mux.HandleFunc("GET /api/v1/git/branch/delete", a.handleGitBranchDeletionPreview)
+	mux.HandleFunc("POST /api/v1/git/branch/delete", a.handleGitBranchDelete)
+	mux.HandleFunc("GET /api/v1/git/push-all", a.handleGitPushAllPreview)
+	mux.HandleFunc("POST /api/v1/git/push-all", a.handleGitPushAll)
+	mux.HandleFunc("GET /api/v1/git/diff", a.handleGitDiff)
+	mux.HandleFunc("GET /api/v1/git/patch", a.handleGitFilePatch)
+	mux.HandleFunc("POST /api/v1/git/patch", a.handleGitApplyFilePatch)
+	mux.HandleFunc("POST /api/v1/git/stage", a.handleGitStage)
+	mux.HandleFunc("POST /api/v1/git/unstage", a.handleGitUnstage)
+	mux.HandleFunc("POST /api/v1/git/commit", a.handleGitCommitWrite)
+	mux.HandleFunc("GET /api/v1/git/amend", a.handleGitAmendPreview)
+	mux.HandleFunc("POST /api/v1/git/amend", a.handleGitAmend)
+	mux.HandleFunc("GET /api/v1/git/merge", a.handleGitMergePreview)
+	mux.HandleFunc("POST /api/v1/git/merge", a.handleGitMerge)
+	mux.HandleFunc("POST /api/v1/git/merge/abort", a.handleGitMergeAbort)
+	mux.HandleFunc("GET /api/v1/git/squash", a.handleGitSquashPreview)
+	mux.HandleFunc("POST /api/v1/git/squash", a.handleGitSquash)
+	mux.HandleFunc("POST /api/v1/git/squash/abort", a.handleGitSquashAbort)
+	mux.HandleFunc("GET /api/v1/git/combine", a.handleGitCombinePreview)
+	mux.HandleFunc("POST /api/v1/git/combine", a.handleGitCombine)
+	mux.HandleFunc("POST /api/v1/git/commit/delete", a.handleGitDeleteCommit)
+	mux.HandleFunc("POST /api/v1/git/tag", a.handleGitTag)
+	mux.HandleFunc("POST /api/v1/git/tag/push", a.handleGitPushTag)
+	mux.HandleFunc("POST /api/v1/git/tag/delete", a.handleGitDeleteTag)
+	mux.HandleFunc("POST /api/v1/git/fetch", a.handleGitFetch)
+	mux.HandleFunc("POST /api/v1/git/pull", a.handleGitPull)
+	mux.HandleFunc("POST /api/v1/git/push", a.handleGitPush)
+	mux.HandleFunc("POST /api/v1/git/operations/cancel", a.handleGitCancel)
 	mux.HandleFunc("PUT /api/v1/snapshot/label", a.handleSetLabel)
 	mux.HandleFunc("POST /api/v1/revert", a.handleRevert)
 	mux.HandleFunc("GET /api/v1/roots", a.handleRootsList)
@@ -136,7 +180,7 @@ func (a *App) handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/recording/resume", a.handleResume)
 	mux.HandleFunc("POST /api/v1/recording/poll", a.handlePoll)
 	mux.Handle("/", web.Handler())
-	return mux
+	return guardRequests(mux)
 }
 
 func (a *App) handleHealth(w http.ResponseWriter, _ *http.Request) {
@@ -181,7 +225,7 @@ func (a *App) handleActiveOnly(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) handleActivity(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, a.activitySnapshot())
+	writeJSON(w, http.StatusOK, a.recentActivity())
 }
 
 func (a *App) handleRootsList(w http.ResponseWriter, _ *http.Request) {
@@ -304,13 +348,9 @@ func (a *App) handleTimeline(w http.ResponseWriter, r *http.Request) {
 	limit := queryInt(r, "limit", 50)
 	offset := queryInt(r, "offset", 0)
 	file := strings.TrimSpace(r.URL.Query().Get("file"))
-	if file != "" {
-		cleaned, ok := worktreeRelativePath(file)
-		if !ok {
-			writeError(w, http.StatusBadRequest, "file must be a relative path inside the worktree")
-			return
-		}
-		file = cleaned
+	if len(file) > 200 {
+		writeError(w, http.StatusBadRequest, "file filter is too long")
+		return
 	}
 
 	recorder, err := a.recorderForPath(r.Context(), path)
@@ -638,6 +678,9 @@ func (a *App) handleEvents(w http.ResponseWriter, r *http.Request) {
 
 func writeJSON(w http.ResponseWriter, status int, payload any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	// Live state changes often; a browser cache must never serve an older
+	// graph, inventory or status frame after a mutation.
+	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(payload)
 }

@@ -85,6 +85,37 @@ func TestCompactionOptionsDefaultsAndClamping(t *testing.T) {
 	}
 }
 
+func TestLoadConfigGitDefaultsAndValidation(t *testing.T) {
+	cfg := DefaultConfig()
+	if cfg.Git.Pull != "ff-only" || cfg.Git.Merge != "squash" || !cfg.Git.FetchPrune {
+		t.Errorf("git defaults = %+v", cfg.Git)
+	}
+	if cfg.Git.GraphLimit != 200 || cfg.Git.OutputLimit != defaultGitOutputLimit {
+		t.Errorf("git limits = %+v", cfg.Git)
+	}
+	if timeout, err := time.ParseDuration(cfg.Git.Timeout); err != nil || timeout != 2*time.Minute {
+		t.Errorf("git timeout = %q, %v; want 2m", cfg.Git.Timeout, err)
+	}
+
+	path := t.TempDir() + "/config.yaml"
+	cfg.Git.Pull = "merge"
+	if err := SaveConfig(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadConfig(path); err == nil || !strings.Contains(err.Error(), "git.pull") {
+		t.Errorf("invalid pull error = %v", err)
+	}
+
+	cfg = DefaultConfig()
+	cfg.Git.Timeout = "soon"
+	if err := SaveConfig(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadConfig(path); err == nil || !strings.Contains(err.Error(), "git.timeout") {
+		t.Errorf("invalid timeout error = %v", err)
+	}
+}
+
 func TestLoadConfigNormalizesDiffTabWidth(t *testing.T) {
 	cfg := DefaultConfig()
 	if cfg.Diff.TabWidth != difft.DefaultTabWidth {

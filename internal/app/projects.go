@@ -6,17 +6,22 @@ import (
 	"strings"
 	"time"
 
+	"github.com/TheFranconianCoder/tachograph/internal/gitflow"
 	"github.com/TheFranconianCoder/tachograph/internal/history"
 )
 
 // ProjectStatus is the UI/API view of a discovered project.
 type ProjectStatus struct {
-	Name         string           `json:"name"`
-	CommonDir    string           `json:"commonDir"`
-	MainWorktree string           `json:"mainWorktree"`
-	HistoryRepo  string           `json:"historyRepo,omitempty"`
-	LastChange   string           `json:"lastChange,omitempty"`
-	Worktrees    []WorktreeStatus `json:"worktrees"`
+	// ID is the stable, path-free project identity (12 hex chars over the
+	// common Git directory). Git deep links address a project by it.
+	ID           string            `json:"id,omitempty"`
+	Name         string            `json:"name"`
+	CommonDir    string            `json:"commonDir"`
+	MainWorktree string            `json:"mainWorktree"`
+	RemoteURLs   map[string]string `json:"remoteUrls,omitempty"`
+	HistoryRepo  string            `json:"historyRepo,omitempty"`
+	LastChange   string            `json:"lastChange,omitempty"`
+	Worktrees    []WorktreeStatus  `json:"worktrees"`
 }
 
 // WorktreeStatus is the UI/API view of one worktree. State is one of "ready",
@@ -48,6 +53,14 @@ type WorktreeStatus struct {
 	Upstream string `json:"upstream,omitempty"`
 	Ahead    int    `json:"ahead,omitempty"`
 	Behind   int    `json:"behind,omitempty"`
+	// Conflicts, Squash, Merge, Rebase and CherryPick summarize a worktree that
+	// is mid-operation. The UI shows a lamp; the full state lives in the Git
+	// drawer.
+	Conflicts  int  `json:"conflicts,omitempty"`
+	Squash     bool `json:"squash,omitempty"`
+	Merge      bool `json:"merge,omitempty"`
+	Rebase     bool `json:"rebase,omitempty"`
+	CherryPick bool `json:"cherryPick,omitempty"`
 	// Stats describe the cumulative change since initialization. Linked
 	// worktrees show them in the project list; the main worktree stays without
 	// numbers because it is the source tree.
@@ -61,6 +74,9 @@ func (a *App) projectsSnapshot() []ProjectStatus {
 		worktrees := make([]WorktreeStatus, len(project.Worktrees))
 		copy(worktrees, project.Worktrees)
 		project.Worktrees = worktrees
+		if project.ID == "" {
+			project.ID = gitflow.ProjectID(project.CommonDir)
+		}
 		projects[i] = project
 	}
 	a.mu.RUnlock()
@@ -93,6 +109,11 @@ func (a *App) projectsSnapshot() []ProjectStatus {
 			worktree.Upstream = state.Upstream
 			worktree.Ahead = state.Ahead
 			worktree.Behind = state.Behind
+			worktree.Conflicts = state.Conflicts
+			worktree.Squash = state.Squash
+			worktree.Merge = state.Merge
+			worktree.Rebase = state.Rebase
+			worktree.CherryPick = state.CherryPick
 			if samePath(worktree.Path, projects[i].MainWorktree) {
 				continue
 			}

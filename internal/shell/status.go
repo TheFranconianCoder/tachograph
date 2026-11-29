@@ -23,6 +23,7 @@ type Status struct {
 
 // Project is one repository and its worktrees.
 type Project struct {
+	ID           string     `json:"id"`
 	Name         string     `json:"name"`
 	CommonDir    string     `json:"commonDir"`
 	MainWorktree string     `json:"mainWorktree"`

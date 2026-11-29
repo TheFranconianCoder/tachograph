@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/TheFranconianCoder/tachograph/internal/difft"
+	"github.com/TheFranconianCoder/tachograph/internal/gitflow"
 	"gopkg.in/yaml.v3"
 )
 
@@ -20,6 +21,7 @@ const (
 	defaultHibernateAfterMS  = 300000
 	defaultRecorderWorkers   = 4
 	defaultWatcherEngine     = "auto"
+	defaultGitOutputLimit    = 16 * 1024
 )
 
 // Config is the on-disk configuration.
@@ -30,10 +32,23 @@ type Config struct {
 	Worktrees WorktreeConfig `yaml:"worktrees"`
 	History   HistoryConfig  `yaml:"history"`
 	Diff      DiffConfig     `yaml:"diff"`
+	Git       GitConfig      `yaml:"git"`
 	// Autostart keeps a per-user login entry for the tray app. The entry starts
 	// the app without opening the UI.
 	Autostart bool     `yaml:"autostart"`
 	Roots     []string `yaml:"roots"`
+}
+
+// GitConfig controls the project Git workflow. The first release only supports
+// fast-forward pulls and squash merges by design.
+type GitConfig struct {
+	Pull                    string `yaml:"pull" json:"pull"`
+	Merge                   string `yaml:"merge" json:"merge"`
+	FetchPrune              bool   `yaml:"fetchPrune" json:"fetchPrune"`
+	AllowUnrelatedHistories bool   `yaml:"allowUnrelatedHistories" json:"allowUnrelatedHistories"`
+	GraphLimit              int    `yaml:"graphLimit" json:"graphLimit"`
+	Timeout                 string `yaml:"timeout" json:"timeout"`
+	OutputLimit             int    `yaml:"outputLimit" json:"outputLimit"`
 }
 
 // DiffConfig selects the renderer for snapshot patches.
@@ -141,6 +156,15 @@ func DefaultConfig() Config {
 		},
 		Worktrees: WorktreeConfig{OnCreate: defaultLifecycleActions(), Patterns: []string{}},
 		Diff:      DiffConfig{Tool: "auto", TabWidth: difft.DefaultTabWidth},
+		Git: GitConfig{
+			Pull:                    "ff-only",
+			Merge:                   "squash",
+			FetchPrune:              true,
+			AllowUnrelatedHistories: false,
+			GraphLimit:              gitflow.DefaultGraphLimit,
+			Timeout:                 gitflow.DefaultTimeout.String(),
+			OutputLimit:             defaultGitOutputLimit,
+		},
 		Autostart: false,
 		History: HistoryConfig{
 			Compaction: CompactionConfig{
@@ -258,6 +282,35 @@ func LoadConfig(path string) (Config, error) {
 	}
 	cfg.Diff.Path = strings.TrimSpace(cfg.Diff.Path)
 	cfg.Diff.TabWidth = difft.NormalizeTabWidth(cfg.Diff.TabWidth)
+	cfg.Git.Pull = strings.ToLower(strings.TrimSpace(cfg.Git.Pull))
+	if cfg.Git.Pull == "" {
+		cfg.Git.Pull = "ff-only"
+	}
+	if cfg.Git.Pull != "ff-only" {
+		return cfg, fmt.Errorf("git.pull: only ff-only is supported")
+	}
+	cfg.Git.Merge = strings.ToLower(strings.TrimSpace(cfg.Git.Merge))
+	if cfg.Git.Merge == "" {
+		cfg.Git.Merge = "squash"
+	}
+	if cfg.Git.Merge != "squash" {
+		return cfg, fmt.Errorf("git.merge: only squash is supported")
+	}
+	cfg.Git.Timeout = strings.TrimSpace(cfg.Git.Timeout)
+	if cfg.Git.Timeout == "" {
+		cfg.Git.Timeout = gitflow.DefaultTimeout.String()
+	}
+	if timeout, err := time.ParseDuration(cfg.Git.Timeout); err != nil {
+		return cfg, fmt.Errorf("git.timeout: %w", err)
+	} else if timeout <= 0 {
+		return cfg, fmt.Errorf("git.timeout must be greater than zero")
+	}
+	if cfg.Git.GraphLimit <= 0 {
+		cfg.Git.GraphLimit = gitflow.DefaultGraphLimit
+	}
+	if cfg.Git.OutputLimit <= 0 {
+		cfg.Git.OutputLimit = defaultGitOutputLimit
+	}
 	if cfg.Roots == nil {
 		cfg.Roots = []string{}
 	}

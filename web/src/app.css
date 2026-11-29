@@ -1269,6 +1269,24 @@ details[open] > summary .panel-caret {
     color: var(--accent);
 }
 
+.event--commit,
+.event--squash,
+.event--squash-abort,
+.event--combine {
+    color: var(--success);
+}
+
+.event--fetch,
+.event--pull,
+.event--push {
+    color: var(--info);
+}
+
+.event--stage,
+.event--unstage {
+    color: var(--muted);
+}
+
 .event--error {
     color: var(--danger);
 }

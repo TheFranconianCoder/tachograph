@@ -5,9 +5,10 @@
 **Date:** 2026-11-05
 
 **Scope:** product direction and milestone plan; M2, M3, the automatic lifecycle path, M4a, M4b,
-M4c, M4d, M4e, M4f and M5 (recovery) are implemented. M6 (productization) is current:
-auto-registration, worktree patterns, autostart and the v0.1.0 release tooling are done;
-onboarding, native installers and the optional backup remain.
+M4c, M4d, M4e, M4f, M5 (recovery) and the project Git workflow (changes, graph, compare, sync,
+squash and combine) are implemented. M6 (productization) is current: auto-registration, worktree
+patterns, autostart and the v0.1.0 release tooling are done; onboarding, native installers and the
+optional backup remain.
 
 ---
 
@@ -439,8 +440,47 @@ detection and project-repository isolation.
   `bubbles/list` picker selects one. The shell exports `TACHOGRAPH_*` markers and prints a boxed
   context block before it starts; Unix replaces the CLI process with `$SHELL`, Windows runs it as a
   child and forwards the exit code.
+- Worktree and branch cleanup (open): delete a worktree together with its branch, and delete local
+  branches without a worktree. No remote branch deletion; unmerged branches require a separate
+  danger confirmation.
+- Changes safety banner (open): permanent warning while `.gitignore` is missing, a known secret path
+  is staged, or a binary file is staged.
 - Onboarding, native installers.
 - Optional, explicit remote backup of the history store.
+
+### Project Git workflow (done)
+
+The workflow plan lives at
+[`2026-11-15-git-workflow.md`](2026-11-15-git-workflow.md). It treats the project repository as a
+first-class review surface without moving the recorder into it:
+
+- **Review:** a project-level graph over all local, remote and tag refs, a commit detail with files
+  and patch, and branch comparison with merge-base/ahead/behind and file-scoped diffs. A comparison
+  can use the current working tree as `@WORKTREE`, and supported remotes link out to their PR/MR
+  page.
+- **Changes:** file-level staging, unstaging and commit in any worktree, with hook and signing
+  behavior left to Git, a secret-path warning and a snapshot gate shared with the recorder.
+- **Sync:** explicit fetch with prune, fast-forward-only pull with a pre-pull checkpoint, and push
+  with publish support. No background network operation, no force and no remote branch deletion.
+- **Merge:** squash, regular merge commit and fast-forward modes with a checkpoint and an abort path.
+  Conflicts are listed but never resolved by Tachograph.
+- **Amend:** rewrite the current tip from Changes or the History detail with a warning,
+  staged/unstaged counts, an opt-in for published history and a guard against a moved tip. An
+  unsigned commit can be re-signed with a forced `-S`.
+- **Tags:** create lightweight or annotated tags at a commit, optionally push the new tag, and push
+  existing tags from the Branches tab without forcing or pushing every tag implicitly.
+- **Combine:** a contiguous run ending at a checked-out branch tip can be rewritten into one commit
+  with an explicit published-history opt-in.
+- **Operations:** one serialized operation per project, bounded output, SSE updates, an operation
+  strip and a cancellable fetch.
+- **Cleanup:** a stash tip, its direct index/untracked parents and direct jj keep refs are marked
+  when no branch, remote branch or tag contains them; the History detail can drop the owning stash
+  entry or delete the keep ref. Reachable history and ancestors of a kept commit are refused.
+- **Safety:** loopback host validation, same-origin checks for mutating requests, JSON content-type
+  enforcement, credential redaction and a clear terminal boundary for conflict resolution.
+
+The CLI offers `changes`, `stage`, `unstage`, `commit`, `graph`, `compare`, `fetch`, `pull`, `push`,
+`squash` and `combine`.
 
 ---
 
@@ -532,3 +572,7 @@ Explicitly out of scope for M2: roots UI, discovery scan, watcher, SQLite, timel
 - No snapshot branch in the project repository.
 - No arbitrary CI/CD; lifecycle actions are local worktree setup only.
 - No secrets in the history store.
+- No background fetch, pull or push: every network operation is an explicit user or CLI action.
+- No force-push, remote branch deletion or automatic history rewrite.
+- No automatic conflict resolution, rebase, cherry-pick, revert, checkout, switch, stash or clean.
+- No hunk-level staging in the project workflow; staging is file-level.

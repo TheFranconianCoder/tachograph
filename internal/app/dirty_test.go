@@ -2,7 +2,9 @@ package app
 
 import (
 	"context"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -140,6 +142,11 @@ func TestParseSourceState(t *testing.T) {
 			want:   sourceState{},
 		},
 		{
+			name:   "unmerged paths",
+			output: "# branch.head main\nu UU N... 100644 100644 100644 100644 abc def ghi conflict.txt\n",
+			want:   sourceState{Dirty: true, Conflicts: 1},
+		},
+		{
 			name:   "upstream ref gone",
 			output: "# branch.head main\n# branch.upstream origin/main\n",
 			want:   sourceState{Upstream: "origin/main"},
@@ -152,6 +159,46 @@ func TestParseSourceState(t *testing.T) {
 				t.Errorf("parseSourceState() = %+v, want %+v", got, test.want)
 			}
 		})
+	}
+}
+
+func TestWorktreeSourceStateMarkers(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	testGit(t, dir, "init", "-b", "main")
+	configureTestGit(t, dir)
+	testWrite(t, filepath.Join(dir, "tracked.txt"), "one\n")
+	testGit(t, dir, "add", "-A")
+	testGit(t, dir, "commit", "-m", "base")
+
+	state, err := worktreeSourceState(ctx, dir)
+	if err != nil {
+		t.Fatalf("worktreeSourceState: %v", err)
+	}
+	if state.Squash || state.Merge || state.Rebase || state.CherryPick {
+		t.Errorf("clean state = %+v, want no pending operation", state)
+	}
+
+	squash := filepath.Join(dir, ".git", "SQUASH_MSG")
+	testWrite(t, squash, "pending\n")
+	state, err = worktreeSourceState(ctx, dir)
+	if err != nil {
+		t.Fatalf("worktreeSourceState(squash): %v", err)
+	}
+	if !state.Squash {
+		t.Errorf("state = %+v, want squash", state)
+	}
+	if err := os.Remove(squash); err != nil {
+		t.Fatal(err)
+	}
+
+	testWrite(t, filepath.Join(dir, ".git", "CHERRY_PICK_HEAD"), strings.Repeat("a", 40)+"\n")
+	state, err = worktreeSourceState(ctx, dir)
+	if err != nil {
+		t.Fatalf("worktreeSourceState(cherry-pick): %v", err)
+	}
+	if !state.CherryPick {
+		t.Errorf("state = %+v, want cherry-pick", state)
 	}
 }
 

@@ -7,8 +7,10 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
+	"github.com/TheFranconianCoder/tachograph/internal/gitflow"
 	"github.com/TheFranconianCoder/tachograph/internal/history"
 	"github.com/TheFranconianCoder/tachograph/internal/recorder"
 )
@@ -21,8 +23,9 @@ const (
 	activityStateVersion  = 4
 )
 
-// Activity is one recent recorder event shown in the UI.
+// Activity is one recent recorder or Git event shown in the UI.
 type Activity struct {
+	ID      string               `json:"id,omitempty"`
 	Time    string               `json:"time"`
 	Kind    string               `json:"kind"`
 	Path    string               `json:"path,omitempty"`
@@ -47,6 +50,7 @@ type watchGroup struct {
 // hibernated watcher when a snapshot was written.
 func (a *App) recordRecorderEvent(event recorder.Event) {
 	entry := Activity{
+		ID:      event.Kind + ":" + event.Path + ":" + event.Time.UTC().Format(time.RFC3339Nano),
 		Time:    event.Time.UTC().Format(time.RFC3339),
 		Kind:    event.Kind,
 		Path:    event.Path,
@@ -103,6 +107,105 @@ func (a *App) activitySnapshot() []Activity {
 		activity = activity[:maxActivity]
 	}
 	return activity
+}
+
+// recentActivity merges the newest snapshot event of every worktree with the
+// newest finished Git operation of that worktree. The per-worktree snapshot
+// map is left untouched, so adding operations never replaces recorder history.
+func (a *App) recentActivity() []Activity {
+	activities := a.activitySnapshot()
+	if a.operations == nil {
+		return activities
+	}
+
+	latest := make(map[string]gitflow.Operation)
+	for _, operation := range a.operations.Snapshot() {
+		if operation.Worktree == "" || !terminalOperationState(operation.State) {
+			continue
+		}
+		existing, ok := latest[operation.Worktree]
+		if !ok || operationTimestamp(operation) > operationTimestamp(existing) {
+			latest[operation.Worktree] = operation
+		}
+	}
+	for _, operation := range latest {
+		activities = append(activities, operationActivity(operation))
+	}
+
+	sort.SliceStable(activities, func(left, right int) bool {
+		if activities[left].Time != activities[right].Time {
+			return activities[left].Time > activities[right].Time
+		}
+		return activitySortKey(activities[left]) > activitySortKey(activities[right])
+	})
+	if len(activities) > maxActivity {
+		activities = activities[:maxActivity]
+	}
+	return activities
+}
+
+func terminalOperationState(state string) bool {
+	switch state {
+	case gitflow.OperationSucceeded, gitflow.OperationFailed, gitflow.OperationRejected,
+		gitflow.OperationConflicted, gitflow.OperationCancelled:
+		return true
+	default:
+		return false
+	}
+}
+
+func operationTimestamp(operation gitflow.Operation) string {
+	if operation.FinishedAt != "" {
+		return operation.FinishedAt
+	}
+	return operation.StartedAt
+}
+
+func operationActivity(operation gitflow.Operation) Activity {
+	return Activity{
+		ID:      operation.ID,
+		Time:    operationTimestamp(operation),
+		Kind:    operation.Kind,
+		Path:    operation.Worktree,
+		Message: operationActivityMessage(operation),
+		Hash:    operation.Commit,
+	}
+}
+
+func operationActivityMessage(operation gitflow.Operation) string {
+	if operation.State != gitflow.OperationSucceeded {
+		if operation.Error != "" {
+			return activityFirstLine(operation.Error)
+		}
+		if operation.Output != "" {
+			return activityFirstLine(operation.Output)
+		}
+		return operation.State
+	}
+	if operation.Output != "" {
+		if line := activityFirstLine(operation.Output); line != "" {
+			return line
+		}
+	}
+	if operation.Message != "" {
+		return operation.Message
+	}
+	return operation.State
+}
+
+func activityFirstLine(value string) string {
+	value = strings.TrimSpace(value)
+	if index := strings.IndexByte(value, '\n'); index >= 0 {
+		value = value[:index]
+	}
+	return value
+}
+
+func activitySortKey(entry Activity) string {
+	if entry.ID != "" {
+		return entry.ID
+	}
+	return entry.Time + ":" + entry.Path + ":" + entry.Kind
 }
 
 // mainWorktreePaths returns the main checkout of every known project.

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -9,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/TheFranconianCoder/tachograph/internal/gitflow"
 	"github.com/TheFranconianCoder/tachograph/internal/history"
 	"github.com/TheFranconianCoder/tachograph/internal/recorder"
 )
@@ -68,6 +70,50 @@ func TestActivitySnapshotDropsMainWorktreeStats(t *testing.T) {
 		default:
 			t.Errorf("unexpected activity path %q", entry.Path)
 		}
+	}
+}
+
+func TestRecentActivityKeepsSnapshotAndAddsOperation(t *testing.T) {
+	manager := gitflow.NewManager(gitflow.ManagerOptions{})
+	defer manager.Close()
+	operation, err := manager.Submit("p", "commit", "/b", "commit msg", false, func(context.Context) (gitflow.Result, error) {
+		return gitflow.Result{State: "succeeded", Output: "committed abc123", Commit: "abc123"}, nil
+	})
+	if err != nil {
+		t.Fatalf("Submit: %v", err)
+	}
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		finished, ok := manager.Operation(operation.ID)
+		if ok && finished.State == gitflow.OperationSucceeded {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	base := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
+	a := &App{
+		operations: manager,
+		activity: map[string]Activity{
+			"/b": {ID: "snapshot:/b", Time: base.Format(time.RFC3339), Kind: "snapshot", Path: "/b", Hash: "def456"},
+			"/a": {ID: "snapshot:/a", Time: base.Add(-time.Minute).Format(time.RFC3339), Kind: "snapshot", Path: "/a"},
+		},
+	}
+	got := a.recentActivity()
+	if len(got) != 3 {
+		t.Fatalf("activity entries = %d, want 3 (two snapshots plus one operation): %+v", len(got), got)
+	}
+	foundOperation := false
+	for _, entry := range got {
+		if entry.Kind == "commit" && entry.Path == "/b" && entry.Message == "committed abc123" {
+			foundOperation = true
+		}
+		if entry.Kind == "snapshot" && entry.Path == "/b" && entry.Hash != "def456" {
+			t.Errorf("snapshot entry was replaced: %+v", entry)
+		}
+	}
+	if !foundOperation {
+		t.Errorf("operation entry missing: %+v", got)
 	}
 }
 

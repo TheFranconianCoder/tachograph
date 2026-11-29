@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
@@ -24,10 +25,15 @@ const (
 // position against its configured upstream. The counts compare local commits
 // and remote-tracking refs, so they are as fresh as the last fetch.
 type sourceState struct {
-	Dirty    bool
-	Upstream string
-	Ahead    int
-	Behind   int
+	Dirty      bool
+	Upstream   string
+	Ahead      int
+	Behind     int
+	Conflicts  int
+	Squash     bool
+	Merge      bool
+	Rebase     bool
+	CherryPick bool
 }
 
 // dirtyState caches the source worktree state for the project list. The state
@@ -223,7 +229,62 @@ func worktreeSourceState(ctx context.Context, path string) (sourceState, error) 
 	if err := command.Run(); err != nil {
 		return sourceState{}, fmt.Errorf("git status: %w (%s)", err, strings.TrimSpace(stderr.String()))
 	}
-	return parseSourceState(stdout.String()), nil
+	state := parseSourceState(stdout.String())
+	applyWorktreeMarkers(&state, path)
+	return state, nil
+}
+
+// applyWorktreeMarkers reads the standard Git state files without spawning a
+// second process for every poll.
+func applyWorktreeMarkers(state *sourceState, root string) {
+	gitDir := worktreeGitDir(root)
+	if gitDir == "" {
+		return
+	}
+	state.Squash = fileExists(filepath.Join(gitDir, "SQUASH_MSG"))
+	state.Merge = fileExists(filepath.Join(gitDir, "MERGE_HEAD"))
+	state.CherryPick = fileExists(filepath.Join(gitDir, "CHERRY_PICK_HEAD"))
+	state.Rebase = dirExists(filepath.Join(gitDir, "rebase-merge")) ||
+		dirExists(filepath.Join(gitDir, "rebase-apply"))
+}
+
+// worktreeGitDir resolves the per-worktree git directory. A normal checkout has
+// a .git directory; a linked worktree has a .git file with a gitdir pointer.
+func worktreeGitDir(root string) string {
+	dotGit := filepath.Join(root, ".git")
+	info, err := os.Stat(dotGit)
+	if err != nil {
+		return ""
+	}
+	if info.IsDir() {
+		return dotGit
+	}
+	data, err := os.ReadFile(dotGit)
+	if err != nil {
+		return ""
+	}
+	line := strings.TrimSpace(string(data))
+	if !strings.HasPrefix(line, "gitdir:") {
+		return ""
+	}
+	target := strings.TrimSpace(strings.TrimPrefix(line, "gitdir:"))
+	if target == "" {
+		return ""
+	}
+	if !filepath.IsAbs(target) {
+		target = filepath.Join(root, target)
+	}
+	return filepath.Clean(target)
+}
+
+func fileExists(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
+}
+
+func dirExists(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
 }
 
 // parseSourceState reads the branch headers of a `git status --porcelain=v2
@@ -251,6 +312,9 @@ func parseSourceState(output string) sourceState {
 			// The trailing newline of the output.
 		default:
 			state.Dirty = true
+			if strings.HasPrefix(line, "u ") {
+				state.Conflicts++
+			}
 		}
 	}
 	return state

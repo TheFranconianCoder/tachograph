@@ -51,7 +51,7 @@
             </tr>
         </thead>
         <tbody>
-            {#each activities.slice(0, 10) as event (event.path ?? event.time)}
+            {#each activities.slice(0, 10) as event (event.id ?? event.path ?? event.time)}
                 {@const path = event.path}
                 {@const project = path ? worktreeProjects.get(path) : undefined}
                 {@const branch = path ? worktreeBranches.get(path) : undefined}

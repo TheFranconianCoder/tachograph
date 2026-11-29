@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/TheFranconianCoder/tachograph/internal/history"
+	"github.com/TheFranconianCoder/tachograph/internal/snapshotgate"
 )
 
 const (
@@ -50,6 +51,9 @@ type Options struct {
 	Workers        int
 	Log            *slog.Logger
 	OnEvent        func(Event)
+	// Gate keeps a snapshot from observing a worktree while a Git write
+	// operation owns its index.
+	Gate *snapshotgate.Gate
 }
 
 // Status is the live state of one recorder.
@@ -88,6 +92,7 @@ type Supervisor struct {
 	workers        int
 	log            *slog.Logger
 	onEvent        func(Event)
+	gate           *snapshotgate.Gate
 
 	mu      sync.RWMutex
 	entries map[string]*entry
@@ -130,6 +135,7 @@ func New(opts Options) *Supervisor {
 		workers:        workers,
 		log:            log,
 		onEvent:        opts.OnEvent,
+		gate:           opts.Gate,
 		entries:        make(map[string]*entry),
 		wake:           make(chan struct{}, 1),
 	}
@@ -300,7 +306,17 @@ func (s *Supervisor) snapshot(ctx context.Context, item *entry) {
 	item.mu.Unlock()
 
 	snapshotCtx, cancel := context.WithTimeout(ctx, snapshotTimeout)
-	snapshot, err := item.recorder.Snapshot(snapshotCtx)
+	var snapshot history.Snapshot
+	var err error
+	run := func() error {
+		snapshot, err = item.recorder.Snapshot(snapshotCtx)
+		return err
+	}
+	if s.gate != nil {
+		err = s.gate.Read(item.path, run)
+	} else {
+		err = run()
+	}
 	cancel()
 
 	now := time.Now()

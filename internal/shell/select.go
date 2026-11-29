@@ -10,6 +10,7 @@ import (
 // Candidate is one selectable worktree, flattened from the status response.
 type Candidate struct {
 	Project      string
+	ProjectID    string
 	CommonDir    string
 	Worktree     string
 	Path         string
@@ -39,6 +40,7 @@ func Candidates(status Status) []Candidate {
 			seen[path] = true
 			candidates = append(candidates, Candidate{
 				Project:      project.Name,
+				ProjectID:    project.ID,
 				CommonDir:    project.CommonDir,
 				Worktree:     filepath.Base(path),
 				Path:         path,

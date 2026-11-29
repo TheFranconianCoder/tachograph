@@ -1,8 +1,11 @@
 <script lang="ts">
     import { onMount, tick } from 'svelte';
+    import DiffView from './DiffView.svelte';
     import Icon from './ui/Icon.svelte';
-    import { parseAnsiLine } from '../lib/ansi';
-    import type { AnsiToken } from '../lib/ansi';
+    import HighlightPath from './ui/HighlightPath.svelte';
+    import PathFilter from './ui/PathFilter.svelte';
+    import { diffTruncated } from '../lib/diff';
+    import { matchesPathFilter } from '../lib/filter';
     import { absoluteTime, relativeTime } from '../lib/format';
     import { confirm } from '../lib/confirm.svelte';
     import {
@@ -25,10 +28,14 @@
         selectedFrom: string | null;
         selectedFiles: string[];
         all: boolean;
+        filter: string;
+        detailFilter: string;
         onSelect: (hash: string | null) => void;
         onSelectRange: (from: string, to: string) => void;
         onToggleAll: () => void;
         onSelectFiles: (files: string[]) => void;
+        onSetFilter: (value: string) => void;
+        onSetDetailFilter: (value: string) => void;
         onClose: () => void;
     }
 
@@ -39,10 +46,14 @@
         selectedFrom,
         selectedFiles,
         all,
+        filter: fileFilter,
+        detailFilter: detailFileFilter,
         onSelect,
         onSelectRange,
         onToggleAll,
         onSelectFiles,
+        onSetFilter,
+        onSetDetailFilter,
         onClose,
     }: Props = $props();
 
@@ -55,7 +66,6 @@
     let loading = $state(false);
     let error = $state<string | null>(null);
     let fileInput = $state('');
-    let fileFilter = $state('');
     let detail = $state<SnapshotDetail | null>(null);
     let detailLoading = $state(false);
     let detailError = $state<string | null>(null);
@@ -67,22 +77,25 @@
     let labelSaving = $state(false);
     let labelError = $state<string | null>(null);
     let labelInput = $state<HTMLInputElement | null>(null);
+    let filesOpen = $state(true);
     let now = $state(Date.now());
 
     let lastSnapshots = $state<number | null>(null);
+    let lastFilter: string | null = null;
     let lastDetailKey = '';
     let pendingReload = false;
     let anchorHash = $state<string | null>(null);
     let anchorPath = $state<string | null>(null);
     const selectedSet = $derived(new Set(selectedFiles));
+    const baseDetailFiles = $derived(
+        (detail?.files ?? []).filter(file => matchesPathFilter(file, fileFilter))
+    );
+    const detailFiles = $derived(
+        baseDetailFiles.filter(file => matchesPathFilter(file, detailFileFilter))
+    );
     // In the all view, a new snapshot must re-fetch the cumulative diff even
     // though no hash in the URL changes.
     const snapshotRevision = $derived(all ? (worktree.snapshots ?? 0) : 0);
-
-    interface DiffRow {
-        kind: '' | 'add' | 'del' | 'hunk';
-        tokens: AnsiToken[];
-    }
 
     const rangeBounds = $derived.by(() => {
         if (!selectedFrom || !selectedHash) return null;
@@ -90,31 +103,6 @@
         const last = entries.findIndex(entry => entry.hash === selectedHash);
         if (first < 0 || last < 0) return null;
         return { first: Math.min(first, last), last: Math.max(first, last) };
-    });
-
-    function lineKind(line: string): DiffRow['kind'] {
-        if (line.startsWith('@@')) return 'hunk';
-        if (line.startsWith('+') && !line.startsWith('+++')) return 'add';
-        if (line.startsWith('-') && !line.startsWith('---')) return 'del';
-        return '';
-    }
-
-    const diffRows = $derived.by((): DiffRow[] => {
-        const text = detail?.diff ?? '';
-        if (!text) return [];
-        let lines = text.split('\n');
-        if (lines.length > 3000) lines = lines.slice(0, 3000);
-        if (detail?.diffTool === 'difft' || detail?.diffTool === 'delta') {
-            return lines.map(line => ({ kind: '', tokens: parseAnsiLine(line) }));
-        }
-        return lines.map(line => ({
-            kind: lineKind(line),
-            tokens: [{ text: line, className: '' }],
-        }));
-    });
-    const diffTruncated = $derived.by(() => {
-        if (detail?.truncated) return true;
-        return (detail?.diff ?? '').split('\n').length > 3000;
     });
 
     async function load(reset: boolean): Promise<void> {
@@ -244,23 +232,23 @@
 
     function applyFilter(event: SubmitEvent): void {
         event.preventDefault();
-        fileFilter = fileInput.trim();
+        onSetFilter(fileInput.trim());
+        onSetDetailFilter('');
         onSelect(null);
-        void load(true);
     }
 
     function filterByFile(path: string): void {
         fileInput = path;
-        fileFilter = path;
+        onSetFilter(path);
+        onSetDetailFilter('');
         onSelect(null);
-        void load(true);
     }
 
     function clearFilter(): void {
         fileInput = '';
-        fileFilter = '';
+        onSetFilter('');
+        onSetDetailFilter('');
         onSelect(null);
-        void load(true);
     }
 
     function diffToolLabel(tool: string): string {
@@ -419,6 +407,22 @@
         };
     });
 
+    // The applied global filter is URL state. Reloading here covers the form,
+    // the funnel action and back/forward navigation.
+    $effect(() => {
+        fileInput = fileFilter;
+    });
+
+    $effect(() => {
+        if (lastFilter === null) {
+            lastFilter = fileFilter;
+            return;
+        }
+        if (fileFilter === lastFilter) return;
+        lastFilter = fileFilter;
+        void load(true);
+    });
+
     // A new snapshot for this worktree refreshes the newest page while the
     // drawer is open; older pages are not disturbed.
     $effect(() => {
@@ -460,7 +464,7 @@
             <input
                 class="input input--search"
                 type="search"
-                placeholder="Filter by file (relative path)…"
+                placeholder="Filter snapshots by path or file name…"
                 bind:value={fileInput}
             />
         </div>
@@ -556,6 +560,15 @@
                             {relativeTime(detail.time, now)}
                         </span>
                         <span class="detail-head__actions">
+                            {#if diffTruncated(detail.diff, detail.truncated)}
+                                <span
+                                    class="chip chip--warn diff-truncated"
+                                    use:tooltip={'The patch is cut off at the diff limit'}
+                                >
+                                    <Icon name="warning" size={11} />
+                                    Diff truncated
+                                </span>
+                            {/if}
                             {#if detail.diffTool}
                                 <span
                                     class="diff-tool mono faint"
@@ -666,84 +679,143 @@
                     {/if}
                 </header>
 
-                {#if detail.files.length > 0}
-                    {#if detail.files.length > 1}
-                        <p class="file-hint">Shift-, Ctrl- or Cmd-click for multiple files</p>
-                    {/if}
-                    <div class="detail-files">
-                        {#each detail.files as file (file.path)}
-                            <div class="detail-file" class:active={selectedSet.has(file.path)}>
-                                <button
-                                    type="button"
-                                    class="detail-file__main"
-                                    use:tooltip={selectedSet.has(file.path)
-                                        ? 'Remove from selection'
-                                        : 'Select file (Shift, Ctrl or Cmd for multiple)'}
-                                    onclick={event => selectFile(file.path, event)}
-                                >
-                                    <span class={`file-status file-status--${file.status}`}>
-                                        {file.status}
+                <div class="snapshot-view" class:snapshot-view--collapsed={!filesOpen}>
+                    <div class="snapshot-files">
+                        {#if detail.files.length > 0}
+                            {#if fileFilter}
+                                <p class="global-filter-note">
+                                    <Icon name="filter" size={11} />
+                                    <span>
+                                        Global filter <span class="mono global-filter-term">{fileFilter}</span>
+                                        applied
                                     </span>
-                                    <span class="mono truncate" use:tooltip={file.path}>{file.path}</span>
-                                </button>
+                                    <span class="faint">{baseDetailFiles.length} of {detail.files.length} files</span>
+                                </p>
+                            {/if}
+                            <PathFilter
+                                value={detailFileFilter}
+                                onchange={onSetDetailFilter}
+                                shown={detailFiles.length}
+                                total={baseDetailFiles.length}
+                                placeholder="Filter snapshot files…"
+                                ariaLabel="Filter snapshot files"
+                            />
+                            {#if detailFiles.length > 1}
+                                <p class="file-hint">Shift-, Ctrl- or Cmd-click for multiple files</p>
+                            {/if}
+                            {#if detailFiles.length > 0}
+                                <div class="detail-files">
+                                    {#each detailFiles as file (file.path)}
+                                        <div class="detail-file" class:active={selectedSet.has(file.path)}>
+                                            <button
+                                                type="button"
+                                                class="detail-file__main"
+                                                use:tooltip={selectedSet.has(file.path)
+                                                    ? 'Remove from selection'
+                                                    : 'Select file (Shift, Ctrl or Cmd for multiple)'}
+                                                onclick={event => selectFile(file.path, event)}
+                                            >
+                                                <span class={`file-status file-status--${file.status}`}>
+                                                    {file.status}
+                                                </span>
+                                                <HighlightPath
+                                                    text={file.path}
+                                                    query={detailFileFilter || fileFilter}
+                                                />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                class="icon-btn icon-btn--inline detail-file__filter"
+                                                use:tooltip={`Filter timeline by ${file.path}`}
+                                                aria-label={`Filter timeline by ${file.path}`}
+                                                onclick={() => filterByFile(file.path)}
+                                            >
+                                                <Icon name="filter" size={13} />
+                                            </button>
+                                        </div>
+                                    {/each}
+                                </div>
+                            {:else}
+                                <p class="muted file-filter-empty">
+                                    {#if baseDetailFiles.length === 0}
+                                        No files match the global filter “{fileFilter}”.
+                                    {:else if fileFilter}
+                                        No files match “{detailFileFilter.trim()}” within the global filter.
+                                    {:else}
+                                        No files match “{detailFileFilter.trim()}”.
+                                    {/if}
+                                </p>
+                            {/if}
+                        {:else if detail.kind === 'base'}
+                            <p class="muted">Base commit: history initialized.</p>
+                        {:else if detail.kind === 'archive'}
+                            <p class="muted">Archive root: the state before the retention window.</p>
+                        {:else if detail.kind === 'snapshot'}
+                            <p class="muted">No file changes.</p>
+                        {/if}
+                    </div>
+
+                    <div class="snapshot-diff">
+                        <div class="diff-bar">
+                            <button
+                                type="button"
+                                class="icon-btn icon-btn--inline"
+                                aria-expanded={filesOpen}
+                                aria-label={filesOpen ? 'Hide the file list' : 'Show the file list'}
+                                use:tooltip={filesOpen ? 'Hide the file list' : 'Show the file list'}
+                                onclick={() => (filesOpen = !filesOpen)}
+                            >
+                                <span class="chevron-toggle" class:chevron-toggle--open={filesOpen}>
+                                    <Icon name="chevron" size={14} />
+                                </span>
+                            </button>
+                            <span class="faint">
+                                {detail.files.length}
+                                {detail.files.length === 1 ? 'file' : 'files'}
+                            </span>
+                        </div>
+                        {#if selectedFiles.length > 0}
+                            <div class="diff-scope">
+                                <span class="faint">Diff</span>
+                                <span
+                                    class="diff-scope__label mono truncate"
+                                    use:tooltip={selectedFiles.join('\n')}
+                                >
+                                    {selectedFiles.length === 1
+                                        ? selectedFiles[0]
+                                        : `${selectedFiles.length} files selected`}
+                                </span>
                                 <button
                                     type="button"
-                                    class="icon-btn icon-btn--inline detail-file__filter"
-                                    use:tooltip={`Filter timeline by ${file.path}`}
-                                    aria-label={`Filter timeline by ${file.path}`}
-                                    onclick={() => filterByFile(file.path)}
+                                    class="btn btn--ghost btn--sm"
+                                    onclick={() => onSelectFiles([])}
                                 >
-                                    <Icon name="filter" size={13} />
+                                    All files
                                 </button>
                             </div>
-                        {/each}
+                        {/if}
+                        {#if detailLoading && detail}
+                            <p class="muted diff-note">Updating diff…</p>
+                        {/if}
+
+                        {#if detail.diff}
+                            <DiffView
+                                diff={detail.diff}
+                                diffTool={detail.diffTool}
+                                loading={detailLoading}
+                                resetKey={`${detail.hash}:${selectedFiles.join(',')}`}
+                            />
+                        {:else if selectedFiles.length > 0}
+                            <p class="muted diff-note">No textual diff for the selected files.</p>
+                        {/if}
                     </div>
-                {:else if detail.kind === 'base'}
-                    <p class="muted">Base commit: history initialized.</p>
-                {:else if detail.kind === 'archive'}
-                    <p class="muted">Archive root: the state before the retention window.</p>
-                {:else if detail.kind === 'snapshot'}
-                    <p class="muted">No file changes.</p>
-                {/if}
+                </div>
 
                 {#if revertMessage}
                     <p class="notice revert-notice">{revertMessage}</p>
                 {/if}
                 {#if revertError}
                     <p class="notice notice--error revert-notice">{revertError}</p>
-                {/if}
-
-                {#if selectedFiles.length > 0}
-                    <div class="diff-scope">
-                        <span class="faint">Diff</span>
-                        <span
-                            class="diff-scope__label mono truncate"
-                            use:tooltip={selectedFiles.join('\n')}
-                        >
-                            {selectedFiles.length === 1
-                                ? selectedFiles[0]
-                                : `${selectedFiles.length} files selected`}
-                        </span>
-                        <button
-                            type="button"
-                            class="btn btn--ghost btn--sm"
-                            onclick={() => onSelectFiles([])}
-                        >
-                            All files
-                        </button>
-                    </div>
-                {/if}
-                {#if detailLoading && detail}
-                    <p class="muted diff-note">Updating diff…</p>
-                {/if}
-
-                {#if detail.diff}
-                    <pre class="diff" class:stale={detailLoading}>{#each diffRows as row, index (index)}<span class={row.kind}>{#each row.tokens as token}<span class={token.className} style={token.style}>{token.text}</span>{/each}</span>{/each}</pre>
-                    {#if diffTruncated}
-                        <p class="muted diff-note">Diff truncated.</p>
-                    {/if}
-                {:else if selectedFiles.length > 0}
-                    <p class="muted diff-note">No textual diff for the selected files.</p>
                 {/if}
             {:else}
                 <p class="muted">Select a snapshot to see its files and diff.</p>
@@ -763,22 +835,27 @@
     /* In the installed PWA the OS draws its window controls over the titlebar
      * area. Keep that strip free so the drawer's close button stays below the
      * controls and the titlebar remains draggable. */
-    :global(html[data-wco='1']) .drawer-backdrop,
-    :global(html[data-wco='1']) .drawer {
+    :global(html[data-wco='1']) .drawer-backdrop {
         top: env(titlebar-area-height, 0px);
+    }
+
+    :global(html[data-wco='1']) .drawer {
+        top: calc(env(titlebar-area-height, 0px) + 10px);
     }
 
     .drawer {
         position: fixed;
-        top: 0;
-        right: 0;
-        bottom: 0;
+        inset: 10px;
         z-index: 41;
         display: flex;
         flex-direction: column;
-        width: min(1180px, 96vw);
+        width: auto;
+        max-width: none;
+        margin: 0 auto;
+        overflow: hidden;
         background: var(--bg-elevated);
-        border-left: 1px solid var(--line);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
         box-shadow: var(--shadow-2);
     }
 
@@ -936,11 +1013,18 @@
     }
 
     .detail-pane {
+        display: flex;
+        flex-direction: column;
         min-width: 0;
         min-height: 0;
-        padding: 16px 20px 32px;
+        padding: 16px 20px 16px;
+        overflow: hidden;
+    }
+
+    .detail-head {
+        flex: none;
+        max-height: 45%;
         overflow-y: auto;
-        scrollbar-gutter: stable;
     }
 
     .detail-head__row {
@@ -968,6 +1052,13 @@
         align-items: center;
         gap: 10px;
         margin-left: auto;
+    }
+
+    .diff-truncated {
+        flex: none;
+        height: 18px;
+        padding: 0 7px;
+        font-size: 9px;
     }
 
     .diff-tool {
@@ -1066,8 +1157,81 @@
         font-size: 9.5px;
     }
 
+    .global-filter-note {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+        margin: 8px 0 0;
+        color: var(--faint);
+        font-size: 10px;
+    }
+
+    .global-filter-term {
+        color: var(--accent);
+        font-weight: 600;
+    }
+
+    .file-filter-empty {
+        margin: 12px 0 0;
+        font-size: 11px;
+    }
+
+    .snapshot-view {
+        display: grid;
+        flex: 1;
+        grid-template-columns: minmax(420px, 640px) minmax(0, 1fr);
+        gap: 16px;
+        min-height: 0;
+        align-items: stretch;
+    }
+
+    .snapshot-view--collapsed {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .snapshot-view--collapsed .snapshot-files {
+        display: none;
+    }
+
+    .snapshot-files,
+    .snapshot-diff {
+        min-width: 0;
+        min-height: 0;
+    }
+
+    .snapshot-files {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .snapshot-diff {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .diff-bar {
+        display: flex;
+        flex: none;
+        gap: 8px;
+        align-items: center;
+        margin: 0 0 4px;
+        font-size: 10.5px;
+    }
+
+    .chevron-toggle {
+        display: inline-flex;
+    }
+
+    .chevron-toggle--open {
+        transform: rotate(180deg);
+    }
+
     .detail-files {
-        max-height: 220px;
+        flex: 1;
+        min-height: 0;
         margin: 12px 0;
         overflow-y: auto;
         scrollbar-gutter: stable;
@@ -1144,6 +1308,7 @@
 
     .diff-scope {
         display: flex;
+        flex: none;
         gap: 8px;
         align-items: center;
         margin: 14px 0 0;
@@ -1160,54 +1325,25 @@
         color: var(--ink-2);
     }
 
-    .diff {
-        max-height: 60vh;
-        margin: 12px 0 0;
-        padding: 12px;
-        overflow-x: scroll;
-        overflow-y: auto;
-        scrollbar-gutter: stable;
-        border: 1px solid var(--line);
-        border-radius: var(--radius-sm);
-        background: var(--bg);
-        color: var(--ink-2);
-        font-family: var(--font-mono);
-        font-size: 12px;
-        line-height: 1.5;
-    }
-
-    .diff.stale {
-        opacity: 0.55;
-    }
-
-    .diff > span {
-        display: block;
-        white-space: pre;
-    }
-
-    .diff .add {
-        color: var(--success);
-    }
-
-    .diff .del {
-        color: var(--danger);
-    }
-
-    .diff .hunk {
-        color: var(--info);
-    }
-
     .diff-note {
+        flex: none;
         margin-top: 6px;
     }
 
     .revert-notice {
-        margin: 8px 0;
+        flex: none;
+        margin: 8px 0 0;
+    }
+
+    .snapshot-diff .diff-scope {
+        margin-top: 0;
     }
 
     @media (max-width: 860px) {
         .drawer {
-            width: 100vw;
+            inset: 6px;
+            max-width: none;
+            border-radius: var(--radius-sm);
         }
 
         .drawer-body {
@@ -1218,6 +1354,16 @@
         .timeline-pane {
             border-right: 0;
             border-bottom: 1px solid var(--line);
+        }
+
+        .snapshot-view {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .snapshot-files {
+            flex: none;
+            max-height: 35%;
         }
     }
 </style>

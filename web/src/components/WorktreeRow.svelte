@@ -2,6 +2,9 @@
     import Icon from './ui/Icon.svelte';
     import Lamp from './ui/Lamp.svelte';
     import DirtyMarker from './ui/DirtyMarker.svelte';
+    import SyncBadge from './ui/SyncBadge.svelte';
+    import GitStateChips from './GitStateChips.svelte';
+    import { forgeCompareLink } from '../lib/forge';
     import {
         baseName,
         changeTitle,
@@ -20,9 +23,36 @@
         copiedPath: string | null;
         copyPath: (path: string) => void;
         onOpenTimeline: (worktree: Worktree) => void;
+        onOpenChanges: (worktree: Worktree) => void;
+        onOpenSync: () => void;
+        remoteUrls?: Record<string, string>;
+        baseBranch?: string;
     }
 
-    const { worktree, now, copiedPath, copyPath, onOpenTimeline }: Props = $props();
+    const {
+        worktree,
+        now,
+        copiedPath,
+        copyPath,
+        onOpenTimeline,
+        onOpenChanges,
+        onOpenSync,
+        remoteUrls = {},
+        baseBranch = '',
+    }: Props = $props();
+
+    const forgeRemote = $derived.by(() => {
+        const upstreamRemote = worktree.upstream?.split('/')[0];
+        if (upstreamRemote) return upstreamRemote;
+        const remotes = Object.keys(remoteUrls);
+        if (remotes.includes('origin')) return 'origin';
+        return remotes[0] ?? '';
+    });
+    const prLink = $derived(
+        baseBranch && worktree.branch && worktree.branch !== 'detached' && worktree.branch !== baseBranch
+            ? forgeCompareLink(remoteUrls[forgeRemote], baseBranch, worktree.branch)
+            : null
+    );
 
     const state = $derived(worktree.watcher || worktree.state || 'ready');
     const lifecycle = $derived(
@@ -44,6 +74,7 @@
         <span class="worktree-row__branch mono truncate" use:tooltip={worktree.branch}>
             {worktree.branch}
         </span>
+        <GitStateChips {worktree} />
         <button
             type="button"
             class="icon-btn icon-btn--inline"
@@ -54,6 +85,33 @@
         >
             <Icon name={copiedPath === worktree.path ? 'check' : 'copy'} size={13} />
         </button>
+        <button
+            type="button"
+            class="icon-btn icon-btn--inline"
+            use:tooltip={'Review and commit changes in this worktree'}
+            aria-label="Review changes"
+            onclick={() => onOpenChanges(worktree)}
+        >
+            <Icon name="edit" size={13} />
+        </button>
+        {#if prLink}
+            <a
+                class="icon-btn icon-btn--inline"
+                href={prLink.url}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`Open ${prLink.provider} ${prLink.shortLabel}`}
+                use:tooltip={`Open ${prLink.provider} ${prLink.shortLabel}`}
+            >
+                <Icon name="pull-request" size={13} />
+            </a>
+        {/if}
+        <SyncBadge
+            ahead={worktree.ahead ?? 0}
+            behind={worktree.behind ?? 0}
+            upstream={worktree.upstream}
+            onOpen={onOpenSync}
+        />
     </div>
 
     <span class="worktree-row__meta mono faint" use:tooltip={progressTitle(worktree)}>

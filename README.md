@@ -18,7 +18,9 @@ graph, and gives every worktree its own timeline.
 
 > **Status:** **v0.1.0 — first release** — every worktree has a snapshot timeline with a file filter,
 > a colored per-file diff, snapshot revert and snapshot labels, recorded by watchexec
-> events with an adaptive poll fallback. Release binaries are built for Linux, macOS and Windows.
+> events with an adaptive poll fallback. The project Git drawer adds changes, staging, commits, a
+> commit graph, branch comparison, fetch/pull/push, squash merge and tip-commit combine. Release
+> binaries are built for Linux, macOS and Windows.
 
 ---
 
@@ -327,7 +329,8 @@ and then every `interval`.
 
 Every worktree has a timeline from its history branch. The log icon on a worktree row opens a drawer
 with the snapshots newest first, a relative file filter and pagination. Selecting a snapshot shows
-the changed files and the patch; `base:` and `archive:` roots are labelled. **Select all** combines
+the changed files in a collapsible column left of the patch; `base:` and `archive:` roots are
+labelled. The patch fills the remaining height and scrolls on its own. **Select all** combines
 every visible snapshot into one worktree diff and keeps following new snapshots while the drawer is
 open. The newest page refreshes when SSE reports a new snapshot.
 
@@ -361,6 +364,8 @@ Every view has an addressable URL:
 /timeline/<worktree-id>/<commit>               select one snapshot
 /timeline/<worktree-id>/<commit>?file=<path>   select one file's diff
 /timeline/<worktree-id>/<newer>?from=<older>   compare a snapshot range
+/timeline/<worktree-id>?filter=<text>          apply the global file filter
+/timeline/<worktree-id>?detailFilter=<text>    filter the snapshot file list
 ```
 
 The worktree ID is the stable 12-character ID from the status API. Selecting a snapshot pushes a
@@ -368,7 +373,11 @@ history entry, so browser back/forward walks the timeline, and a deep link survi
 server falls back to the single-page app for unknown paths). Clicking a changed file narrows the
 diff to that file. The funnel icon at the right edge of a file row fills **Filter by file** with that
 path and applies it immediately, so the timeline lists only the snapshots that touched the file.
-**Shift-, Ctrl- or Cmd-click** selects multiple files; both the diff and the
+The filter matches a path or file-name substring. A second filter above the snapshot file list
+narrows that list and highlights every matching path. The global filter is the base for the detail
+list: only files that match it are shown, a note states the remaining count, and the detail filter
+then narrows within that set. **Shift-, Ctrl- or Cmd-click** selects
+multiple files; both the diff and the
 revert then apply to the selection. The complete file list stays visible and "All files" shows the
 full patch. **Shift-click** a second snapshot to compare the contiguous range: the patch spans from the parent
 of the older selection to the newer one, so the oldest selected change is included. The range bar
@@ -424,6 +433,185 @@ task run:debug
 # or
 go run ./cmd/tachograph app --debug
 ```
+
+### Git changes, history and compare
+
+The project header has a **history** icon for the project graph and a separate **branches** icon for
+the Branches tab. The `↑N ↓M` sync badge is also a button and opens the same drawer on the Branches
+tab for that worktree. A linked worktree shows the
+same badge when its branch is ahead or behind. Conflict, squash, merge, rebase and cherry-pick state
+appears as a small lamp on the worktree row.
+
+**Changes** lists staged, unstaged and untracked files, renders a per-file diff through the same
+renderer as the timeline, and stages or unstages explicit files. For modified files the diff header
+opens a line selection view: whole hunks or individual added and deleted lines can be staged or
+unstaged, while the patch only touches the index. A fingerprint rejects a selection made against an
+older patch, and hunks around a missing final newline must be selected as a whole. New, deleted,
+renamed and binary files keep the whole-file action. A filter above the list matches a full path or
+file-name substring and highlights the match in every group. The change sidebar is wide
+enough for commit messages of roughly 80 columns and collapses to give the diff the full width. The
+patch fills the remaining height; the outer pane never scrolls. The commit form only commits the
+index; it never adds files implicitly and never bypasses hooks or signing. The message field grows
+to eight lines. If the patch is truncated, a warning chip in the diff header next to the diff tool
+says so, without using an extra row. A known secret path (`.env`, `*.pem`, `id_rsa`, ...) is
+highlighted before staging. A permanent, non-dismissible banner above the panes warns while the root
+`.gitignore` is missing, a known secret path is staged, or a staged file is binary. It names the
+reason and every affected path, stays visible when the sidebar is collapsed, and clears only when
+the underlying state changes. A pending squash blocks stage, unstage and commit and offers only
+**Abort squash**; conflict resolution belongs to the terminal.
+
+**History** is the complete project graph over all refs, including remote-tracking branches and tags,
+with lanes and ref chips. Selecting a commit shrinks the graph to a compact rail that keeps the row
+heights and lane colors, showing only the short hash and signature, and shows the commit's subject,
+author, parent and full message body next to the changed files and patch. Clicking the
+selected hash again, or the close icon in the detail header, deselects it and restores the full
+graph. The opened commit is always the comparison base; Ctrl/Cmd-click one other commit to mark it
+as head, then compare both from the header. The `BASE` and `HEAD` labels are overlays, so marking a
+commit never changes a row height or moves the list. Both selections are stored in the URL, so they
+survive the round trip through Compare, tab switches and reloads. All view selections and file
+filters are URL state: `file`/`staged`/`filter` in Changes, `commit`/`headCommit`/`detailFile`/
+`detailFilter`/`combineMode`/`combine` in History, `base`/`head`/`mode`/`file`/`detailFile`/`filter`/
+`detailFilter` in Compare, and `file`/`from`/`all`/`filter`/`detailFilter` in Timeline. Reload,
+back/forward, navigation and shared links restore them. The commit sidebar lists the tags
+that point at the commit; each tag can be deleted locally or, with an explicit remote choice, on the
+remote as well. Its file list has the same substring filter and highlight as Changes. The file
+column is as wide as in
+Changes, sits left of the patch and collapses when the patch needs more room; the patch fills the
+pane height. The detail offers **Compare from here** for the base or head. The copy button on the
+commit hash writes a deep link such as
+`/git/<project-id>?tab=history&commit=<hash>`. A stash tip, its direct index/untracked parents and a
+direct jj keep ref are marked as deletable when no branch, remote branch or tag contains them;
+**Delete orphaned commit** drops the owning stash entry or keep ref. Commits reachable from a branch
+or tag, and ancestors of a kept commit, are refused. In a Jujutsu repository, deleting a keep ref
+means jj may no longer be able to recover that commit. A selected commit can also be tagged as a
+lightweight or annotated tag; the tag can be pushed immediately. The Branches tab lists existing tags
+with a push action, and tag pushes never force or push every tag implicitly. It keeps the main branch
+first, and branch and worktree rows reserve fixed action columns so the buttons stay aligned.
+
+The trash action next to a non-main local branch deletes it. A branch with a worktree gets a
+confirmation that removes the worktree directory and then its local branch; a dirty worktree needs an
+explicit force choice, and the dialog names how many branch commits are not in the main branch. The
+history placeholder and snapshot branch are removed with the worktree, while remote branches are
+never touched. A branch without a worktree uses the safe merged-only path: an unmerged branch is
+blocked behind a separate danger choice that names the commits. The main branch, remote-tracking
+branches and the currently checked-out branch cannot be deleted from this action.
+
+**Compare** takes any local or remote ref as base and head. `Feature` diffs the merge base to the
+head; `Both` diffs base to head. Base, head and the mode switch live in the drawer header, as on the
+Branches tab, so the content keeps the full height. A History commit comparison opens in `Both`
+mode with the opened commit as base. A commit used as base or head stays visible in its selector as
+a short hash marked `commit`; commits are not listed as options. `head=@WORKTREE` compares against
+the current working tree, including uncommitted tracked changes, which makes it useful before a
+commit. The file list sits left of the patch, is as wide as in Changes and collapses; a selected
+commit reuses the History layout with a collapsible detail column. Both file lists have their own
+substring filter and highlight matching paths. The back button returns to the
+exact Git view and selection that opened the comparison; a shared link without that context falls
+back to History with the commit sides selected. The branch base/head pair and the History
+opened-commit/HEAD pair are URL-backed, so they also survive tab switches and reloads. The header copy
+button writes the current comparison as
+`/compare/<project-id>?base=...&head=...&file=...&mode=both&filter=...&detailFilter=...`. When the
+head is a local branch on a known forge, the comparison also links out to the
+GitHub/GitLab/Bitbucket/Forgejo pull or merge request page.
+
+```text
+GET  /api/v1/git?project=<project-id>
+GET  /api/v1/git/graph?project=<project-id>&limit=200&skip=0
+GET  /api/v1/git/compare?project=<project-id>&base=<ref>&head=<ref>&mode=feature|both&file=<path>
+GET  /api/v1/git/commit?project=<project-id>&hash=<commit>&file=<path>
+POST /api/v1/git/commit/delete  {"path": "<worktree>", "hash": "<commit>"}
+POST /api/v1/git/tag            {"path": "...", "name": "v1.2.3", "ref": "<commit>", "message": "...", "annotated": true, "push": false, "remote": "origin"}
+POST /api/v1/git/tag/push       {"path": "...", "name": "v1.2.3", "remote": "origin"}
+GET  /api/v1/git/push-all?project=<project-id>
+POST /api/v1/git/push-all       {"project": "<project-id>", "paths": ["<worktree>", "..."]}
+GET  /api/v1/git/patch?path=<worktree>&file=<path>&staged=true|false
+POST /api/v1/git/patch          {"path": "...", "file": "...", "staged": false, "fingerprint": "...", "hunks": [{"hunk": 0, "lines": [1, 2]}]}
+GET  /api/v1/git/worktree/delete?path=<worktree>
+POST /api/v1/git/worktree/delete {"path": "<worktree>", "force": false}
+GET  /api/v1/git/branch/delete?project=<project-id>&branch=<name>
+POST /api/v1/git/branch/delete  {"project": "<project-id>", "branch": "<name>", "commit": "<hash>", "force": false}
+```
+
+### Sync, squash and safety
+
+**Fetch** runs `git fetch --all` and prunes stale remote-tracking refs by default. Removed refs are
+reported in the operation strip and summarized in the Branches header. A local branch whose upstream
+disappeared is marked **upstream gone** until it is pushed again; Pull stays disabled for it.
+**Pull** fetches the branch upstream, classifies the result and only
+fast-forwards; a diverged branch stops with the ahead/behind counts and a terminal hint. A pre-pull
+checkpoint snapshot is taken when the worktree has something to record. **Push** updates the
+configured upstream, publishes a new branch with `-u`, and stops on a non-fast-forward rejection.
+Tachograph never force-pushes and never deletes a remote branch. **Push all clean** in the Branches
+tab previews every worktree, preselects the clean ones and keeps dirty or detached worktrees visible
+but blocked. Each branch has its own checkbox and shows whether it will be pushed or published; the
+batch pushes the confirmed branches one after another, so a rejected branch does not stop the rest.
+
+**Merge** integrates a source branch into a selectable target in three modes: a squash commit, a
+real merge commit with `--no-ff`, or a fast-forward. Squash and merge require a message; a single
+source commit supplies an editable squash suggestion. Fast-forward is unavailable when the target
+has commits the source does not have. The target must be clean and a checkpoint is recorded first.
+A conflict is detected and listed, but Tachograph does not resolve it: **Abort merge** is the only
+in-app action, and the terminal finishes or abandons the operation. **Amend** rewrites the current
+tip with a new message and the staged files; a published commit requires an explicit opt-in and the
+dialog warns that the old hash stays reachable only through the reflog until pruning. The History
+detail offers **Rewrite last commit…** when the selected commit is the tip of a checked-out
+worktree. An unsigned tip can be re-signed: the dialog preselects signing when a signing key is
+configured and passes `-S`, so the rewrite also works when `commit.gpgSign` is false. The rewrite is
+refused when the branch moved after the commit was selected. **Combine**
+rewrites a contiguous run ending at a checked-out branch tip into one commit with `reset --soft`
+plus `commit`; published history requires an explicit opt-in.
+
+The operation manager allows one Git operation per project. Fetch may be cancelled; pull, push,
+commit, squash and abort are not interrupted once started. The snapshot gate keeps the recorder from
+taking a snapshot while an operation writes the worktree. Mutating HTTP requests reject a foreign
+`Origin`, require a loopback `Host`, and require `Content-Type: application/json` when a body is
+present.
+
+```text
+POST /api/v1/git/stage              {"path": "...", "files": ["src/a.go"], "all": false}
+POST /api/v1/git/unstage            {"path": "...", "files": ["src/a.go"], "all": false}
+POST /api/v1/git/commit             {"path": "...", "message": "..."}
+GET  /api/v1/git/amend?path=<worktree>
+POST /api/v1/git/amend              {"path": "...", "message": "...", "allowPublished": false, "sign": false, "expectedHead": "<hash>"}
+POST /api/v1/git/fetch              {"path": "..."}
+POST /api/v1/git/pull               {"path": "...", "strategy": "ff-only"}
+POST /api/v1/git/push               {"path": "...", "publish": false, "remote": "origin"}
+POST /api/v1/git/operations/cancel  {"id": "op_..."}
+GET  /api/v1/git/merge?path=<target>&source=<branch>
+POST /api/v1/git/merge              {"path": "<target>", "source": "<branch>", "mode": "squash|merge|ff-only", "message": "...", "allowUnrelated": false}
+POST /api/v1/git/merge/abort        {"path": "<target>"}
+GET  /api/v1/git/squash?path=<target>&source=<branch>
+POST /api/v1/git/squash             {"path": "<target>", "source": "<branch>", "message": "...", "allowUnrelated": false}
+POST /api/v1/git/squash/abort       {"path": "<target>"}
+GET  /api/v1/git/combine?path=<worktree>&commit=<hash>&commit=<hash>
+POST /api/v1/git/combine            {"path": "...", "commits": ["..."], "message": "...", "allowPublished": false}
+```
+
+The CLI speaks to the same API and must run inside a managed worktree:
+
+```text
+tachograph changes [PATH] [--json]
+tachograph stage PATH... [--all]
+tachograph unstage PATH... [--all]
+tachograph commit -m MESSAGE [--amend [--allow-published] [--sign]] [--json]
+tachograph tag NAME [REF] [-m MESSAGE] [--annotated] [--push] [--remote NAME]
+tachograph tag push NAME [--remote NAME]
+tachograph graph [--limit N] [--json]
+tachograph compare BASE [HEAD] [--file PATH] [--mode feature|both] [--json]
+tachograph fetch [--json]
+tachograph pull [--json]
+tachograph push [--set-upstream] [--remote NAME] [--json]
+tachograph merge SOURCE -m MESSAGE [--mode squash|merge|ff-only] [--into PATH] [--allow-unrelated]
+tachograph squash SOURCE -m MESSAGE [--into PATH] [--allow-unrelated]
+tachograph squash SOURCE --preview [--json]
+tachograph squash --abort [--into PATH]
+tachograph combine HASH... -m MESSAGE [--allow-published] [--json]
+```
+
+**Credentials** are delegated to Git: the user's credential helper, SSH agent and SSH configuration
+are used unchanged. `GIT_TERMINAL_PROMPT=0` prevents a hidden password prompt from hanging the app.
+If authentication needs a terminal, the operation fails with Git's message and a hint to run the
+same command in `tachograph shell` or a terminal. HTTPS tokens in remote URLs are redacted before an
+operation is stored or shown.
 
 ### Recorder core
 
@@ -511,6 +699,14 @@ history:
     dailyFor: 720h
     maxAge: 2160h
     archive: true
+git:
+  pull: ff-only
+  merge: squash
+  fetchPrune: true
+  allowUnrelatedHistories: false
+  graphLimit: 200
+  timeout: 2m
+  outputLimit: 16384
 worktrees:
   patterns:
     - ~/worktrees/*
