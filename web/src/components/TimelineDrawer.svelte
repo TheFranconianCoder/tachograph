@@ -36,6 +36,7 @@
         onSelectFiles: (files: string[]) => void;
         onSetFilter: (value: string) => void;
         onSetDetailFilter: (value: string) => void;
+        onOpenChanges?: () => void;
         onClose: () => void;
     }
 
@@ -54,6 +55,7 @@
         onSelectFiles,
         onSetFilter,
         onSetDetailFilter,
+        onOpenChanges,
         onClose,
     }: Props = $props();
 
@@ -449,8 +451,27 @@
     <header class="drawer-head">
         <div class="drawer-title">
             <h2>Timeline</h2>
-            <p class="drawer-sub mono truncate" use:tooltip={worktreePath}>
-                {projectName || '—'} · {worktree.branch}
+            <p class="drawer-sub mono">
+                <span class="drawer-sub__name truncate">{projectName || '—'}</span>
+                <span class="drawer-sub__sep" aria-hidden="true">·</span>
+                {#if onOpenChanges}
+                    <button
+                        type="button"
+                        class="branch-chip"
+                        use:tooltip={`Open Changes for ${worktree.branch}`}
+                        onclick={onOpenChanges}
+                    >
+                        <Icon name="git" size={11} />
+                        <span class="truncate">{worktree.branch}</span>
+                    </button>
+                {:else}
+                    <span class="branch-chip branch-chip--static">
+                        <Icon name="git" size={11} />
+                        <span class="truncate">{worktree.branch}</span>
+                    </span>
+                {/if}
+                <span class="drawer-sub__sep" aria-hidden="true">·</span>
+                <span class="drawer-sub__path truncate">{worktreePath}</span>
             </p>
         </div>
         <button type="button" class="icon-btn" aria-label="Close timeline" onclick={onClose}>
@@ -881,9 +902,66 @@
     }
 
     .drawer-sub {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
         margin: 2px 0 0;
         color: var(--faint);
         font-size: 10.5px;
+    }
+
+    .drawer-sub__name {
+        flex: 0 1 auto;
+        min-width: 0;
+    }
+
+    .drawer-sub__sep {
+        flex: none;
+        color: var(--line-strong);
+    }
+
+    .drawer-sub__path {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .branch-chip {
+        display: inline-flex;
+        flex: none;
+        gap: 4px;
+        align-items: center;
+        max-width: 18rem;
+        height: 18px;
+        padding: 0 7px;
+        overflow: hidden;
+        border: 0;
+        border-radius: var(--radius-pill);
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-family: var(--font-mono);
+        font-size: 9.5px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    button.branch-chip {
+        cursor: pointer;
+    }
+
+    button.branch-chip:hover {
+        background: var(--accent);
+        color: var(--bg-elevated);
+    }
+
+    button.branch-chip:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+    }
+
+    .branch-chip--static {
+        color: var(--faint);
+        background: var(--bg-muted);
     }
 
     .drawer-filter {

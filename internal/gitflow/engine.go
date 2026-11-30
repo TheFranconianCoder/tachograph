@@ -142,6 +142,10 @@ var ErrDiverged = errors.New("branch and upstream have diverged")
 // ErrPushRejected means the remote rejected a non-fast-forward update.
 var ErrPushRejected = errors.New("push was rejected as non-fast-forward")
 
+// ErrPushHookRejected means a Git hook rejected the push before the remote
+// accepted it. It is not a non-fast-forward update.
+var ErrPushHookRejected = errors.New("push rejected by a Git hook")
+
 // ErrAuthRequired means Git could not authenticate without a terminal prompt.
 var ErrAuthRequired = errors.New("Git authentication is required")
 

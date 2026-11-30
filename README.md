@@ -335,7 +335,8 @@ with the snapshots newest first, a relative file filter and pagination. Selectin
 the changed files in a collapsible column left of the patch; `base:` and `archive:` roots are
 labelled. The patch fills the remaining height and scrolls on its own. **Select all** combines
 every visible snapshot into one worktree diff and keeps following new snapshots while the drawer is
-open. The newest page refreshes when SSE reports a new snapshot.
+open. The newest page refreshes when SSE reports a new snapshot. The drawer title shows the project,
+a branch chip that opens that worktree's Changes view, and the worktree path after a separator.
 
 A new linked worktree starts with a hidden initialization window. While the checkout or setup is
 still settling, snapshots that only add files stay part of the hidden source copy; the recorder
@@ -446,7 +447,9 @@ row's branch focused and highlighted, so its merge and delete actions are immedi
 `↑N ↓M` sync badge is also a button and opens the same drawer on the Branches
 tab for that worktree. A linked worktree shows the
 same badge when its branch is ahead or behind. Conflict, squash, merge, rebase and cherry-pick state
-appears as a small lamp on the worktree row.
+appears as a small lamp on the worktree row. Drawer titles show a path inline after a separator
+instead of hiding it in a tooltip: the Git and Compare drawers name the common Git directory, and
+the Timeline drawer names the worktree path.
 
 **Changes** lists staged, unstaged and untracked files, renders a per-file diff through the same
 renderer as the timeline, and stages or unstages explicit files. Every tracked row also offers
@@ -561,7 +564,9 @@ disappeared is marked **upstream gone** until it is pushed again; Pull stays dis
 fast-forwards; a diverged branch stops with the ahead/behind counts and a terminal hint. A pre-pull
 checkpoint snapshot is taken when the worktree has something to record. **Push** updates the
 configured upstream, publishes a new branch with `-u`, and stops on a non-fast-forward rejection.
-Tachograph never force-pushes and never deletes a remote branch. **Push all clean** in the Branches
+A local pre-push hook that blocks the push is reported as a hook rejection, not as a
+non-fast-forward update. Tachograph never force-pushes and never deletes a remote branch. **Push
+all clean** in the Branches
 tab previews every worktree, preselects the clean ones and keeps dirty or detached worktrees visible
 but blocked. Each branch has its own checkbox and shows whether it will be pushed or published; the
 batch pushes the confirmed branches one after another, so a rejected branch does not stop the rest.

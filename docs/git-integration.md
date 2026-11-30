@@ -286,7 +286,9 @@ git -C <dir> push [-u] <remote> HEAD:refs/heads/<branch>
 
 Pull fetches first, classifies ahead/behind, and only fast-forwards. A diverged branch stops with a
 terminal hint. Push never uses `--force`, `--force-with-lease`, or `--mirror`, and never deletes a
-remote branch. A non-fast-forward rejection is reported with Git's captured output.
+remote branch. A non-fast-forward rejection is reported with Git's captured output. A pre-push hook
+that exits non-zero is classified as a hook rejection, not as a non-fast-forward update, even though
+Git prints `failed to push some refs` for both.
 
 ### Tags and cleanup
 

@@ -1,6 +1,7 @@
 package watcher
 
 import (
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -247,19 +248,29 @@ func TestManagerWithRealWatchexec(t *testing.T) {
 	manager.Ensure("project", worktree, []string{worktree})
 
 	waitFor(t, 5*time.Second, func() bool { return manager.Running("project") })
-	if err := os.WriteFile(filepath.Join(worktree, "change.txt"), []byte("changed\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
 
-	select {
-	case path := <-changes:
-		if path != worktree {
-			t.Fatalf("change path = %q, want %q", path, worktree)
+	// watchexec reports a running process before every watch is established.
+	// A single early write can therefore be missed under a loaded suite. Keep
+	// writing the same file until the watcher reports one of the changes.
+	deadline := time.Now().Add(15 * time.Second)
+	for sequence := 1; ; sequence++ {
+		if err := os.WriteFile(filepath.Join(worktree, "change.txt"), []byte(fmt.Sprintf("changed %d\n", sequence)), 0o644); err != nil {
+			t.Fatal(err)
 		}
-	case <-time.After(15 * time.Second):
-		// The suite runs several Git-heavy tests in parallel; a real watchexec can take
-		// longer than the debounce under that load. The wait is a ceiling, not a target.
-		t.Fatal("watchexec did not report the change")
+		select {
+		case path := <-changes:
+			if path != worktree {
+				t.Fatalf("change path = %q, want %q", path, worktree)
+			}
+			return
+		case <-time.After(250 * time.Millisecond):
+			if time.Now().After(deadline) {
+				// The suite runs several Git-heavy tests in parallel; a real
+				// watchexec can take longer than the debounce under that load.
+				// The wait is a ceiling, not a target.
+				t.Fatal("watchexec did not report any change")
+			}
+		}
 	}
 }
 

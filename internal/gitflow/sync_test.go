@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -258,11 +259,55 @@ func TestSyncErrorClassification(t *testing.T) {
 	if isPushRejected("Everything up-to-date") {
 		t.Error("up-to-date output was classified as rejected")
 	}
+	if isPushRejected("error: failed to push some refs to 'https://example.com/repo.git'") {
+		t.Error("a hook failure without remote markers was classified as a remote rejection")
+	}
+	hookFailure := "lefthook v2.2.2 hook: pre-push\ntask: Failed to run task \"check\"\n" +
+		"error: failed to push some refs to 'https://example.com/repo.git'"
+	if !isPushHookRejected(hookFailure) {
+		t.Error("pre-push hook output was not classified")
+	}
+	pushWithSuccessfulHook := "lefthook v2.2.2 hook: pre-push\n" +
+		"! [rejected] main -> main (non-fast-forward)\n" +
+		"error: failed to push some refs to 'https://example.com/repo.git'"
+	if !isPushRejected(pushWithSuccessfulHook) {
+		t.Error("a remote rejection was not classified")
+	}
+	if isPushHookRejected(pushWithSuccessfulHook) {
+		t.Error("a remote rejection was classified as a hook failure")
+	}
+	if isPushHookRejected("! [rejected] main -> main (non-fast-forward)") {
+		t.Error("a remote rejection was classified as a hook failure")
+	}
 	if !isAuthFailure("fatal: could not read Username for 'https://example.com': terminal prompts disabled") {
 		t.Error("authentication failure was not classified")
 	}
 	if isAuthFailure("fatal: not a git repository") {
 		t.Error("unrelated failure was classified as authentication")
+	}
+}
+
+func TestPushReportsPrePushHookRejection(t *testing.T) {
+	fx := newFixture(t)
+	ctx := t.Context()
+	write(t, filepath.Join(fx.main, "hook-push.txt"), "push\n")
+	git(t, fx.main, "add", "-A")
+	git(t, fx.main, "commit", "-m", "commit for hook push")
+
+	hooks := filepath.Join(fx.main, ".git", "hooks")
+	mustMkdir(t, hooks)
+	hook := filepath.Join(hooks, "pre-push")
+	write(t, hook, "#!/bin/sh\necho 'lefthook hook: pre-push' >&2\necho 'task: Failed to run task check' >&2\nexit 1\n")
+	if err := os.Chmod(hook, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := fx.engine.Push(ctx, fx.main, false, "")
+	if !errors.Is(err, ErrPushHookRejected) {
+		t.Fatalf("Push error = %v, want ErrPushHookRejected; output = %s", err, result.Output)
+	}
+	if errors.Is(err, ErrPushRejected) {
+		t.Fatal("a hook failure must not match ErrPushRejected")
 	}
 }
 

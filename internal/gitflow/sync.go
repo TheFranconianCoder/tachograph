@@ -252,6 +252,9 @@ func (e *Engine) Push(ctx context.Context, worktreePath string, publish bool, re
 		case isPushRejected(output):
 			result.State = "rejected"
 			return result, fmt.Errorf("%w: fetch and integrate the remote changes in a terminal; Tachograph never force-pushes", ErrPushRejected)
+		case isPushHookRejected(output):
+			result.State = "rejected"
+			return result, fmt.Errorf("%w: inspect the hook output or run the same command in tachograph shell; Tachograph never bypasses Git hooks", ErrPushHookRejected)
 		case isAuthFailure(output):
 			result.State = "failed"
 			return result, fmt.Errorf("%w: run the same command in tachograph shell or a terminal", ErrAuthRequired)
@@ -351,8 +354,33 @@ func isPushRejected(output string) bool {
 		"non-fast-forward",
 		"fetch first",
 		"[rejected]",
-		"failed to push some refs",
+		"[remote rejected]",
 		"updates were rejected",
+	} {
+		if strings.Contains(lower, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+// isPushHookRejected recognizes a hook failure. Git prints "failed to push some
+// refs" for a rejected update and for a hook that exits non-zero, so the test
+// also requires the hook banner. Remote rejections are classified first by
+// isPushRejected.
+func isPushHookRejected(output string) bool {
+	if isPushRejected(output) {
+		return false
+	}
+	lower := strings.ToLower(output)
+	if !strings.Contains(lower, "failed to push some refs") {
+		return false
+	}
+	for _, marker := range []string{
+		"pre-push",
+		"lefthook",
+		"hook declined",
+		"hook was declined",
 	} {
 		if strings.Contains(lower, marker) {
 			return true

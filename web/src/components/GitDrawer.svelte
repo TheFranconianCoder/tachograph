@@ -622,8 +622,10 @@
     <header class="drawer-head">
         <div class="drawer-title">
             <h2>Git</h2>
-            <p class="drawer-sub mono truncate" use:tooltip={inventory?.project.commonDir ?? projectID}>
-                {inventory?.project.name ?? projectID}
+            <p class="drawer-sub mono">
+                <span class="drawer-sub__name truncate">{inventory?.project.name ?? projectID}</span>
+                <span class="drawer-sub__sep" aria-hidden="true">·</span>
+                <span class="drawer-sub__path truncate">{inventory?.project.commonDir ?? projectID}</span>
             </p>
         </div>
         {#if tab === 'branches'}
@@ -1621,9 +1623,28 @@
     }
 
     .drawer-sub {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
         margin: 2px 0 0;
         color: var(--faint);
         font-size: 10.5px;
+    }
+
+    .drawer-sub__name {
+        flex: 0 1 auto;
+        min-width: 0;
+    }
+
+    .drawer-sub__sep {
+        flex: none;
+        color: var(--line-strong);
+    }
+
+    .drawer-sub__path {
+        flex: 1 1 auto;
+        min-width: 0;
     }
 
     .drawer-notice {

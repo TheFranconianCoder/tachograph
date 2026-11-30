@@ -128,13 +128,13 @@
 
     // The API already orders projects and worktrees by newest snapshot; the
     // filter only narrows the list and keeps that order.
-    const timelineTarget = $derived.by((): { worktree: Worktree; project: string } | null => {
+    const timelineTarget = $derived.by((): { worktree: Worktree; project: Project | null } | null => {
         if (route.name !== 'timeline') return null;
         const worktreeID = route.worktreeID;
         for (const project of projects) {
             for (const worktree of project.worktrees) {
                 if (worktree.id === worktreeID) {
-                    return { worktree, project: project.name };
+                    return { worktree, project };
                 }
             }
         }
@@ -151,11 +151,11 @@
                 state: 'ready',
                 snapshots: ref.snapshots,
             },
-            project: ref.project,
+            project: null,
         };
     });
     const timelineWorktree = $derived(timelineTarget?.worktree ?? null);
-    const timelineProject = $derived(timelineTarget?.project ?? '');
+    const timelineProject = $derived(timelineTarget?.project?.name ?? '');
 
     const worktreeIDs = $derived.by(() => {
         const ids = new Map<string, string>();
@@ -279,6 +279,12 @@
     function openGitChanges(project: Project, worktree: Worktree): void {
         if (!project.id) return;
         navigate(gitURL(project.id, { tab: 'changes', worktree: worktree.path }));
+    }
+
+    function openTimelineChanges(): void {
+        const target = timelineTarget;
+        if (!target?.project?.id) return;
+        openGitChanges(target.project, target.worktree);
     }
 
     function openGitSync(project: Project, worktree: Worktree): void {
@@ -907,6 +913,7 @@
                 onSelectFiles={selectFiles}
                 onSetFilter={selectTimelineFilter}
                 onSetDetailFilter={selectTimelineDetailFilter}
+                onOpenChanges={timelineTarget?.project?.id ? openTimelineChanges : undefined}
                 onClose={closeTimeline}
             />
         {/key}
