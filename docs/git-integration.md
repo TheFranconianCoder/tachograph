@@ -223,6 +223,8 @@ git -C <dir> add -- <paths>
 git -C <dir> reset -q HEAD -- <paths>
 git -C <dir> rm --cached -q -- <paths>      # only when HEAD does not exist yet
 git -C <dir> apply --cached --whitespace=nowarn -
+git -C <dir> restore --worktree -- <paths>  # discard unstaged changes
+git -C <dir> restore --source=HEAD --staged --worktree -- <paths>
 git -C <dir> commit -m "<message>"
 git -C <dir> commit --amend -m "<message>" [-S]
 ```
@@ -230,6 +232,17 @@ git -C <dir> commit --amend -m "<message>" [-S]
 Partial staging sends the generated patch on **stdin**, never as a command-line argument. A patch
 fingerprint rejects a selection made against an older diff. Whole-file selections fall back to
 `add`/`reset`, which also handles new and deleted files correctly.
+
+An unstaged revert restores only the working tree from the index, so an already staged version stays
+staged. A staged revert restores both the index and the working tree from `HEAD`; a staged new file
+is removed. Untracked files are refused because there is no index or `HEAD` version to restore.
+Revert takes the snapshot gate's write lock like every other worktree mutation.
+
+Ignore appends one validated line to the worktree's root `.gitignore`. The pattern choices are
+derived from the repository-relative file path: the anchored exact path, the file name only, the
+containing directory, extension wildcards scoped to the directory or the whole repository, and a
+directory-name pattern. The API only accepts one of these generated patterns, and an existing
+identical line is not duplicated.
 
 Before a mutation, `ensureMutable` checks:
 

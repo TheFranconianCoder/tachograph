@@ -449,7 +449,12 @@ same badge when its branch is ahead or behind. Conflict, squash, merge, rebase a
 appears as a small lamp on the worktree row.
 
 **Changes** lists staged, unstaged and untracked files, renders a per-file diff through the same
-renderer as the timeline, and stages or unstages explicit files. For modified files the diff header
+renderer as the timeline, and stages or unstages explicit files. Every tracked row also offers
+**Revert**: an unstaged revert restores the working tree from the index, while a staged revert
+restores the index and working tree from HEAD. Untracked rows offer **Ignore** instead; it opens a
+pattern picker with the anchored absolute path, the file name only, the directory only, and derived
+extension or directory wildcards, then appends the chosen line to the root `.gitignore`. For modified
+files the diff header
 opens a line selection view: whole hunks or individual added and deleted lines can be staged or
 unstaged, while the patch only touches the index. A fingerprint rejects a selection made against an
 older patch, and hunks around a missing final newline must be selected as a whole. New, deleted,
@@ -589,6 +594,9 @@ present.
 ```text
 POST /api/v1/git/stage              {"path": "...", "files": ["src/a.go"], "all": false}
 POST /api/v1/git/unstage            {"path": "...", "files": ["src/a.go"], "all": false}
+POST /api/v1/git/revert             {"path": "...", "file": "...", "oldPath": "...", "staged": false}
+GET  /api/v1/git/ignore?path=<worktree>&file=<path>
+POST /api/v1/git/ignore             {"path": "...", "file": "...", "pattern": "..."}
 POST /api/v1/git/commit             {"path": "...", "message": "..."}
 GET  /api/v1/git/amend?path=<worktree>
 POST /api/v1/git/amend              {"path": "...", "message": "...", "allowPublished": false, "sign": false, "expectedHead": "<hash>"}

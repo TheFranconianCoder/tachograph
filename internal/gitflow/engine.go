@@ -55,6 +55,15 @@ var ErrNoStagedChanges = errors.New("no staged changes")
 // ErrNothingToStage means the selected files do not match the change set.
 var ErrNothingToStage = errors.New("no matching changes")
 
+// ErrNotRevertable means the file is untracked or has no matching change.
+var ErrNotRevertable = errors.New("file cannot be reverted")
+
+// ErrNotIgnorable means the file is tracked or is not untracked in the worktree.
+var ErrNotIgnorable = errors.New("file cannot be ignored")
+
+// ErrNoCommit means a staged revert has no HEAD to restore from.
+var ErrNoCommit = errors.New("repository has no commit")
+
 // ErrDetachedHead means a commit was requested on a detached HEAD.
 var ErrDetachedHead = errors.New("HEAD is detached")
 

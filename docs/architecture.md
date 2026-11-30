@@ -152,7 +152,7 @@ and uses `git status --porcelain=v2 --branch` plus the presence of `SQUASH_MSG`,
 | Service | `/status`, `/health`, `/events` |
 | Discovery | `/projects`, `/roots`, `/patterns`, `/scan`, `/lifecycle` |
 | Timeline | `/timeline`, `/snapshot`, `/range`, `/worktree-diff`, `/snapshot/label`, `/revert` |
-| Git | `/git`, `/git/graph`, `/git/compare`, `/git/commit`, `/git/changes`, `/git/stage`, `/git/push`, `/git/merge`, `/git/squash`, `/git/combine` |
+| Git | `/git`, `/git/graph`, `/git/compare`, `/git/commit`, `/git/changes`, `/git/stage`, `/git/revert`, `/git/ignore`, `/git/push`, `/git/merge`, `/git/squash`, `/git/combine` |
 | Recording | `/recording/pause`, `/recording/resume`, `/recording/poll` |
 
 All mutating requests go through `guardRequests`:

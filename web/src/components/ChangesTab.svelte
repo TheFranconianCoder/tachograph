@@ -2,14 +2,24 @@
     import { onMount, tick } from 'svelte';
     import AmendDialog from './AmendDialog.svelte';
     import DiffView from './DiffView.svelte';
+    import IgnoreDialog from './IgnoreDialog.svelte';
     import PartialStageView from './PartialStageView.svelte';
     import Icon from './ui/Icon.svelte';
     import HighlightPath from './ui/HighlightPath.svelte';
     import PathFilter from './ui/PathFilter.svelte';
     import { diffTruncated } from '../lib/diff';
     import { matchesPathFilter } from '../lib/filter';
-    import { commitChanges, fetchChangeDiff, fetchChanges, fetchGitSafety, stageFiles, unstageFiles } from '../lib/git';
+    import {
+        commitChanges,
+        fetchChangeDiff,
+        fetchChanges,
+        fetchGitSafety,
+        revertFile,
+        stageFiles,
+        unstageFiles,
+    } from '../lib/git';
     import type { GitChangeFile, GitDiff, GitOperation, GitSafety } from '../lib/git';
+    import { confirm } from '../lib/confirm.svelte';
     import { resolvedTheme } from '../lib/theme.svelte';
     import { tooltip } from '../lib/tooltip.svelte';
 
@@ -60,6 +70,7 @@
     let amendOpen = $state(false);
     let sidebarOpen = $state(true);
     let partialFor = $state<string | null>(null);
+    let ignoreTarget = $state<GitChangeFile | null>(null);
 
     const maxMessageLines = 8;
 
@@ -208,6 +219,21 @@
     function unstageAll(): void {
         if (busy || stagedCount === 0) return;
         void runOperation(unstageFiles(worktree, [], true));
+    }
+
+    async function revert(file: GitChangeFile, staged: boolean): Promise<void> {
+        if (busy || file.untracked) return;
+        const path = displayPath(file);
+        const confirmed = await confirm({
+            title: 'Revert file',
+            message: staged
+                ? `Restore ${path} from HEAD and discard its staged and working tree changes? A staged new file is removed.`
+                : `Restore ${path} from the index and discard its working tree changes?`,
+            confirmLabel: 'Revert',
+            danger: true,
+        });
+        if (!confirmed) return;
+        void runOperation(revertFile(worktree, file.path, file.oldPath ?? '', staged));
     }
 
     function commit(): void {
@@ -387,6 +413,15 @@
                             >
                                 Unstage
                             </button>
+                            <button
+                                type="button"
+                                class="btn btn--ghost btn--sm row-action"
+                                disabled={busy}
+                                use:tooltip={'Restore this file from HEAD and discard its changes'}
+                                onclick={() => void revert(file, true)}
+                            >
+                                Revert
+                            </button>
                         </div>
                     {:else}
                         <p class="muted group-empty">{fileFilter ? 'No matches.' : 'Nothing staged.'}</p>
@@ -420,6 +455,15 @@
                             >
                                 Stage
                             </button>
+                            <button
+                                type="button"
+                                class="btn btn--ghost btn--sm row-action"
+                                disabled={busy}
+                                use:tooltip={'Restore this file from the index and discard its working tree changes'}
+                                onclick={() => void revert(file, false)}
+                            >
+                                Revert
+                            </button>
                         </div>
                     {:else}
                         <p class="muted group-empty">{fileFilter ? 'No matches.' : 'Nothing unstaged.'}</p>
@@ -444,6 +488,15 @@
                                 onclick={() => stage(file)}
                             >
                                 Stage
+                            </button>
+                            <button
+                                type="button"
+                                class="btn btn--ghost btn--sm row-action"
+                                disabled={busy}
+                                use:tooltip={'Add a .gitignore pattern for this file'}
+                                onclick={() => (ignoreTarget = file)}
+                            >
+                                Ignore
                             </button>
                         </div>
                     {:else}
@@ -606,6 +659,16 @@
             void loadChanges();
             onCommitted();
         }}
+    />
+{/if}
+
+{#if ignoreTarget}
+    <IgnoreDialog
+        {worktree}
+        file={ignoreTarget.path}
+        {operations}
+        onClose={() => (ignoreTarget = null)}
+        onFinished={() => void loadChanges()}
     />
 {/if}
 

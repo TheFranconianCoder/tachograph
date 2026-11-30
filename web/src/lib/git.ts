@@ -75,6 +75,17 @@ export interface GitDiff {
     truncated: boolean;
 }
 
+export interface GitIgnoreOption {
+    pattern: string;
+    label: string;
+    hint?: string;
+}
+
+export interface GitIgnorePreview {
+    file: string;
+    patterns: GitIgnoreOption[];
+}
+
 export interface GitSquashPreview {
     target: string;
     source: string;
@@ -423,6 +434,39 @@ export function unstageFiles(
         path: worktree,
         files,
         all,
+    });
+}
+
+export function revertFile(
+    worktree: string,
+    file: string,
+    oldPath: string,
+    staged: boolean
+): Promise<{ operation: GitOperation }> {
+    return postJSON<{ operation: GitOperation }>('/api/v1/git/revert', {
+        path: worktree,
+        file,
+        oldPath,
+        staged,
+    });
+}
+
+export function fetchIgnorePreview(
+    worktree: string,
+    file: string
+): Promise<GitIgnorePreview> {
+    return getJSON<GitIgnorePreview>('/api/v1/git/ignore', { path: worktree, file });
+}
+
+export function ignoreFile(
+    worktree: string,
+    file: string,
+    pattern: string
+): Promise<{ operation: GitOperation }> {
+    return postJSON<{ operation: GitOperation }>('/api/v1/git/ignore', {
+        path: worktree,
+        file,
+        pattern,
     });
 }
 

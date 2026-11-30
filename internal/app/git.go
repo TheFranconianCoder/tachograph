@@ -391,6 +391,19 @@ type gitFileRequest struct {
 	All   bool     `json:"all"`
 }
 
+type gitRevertRequest struct {
+	Path    string `json:"path"`
+	File    string `json:"file"`
+	OldPath string `json:"oldPath,omitempty"`
+	Staged  bool   `json:"staged"`
+}
+
+type gitIgnoreRequest struct {
+	Path    string `json:"path"`
+	File    string `json:"file"`
+	Pattern string `json:"pattern"`
+}
+
 type gitCommitRequest struct {
 	Path    string `json:"path"`
 	Message string `json:"message"`
@@ -543,6 +556,75 @@ func (a *App) handleGitUnstage(w http.ResponseWriter, r *http.Request) {
 	}
 	a.submitGitOperation(w, project, worktree.Path, "unstage", "", true, func(ctx context.Context) (gitflow.Result, error) {
 		return a.gitEngine.Unstage(ctx, worktree.Path, files, request.All)
+	})
+}
+
+func (a *App) handleGitRevert(w http.ResponseWriter, r *http.Request) {
+	var request gitRevertRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	file := strings.TrimSpace(request.File)
+	if file == "" {
+		writeError(w, http.StatusBadRequest, "file is required")
+		return
+	}
+	project, worktree, err := a.worktreeByPath(request.Path)
+	if err != nil {
+		a.writeGitError(w, err)
+		return
+	}
+	oldPath := request.OldPath
+	staged := request.Staged
+	a.submitGitOperation(w, project, worktree.Path, "revert", file, true, func(ctx context.Context) (gitflow.Result, error) {
+		return a.gitEngine.Revert(ctx, worktree.Path, file, oldPath, staged)
+	})
+}
+
+func (a *App) handleGitIgnorePreview(w http.ResponseWriter, r *http.Request) {
+	_, worktree, err := a.worktreeByPath(r.URL.Query().Get("path"))
+	if err != nil {
+		a.writeGitError(w, err)
+		return
+	}
+	file := strings.TrimSpace(r.URL.Query().Get("file"))
+	if file == "" {
+		writeError(w, http.StatusBadRequest, "file is required")
+		return
+	}
+	preview, err := a.gitEngine.IgnorePreview(r.Context(), worktree.Path, file)
+	if err != nil {
+		a.log.Warn("git ignore preview failed", "path", worktree.Path, "file", file, "err", err)
+		a.writeGitError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, preview)
+}
+
+func (a *App) handleGitIgnore(w http.ResponseWriter, r *http.Request) {
+	var request gitIgnoreRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	file := strings.TrimSpace(request.File)
+	if file == "" {
+		writeError(w, http.StatusBadRequest, "file is required")
+		return
+	}
+	pattern := strings.TrimSpace(request.Pattern)
+	if pattern == "" {
+		writeError(w, http.StatusBadRequest, "pattern is required")
+		return
+	}
+	project, worktree, err := a.worktreeByPath(request.Path)
+	if err != nil {
+		a.writeGitError(w, err)
+		return
+	}
+	a.submitGitOperation(w, project, worktree.Path, "ignore", file, true, func(ctx context.Context) (gitflow.Result, error) {
+		return a.gitEngine.Ignore(ctx, worktree.Path, file, pattern)
 	})
 }
 

@@ -271,7 +271,9 @@ func (m *Manager) run(ctx context.Context, id, projectID string, gated bool, run
 		errors.Is(err, ErrInvalidTag), errors.Is(err, ErrTagRejected),
 		errors.Is(err, ErrMainWorktree), errors.Is(err, ErrBranchCheckedOut),
 		errors.Is(err, ErrBranchNotMerged), errors.Is(err, ErrTipChanged),
-		errors.Is(err, ErrPatchChanged), errors.Is(err, ErrPatchUnsupported):
+		errors.Is(err, ErrNotRevertable), errors.Is(err, ErrNotIgnorable),
+		errors.Is(err, ErrNoCommit), errors.Is(err, ErrPatchChanged),
+		errors.Is(err, ErrPatchUnsupported):
 		state = OperationRejected
 		operationError = err.Error()
 	default:
