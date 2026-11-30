@@ -13,6 +13,7 @@
         compact?: boolean;
         now: number;
         onSelect: (hash: string) => void;
+        onBranchSelect?: (branch: string) => void;
         selecting?: boolean;
         selectedHashes?: string[];
         onToggle?: (hash: string) => void;
@@ -28,6 +29,7 @@
         compact = false,
         now,
         onSelect,
+        onBranchSelect,
         selecting = false,
         selectedHashes = [],
         onToggle,
@@ -122,6 +124,10 @@
         return 'ref ref--local';
     }
 
+    function branchRef(ref: string): boolean {
+        return Boolean(onBranchSelect) && !selecting && ref !== 'HEAD' && !tagSet.has(ref);
+    }
+
     function rowClick(event: MouseEvent, hash: string): void {
         if (selecting && onToggle) {
             onToggle(hash);
@@ -135,10 +141,18 @@
     }
 
     function rowKeydown(event: KeyboardEvent, hash: string): void {
+        if (event.target !== event.currentTarget) return;
         if (event.key !== 'Enter' && event.key !== ' ') return;
-        if (!(event.ctrlKey || event.metaKey) || !onHeadToggle) return;
         event.preventDefault();
-        onHeadToggle(hash);
+        if (event.ctrlKey || event.metaKey) {
+            if (onHeadToggle) onHeadToggle(hash);
+            return;
+        }
+        if (selecting && onToggle) {
+            onToggle(hash);
+            return;
+        }
+        onSelect(hash);
     }
 
     function markSide(hash: string): 'base' | 'head' | null {
@@ -154,14 +168,15 @@
         {@const sig = signatureInfo(commit.signature, commit.signer)}
         {@const side = markSide(commit.hash)}
         <div class="graph-item" role="listitem">
-            <button
-                type="button"
+            <div
                 class="graph-row"
                 class:graph-row--compact={compact}
                 class:active={selectedHash === commit.hash}
                 class:selected={selecting && selectedSet.has(commit.hash)}
                 class:marked={side === 'head'}
                 class:labeled={side !== null}
+                role="button"
+                tabindex="0"
                 use:tooltip={`${commit.hash}\n${commit.author} · ${relativeTime(commit.time, now)}`}
                 aria-pressed={selecting ? selectedSet.has(commit.hash) : undefined}
                 onclick={(event) => rowClick(event, commit.hash)}
@@ -209,7 +224,21 @@
                             </span>
                         {/if}
                         {#each commit.refs ?? [] as ref (ref)}
-                            <span class={refClass(ref)}>{ref}</span>
+                            {#if branchRef(ref)}
+                                <button
+                                    type="button"
+                                    class={`${refClass(ref)} ref--link`}
+                                    use:tooltip={`Show ${ref} in Branches`}
+                                    onclick={(event) => {
+                                        event.stopPropagation();
+                                        onBranchSelect?.(ref);
+                                    }}
+                                >
+                                    {ref}
+                                </button>
+                            {:else}
+                                <span class={refClass(ref)}>{ref}</span>
+                            {/if}
                         {/each}
                         <span class="mono faint graph-row__time">{relativeTime(commit.time, now)}</span>
                     </span>
@@ -219,7 +248,7 @@
                 {#if side}
                     <span class={`mark mark--${side}`}>{side}</span>
                 {/if}
-            </button>
+            </div>
         </div>
     {/each}
 </div>
@@ -249,11 +278,17 @@
         background: transparent;
         color: var(--ink);
         text-align: left;
+        cursor: pointer;
         transition: background 0.12s var(--ease);
     }
 
     .graph-row:hover {
         background: var(--bg-hover);
+    }
+
+    .graph-row:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: -2px;
     }
 
     .graph-row.active {
@@ -440,13 +475,30 @@
     }
 
     .ref {
+        display: inline-flex;
+        align-items: center;
         padding: 0 5px;
+        border: 0;
         border-radius: var(--radius-pill);
+        background: transparent;
         font-family: var(--font-mono);
         font-size: 9px;
         font-weight: 600;
         letter-spacing: 0.02em;
         white-space: nowrap;
+    }
+
+    .ref--link {
+        cursor: pointer;
+    }
+
+    .ref--link:hover {
+        box-shadow: inset 0 0 0 1px currentColor;
+    }
+
+    .ref--link:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
     }
 
     .sig {

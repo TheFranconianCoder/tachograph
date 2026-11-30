@@ -194,7 +194,11 @@ git --no-optional-locks -C <dir> merge-base --is-ancestor <a> <b>
 ```
 
 The graph is cached under `$XDG_DATA_HOME/tachograph/git/<project-id>-graph-v1.json`; a refresh only
-reads refs and prepends commits that appeared after the cached tips.
+reads refs and prepends commits that appeared after the cached tips. Lane positions are computed for
+the returned window. The rail is capped at 12 lanes: additional concurrent lanes are folded into the
+rightmost lane and the response sets `compressed`, so a repository with many branches cannot widen
+the graph without bound. The inventory pins the main branch and main worktree to the top and orders
+the remaining branches and worktrees by the author time of their tip commit, newest first.
 
 The source-state marker uses a shorter probe:
 
@@ -254,7 +258,9 @@ git -C <dir> commit -m "<message>"
 
 Squash and merge take a labeled checkpoint snapshot before touching the target. Pull and combine do
 the same. Fast-forward is unavailable when the target has commits the source does not have. A
-conflict is listed; the only in-app action is abort.
+conflict is listed; the only in-app action is abort. After a successful merge or squash, the UI may
+delete the source branch through the branch or worktree removal path below; it is a separate
+operation, requires an explicit choice, and never touches a remote branch.
 
 ### Sync
 

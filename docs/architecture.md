@@ -178,7 +178,8 @@ The UI lives in `web/` and is built into `internal/web/dist` with `go:embed`.
 - `EventStream` owns the only SSE connection, with exponential backoff, jitter, a heartbeat watchdog,
   and a `wake()` path for focus, visibility, and online events.
 - The router maps URLs to views. Timeline selections, file filters, Git tabs, commit comparisons,
-  and combine selections are all URL state, so reload, back/forward, and shared links work.
+  focused branches, and combine selections are all URL state, so reload, back/forward, and shared
+  links work.
 - Only one UI window is active. A second window announces itself over `BroadcastChannel`, focuses the
   existing window, and closes itself when the browser allows it.
 - The installed PWA uses the Window Controls Overlay; a browser tab keeps the normal topbar.

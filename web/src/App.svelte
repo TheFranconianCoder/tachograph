@@ -330,6 +330,7 @@
             tab: route.tab,
             commit: route.commit,
             worktree: route.worktree,
+            branch: route.branch,
             base: route.base,
             head: route.head,
             headCommit: route.headCommit,
@@ -347,6 +348,11 @@
     function selectGitTab(tab: GitTab): void {
         if (route.name !== 'git') return;
         navigate(gitURL(route.projectID, gitState({ tab })));
+    }
+
+    function selectGitBranch(branch: string): void {
+        if (route.name !== 'git') return;
+        navigate(gitURL(route.projectID, gitState({ tab: 'branches', branch })));
     }
 
     function forgetGitWorktree(path: string): void {
@@ -917,6 +923,7 @@
             tab={route.tab}
             commit={route.commit}
             worktree={route.worktree}
+            branch={route.branch}
             base={route.base}
             head={route.head}
             headCommit={route.headCommit}
@@ -933,6 +940,7 @@
             {now}
             onClose={closeOverlay}
             onTab={selectGitTab}
+            onSelectBranch={selectGitBranch}
             onSelectCommit={selectGitCommit}
             onSelectCompareRefs={selectGitCompareRefs}
             onSelectHeadCommit={selectGitHeadCommit}

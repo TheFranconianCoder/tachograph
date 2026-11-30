@@ -465,17 +465,22 @@ the underlying state changes. A pending squash blocks stage, unstage and commit 
 **Abort squash**; conflict resolution belongs to the terminal.
 
 **History** is the complete project graph over all refs, including remote-tracking branches and tags,
-with lanes and ref chips. Selecting a commit shrinks the graph to a compact rail that keeps the row
-heights and lane colors, showing only the short hash and signature, and shows the commit's subject,
-author, parent and full message body next to the changed files and patch. Clicking the
+with lanes and ref chips. The rail is capped at 12 lanes: when more branches are active at once, the
+extra lanes share the rightmost lane and a `lanes compressed` chip in the pane header explains why,
+so a project with many branches cannot widen the graph without limit. A branch chip is a link:
+clicking it opens the Branches tab and highlights that branch, whose merge and delete actions are
+right there. Selecting a commit shrinks the graph to a compact rail that keeps the row heights and
+lane colors, showing only the short hash and signature, and shows the commit's subject, author,
+parent and full message body next to the changed files and patch. Clicking the
 selected hash again, or the close icon in the detail header, deselects it and restores the full
 graph. The opened commit is always the comparison base; Ctrl/Cmd-click one other commit to mark it
 as head, then compare both from the header. The `BASE` and `HEAD` labels are overlays, so marking a
 commit never changes a row height or moves the list. Both selections are stored in the URL, so they
 survive the round trip through Compare, tab switches and reloads. All view selections and file
 filters are URL state: `file`/`staged`/`filter` in Changes, `commit`/`headCommit`/`detailFile`/
-`detailFilter`/`combineMode`/`combine` in History, `base`/`head`/`mode`/`file`/`detailFile`/`filter`/
-`detailFilter` in Compare, and `file`/`from`/`all`/`filter`/`detailFilter` in Timeline. Reload,
+`detailFilter`/`combineMode`/`combine` in History, `branch` in Branches,
+`base`/`head`/`mode`/`file`/`detailFile`/`filter`/`detailFilter` in Compare, and
+`file`/`from`/`all`/`filter`/`detailFilter` in Timeline. Reload,
 back/forward, navigation and shared links restore them. The commit sidebar lists the tags
 that point at the commit; each tag can be deleted locally or, with an explicit remote choice, on the
 remote as well. Its file list has the same substring filter and highlight as Changes. The file
@@ -489,8 +494,10 @@ direct jj keep ref are marked as deletable when no branch, remote branch or tag 
 or tag, and ancestors of a kept commit, are refused. In a Jujutsu repository, deleting a keep ref
 means jj may no longer be able to recover that commit. A selected commit can also be tagged as a
 lightweight or annotated tag; the tag can be pushed immediately. The Branches tab lists existing tags
-with a push action, and tag pushes never force or push every tag implicitly. It keeps the main branch
-first, and branch and worktree rows reserve fixed action columns so the buttons stay aligned.
+with a push action, and tag pushes never force or push every tag implicitly. It pins the main branch
+to the top and orders the remaining branches and worktrees by the newest tip commit, so the most
+recently changed row comes first; rows highlight on hover. Branch and worktree rows reserve fixed
+action columns so the buttons stay aligned.
 
 The trash action next to a non-main local branch deletes it. A branch with a worktree gets a
 confirmation that removes the worktree directory and then its local branch; a dirty worktree needs an
@@ -556,6 +563,10 @@ batch pushes the confirmed branches one after another, so a rejected branch does
 real merge commit with `--no-ff`, or a fast-forward. Squash and merge require a message; a single
 source commit supplies an editable squash suggestion. Fast-forward is unavailable when the target
 has commits the source does not have. The target must be clean and a checkpoint is recorded first.
+After a successful merge or squash the result offers to delete the source branch directly. A squash
+needs an explicit force choice because its source commits are not ancestors of the target; when the
+source is checked out in a linked worktree, the same offer removes that worktree together with its
+branch, with a separate force choice for uncommitted files. Remote branches are never touched.
 A conflict is detected and listed, but Tachograph does not resolve it: **Abort merge** is the only
 in-app action, and the terminal finishes or abandons the operation. **Amend** rewrites the current
 tip with a new message and the staged files; a published commit requires an explicit opt-in and the

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onMount } from 'svelte';
+    import { onMount, tick } from 'svelte';
     import AmendDialog from './AmendDialog.svelte';
     import BranchDeleteDialog from './BranchDeleteDialog.svelte';
     import DiffView from './DiffView.svelte';
@@ -43,6 +43,7 @@
         tab: GitTab;
         commit: string | null;
         worktree: string | null;
+        branch: string | null;
         base: string | null;
         head: string | null;
         headCommit: string | null;
@@ -59,6 +60,7 @@
         now: number;
         onClose: () => void;
         onTab: (tab: GitTab) => void;
+        onSelectBranch: (branch: string) => void;
         onSelectCommit: (hash: string | null) => void;
         onSelectCompareRefs: (base: string, head: string) => void;
         onSelectHeadCommit: (hash: string | null) => void;
@@ -78,6 +80,7 @@
         tab,
         commit,
         worktree,
+        branch: focusBranch,
         base: routeBase,
         head: routeHead,
         headCommit: routeHeadCommit,
@@ -94,6 +97,7 @@
         now,
         onClose,
         onTab,
+        onSelectBranch,
         onSelectCommit,
         onSelectCompareRefs,
         onSelectHeadCommit,
@@ -142,6 +146,7 @@
     let pendingDelete = $state('');
     let deletingHash = $state('');
     let graphSequence = 0;
+    let branchList = $state<HTMLDivElement>();
 
     const mainBranch = $derived(inventory?.branches.find(branch => branch.main)?.name ?? 'main');
     const currentBranch = $derived(
@@ -287,6 +292,16 @@
         return () => {
             document.body.style.overflow = previousOverflow;
         };
+    });
+
+    $effect(() => {
+        const target = focusBranch;
+        const loaded = inventory;
+        if (!target || tab !== 'branches' || !loaded) return;
+        void tick().then(() => {
+            const row = branchList?.querySelector<HTMLElement>('[data-branch-focus="true"]');
+            row?.scrollIntoView({ block: 'nearest' });
+        });
     });
 
     $effect(() => {
@@ -768,6 +783,14 @@
                     <span class="faint">
                         {graph?.commits.length ?? 0}{#if !compactGraph}{' '}commits · all refs{/if}
                     </span>
+                    {#if !compactGraph && graph?.compressed}
+                        <span
+                            class="chip chip--warn"
+                            use:tooltip={'More branches are active than the rail can show; the extra lanes share the rightmost lane.'}
+                        >
+                            lanes compressed
+                        </span>
+                    {/if}
                     {#if !compactGraph}
                         <div class="graph-tools">
                             {#if graph && graph.commits.length >= 2}
@@ -820,6 +843,7 @@
                             compact={compactGraph}
                             {now}
                             onSelect={selectCommit}
+                            onBranchSelect={onSelectBranch}
                             selecting={combineMode}
                             selectedHashes={combineSelection}
                             onToggle={toggleCombine}
@@ -1126,10 +1150,15 @@
                 {#if !inventory}
                     <p class="muted pane-note">Loading branches…</p>
                 {:else}
-                    <div class="branch-list">
+                    <div class="branch-list" bind:this={branchList}>
                         {#each inventory.branches as branch (branch.ref)}
                             {@const prLink = branchForgeLink(branch)}
-                            <div class="branch-row" class:active={branch.current}>
+                            <div
+                                class="branch-row"
+                                class:active={branch.current}
+                                class:focused={focusBranch === branch.name}
+                                data-branch-focus={focusBranch === branch.name ? 'true' : undefined}
+                            >
                                 <div class="branch-row__main">
                                     <span class={`ref ${branch.remote ? 'ref--remote' : 'ref--local'}`}>{branch.name}</span>
                                     {#if branch.main}<span class="ref ref--head">main</span>{/if}
@@ -2087,8 +2116,17 @@
         opacity: 0.35;
     }
 
+    .branch-row:hover {
+        background: var(--bg-hover);
+    }
+
     .branch-row.active {
         background: var(--bg-active);
+    }
+
+    .branch-row.focused {
+        background: var(--accent-soft);
+        box-shadow: inset 2px 0 var(--accent);
     }
 
     .branch-row__main,

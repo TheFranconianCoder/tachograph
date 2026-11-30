@@ -10,6 +10,11 @@ import (
 // incremental graph read.
 const graphFormat = "%H%x00%P%x00%aI%x00%an%x00%D%x00%s%x00%G?%x00%GS"
 
+// graphLaneLimit bounds the rendered rail. A project with many concurrent
+// branches would otherwise widen the graph without limit; lanes beyond the
+// limit share the rightmost lane and the response reports that it compressed.
+const graphLaneLimit = 12
+
 // GraphCommit is one row of the project commit graph.
 type GraphCommit struct {
 	Hash      string   `json:"hash"`
@@ -40,6 +45,9 @@ type Graph struct {
 	Limit   int           `json:"limit"`
 	Skip    int           `json:"skip"`
 	HasMore bool          `json:"hasMore"`
+	// Compressed reports that more concurrent lanes existed than the rail can
+	// show; those lanes share the rightmost lane.
+	Compressed bool `json:"compressed,omitempty"`
 }
 
 // Graph returns a structured window of commits over every ref. The full
@@ -98,16 +106,17 @@ func (e *Engine) Graph(ctx context.Context, projectPath string, limit, skip int)
 	window := make([]GraphCommit, end-start)
 	copy(window, commits[start:end])
 	decorateWindow(window, refs.Decorations)
-	computeLanes(window)
+	compressed := computeLanes(window)
 	e.markDeletableCommits(ctx, project.MainWorktree, window)
 
 	return Graph{
-		Refs:    refs.Refs,
-		Tags:    refs.Tags,
-		Commits: window,
-		Limit:   limit,
-		Skip:    skip,
-		HasMore: end < len(commits),
+		Refs:       refs.Refs,
+		Tags:       refs.Tags,
+		Commits:    window,
+		Limit:      limit,
+		Skip:       skip,
+		HasMore:    end < len(commits),
+		Compressed: compressed,
 	}, nil
 }
 
@@ -157,8 +166,10 @@ func decorationRefs(value string) []string {
 
 // computeLanes assigns each commit a lane and reports the lanes that carry a
 // line through the row. A lane holds the hash the graph expects next; a commit
-// claims the lane that expects it or the first free lane.
-func computeLanes(commits []GraphCommit) {
+// claims the lane that expects it or the first free lane. When more lanes are
+// active than graphLaneLimit, every extra lane is folded into the rightmost
+// lane and the function reports the compression.
+func computeLanes(commits []GraphCommit) bool {
 	lanes := []string{}
 	for index := range commits {
 		hash := commits[index].Hash
@@ -213,6 +224,39 @@ func computeLanes(commits []GraphCommit) {
 			lanes = lanes[:len(lanes)-1]
 		}
 	}
+
+	// Fold the raw lane numbers into the fixed rail width. The topology is
+	// kept; only the horizontal position of extra lanes is shared.
+	compressed := false
+	for index := range commits {
+		if commits[index].Lane >= graphLaneLimit {
+			compressed = true
+		}
+		commits[index].Lane = clampLane(commits[index].Lane)
+		for edge := range commits[index].ParentLanes {
+			if commits[index].ParentLanes[edge] >= graphLaneLimit {
+				compressed = true
+			}
+			commits[index].ParentLanes[edge] = clampLane(commits[index].ParentLanes[edge])
+		}
+		for edge := range commits[index].Occupied {
+			if commits[index].Occupied[edge] >= graphLaneLimit {
+				compressed = true
+			}
+			commits[index].Occupied[edge] = clampLane(commits[index].Occupied[edge])
+		}
+	}
+	return compressed
+}
+
+func clampLane(lane int) int {
+	if lane < 0 {
+		return 0
+	}
+	if lane >= graphLaneLimit {
+		return graphLaneLimit - 1
+	}
+	return lane
 }
 
 func firstFreeLane(lanes []string) int {

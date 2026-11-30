@@ -61,3 +61,47 @@ func TestFetchPruneMarksGoneUpstream(t *testing.T) {
 		t.Error("origin/feature must be pruned from the inventory")
 	}
 }
+
+func TestSortBranchesByAgePinsMain(t *testing.T) {
+	branches := []Branch{
+		{Name: "older", Time: "2024-01-01T10:00:00Z"},
+		{Name: "main", Main: true, Time: "2023-01-01T10:00:00Z"},
+		{Name: "newest", Time: "2024-03-01T10:00:00Z"},
+		{Name: "origin/newest", Remote: true, Time: "2024-03-01T10:00:00Z"},
+		{Name: "middle", Time: "2024-02-01T10:00:00+02:00"},
+	}
+	sortBranchesByAge(branches)
+	got := []string{}
+	for _, branch := range branches {
+		got = append(got, branch.Name)
+	}
+	want := []string{"main", "newest", "origin/newest", "middle", "older"}
+	if len(got) != len(want) {
+		t.Fatalf("branch order = %v, want %v", got, want)
+	}
+	for index := range want {
+		if got[index] != want[index] {
+			t.Fatalf("branch order = %v, want %v", got, want)
+		}
+	}
+}
+
+func TestSortWorktreesByAgePinsMain(t *testing.T) {
+	worktrees := []WorktreeState{
+		{Path: "/repo/older", Time: "2024-01-01T10:00:00Z"},
+		{Path: "/repo/main", Time: "2023-01-01T10:00:00Z"},
+		{Path: "/repo/newest", Time: "2024-03-01T10:00:00Z"},
+		{Path: "/repo/middle", Time: "2024-02-01T10:00:00Z"},
+	}
+	sortWorktreesByAge(worktrees, "/repo/main")
+	got := []string{}
+	for _, worktree := range worktrees {
+		got = append(got, worktree.Path)
+	}
+	want := []string{"/repo/main", "/repo/newest", "/repo/middle", "/repo/older"}
+	for index := range want {
+		if got[index] != want[index] {
+			t.Fatalf("worktree order = %v, want %v", got, want)
+		}
+	}
+}

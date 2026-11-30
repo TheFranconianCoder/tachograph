@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 )
 
 // ProjectRef identifies the repository behind a path.
@@ -40,6 +41,7 @@ type Branch struct {
 type WorktreeState struct {
 	Path       string   `json:"path"`
 	Branch     string   `json:"branch"`
+	Time       string   `json:"time,omitempty"`
 	Dirty      bool     `json:"dirty"`
 	Conflicts  []string `json:"conflicts"`
 	Squash     bool     `json:"squash"`
@@ -119,9 +121,18 @@ func (e *Engine) Inventory(ctx context.Context, projectPath string) (Inventory, 
 		return Inventory{}, err
 	}
 	worktrees := make([]WorktreeState, 0, len(entries))
-	for _, entry := range entries {
-		worktrees = append(worktrees, e.worktreeState(ctx, entry))
+	branchTimes := make(map[string]string, len(branches))
+	for _, branch := range branches {
+		if !branch.Remote {
+			branchTimes[branch.Name] = branch.Time
+		}
 	}
+	for _, entry := range entries {
+		state := e.worktreeState(ctx, entry)
+		state.Time = branchTimes[entry.Branch]
+		worktrees = append(worktrees, state)
+	}
+	sortWorktreesByAge(worktrees, project.MainWorktree)
 	refs, err := e.graphRefTip(ctx, project.MainWorktree)
 	if err != nil {
 		return Inventory{}, err
@@ -311,16 +322,51 @@ func (e *Engine) branches(ctx context.Context, dir string, entries []worktreeEnt
 		}
 	}
 
+	sortBranchesByAge(branches)
+	return branches, nil
+}
+
+// sortBranchesByAge pins the main branch to the top and orders the rest by the
+// author time of their tip commit, newest first. Local branches win a tie.
+func sortBranchesByAge(branches []Branch) {
 	sort.SliceStable(branches, func(i, j int) bool {
 		if branches[i].Main != branches[j].Main {
 			return branches[i].Main
+		}
+		left, right := parseBranchTime(branches[i].Time), parseBranchTime(branches[j].Time)
+		if !left.Equal(right) {
+			return left.After(right)
 		}
 		if branches[i].Remote != branches[j].Remote {
 			return !branches[i].Remote
 		}
 		return branches[i].Name < branches[j].Name
 	})
-	return branches, nil
+}
+
+// sortWorktreesByAge pins the main worktree to the top and orders the remaining
+// worktrees by the author time of their tip commit, newest first.
+func sortWorktreesByAge(worktrees []WorktreeState, mainWorktree string) {
+	sort.SliceStable(worktrees, func(i, j int) bool {
+		leftMain := samePath(worktrees[i].Path, mainWorktree)
+		rightMain := samePath(worktrees[j].Path, mainWorktree)
+		if leftMain != rightMain {
+			return leftMain
+		}
+		left, right := parseBranchTime(worktrees[i].Time), parseBranchTime(worktrees[j].Time)
+		if !left.Equal(right) {
+			return left.After(right)
+		}
+		return worktrees[i].Path < worktrees[j].Path
+	})
+}
+
+func parseBranchTime(value string) time.Time {
+	parsed, err := time.Parse(time.RFC3339, value)
+	if err != nil {
+		return time.Time{}
+	}
+	return parsed
 }
 
 // parseTrack reads Git's upstream track string, for example

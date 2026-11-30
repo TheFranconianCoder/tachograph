@@ -7,8 +7,23 @@
     import { copyText } from '../lib/clipboard';
     import { gitURL } from '../lib/router';
     import { tooltip } from '../lib/tooltip.svelte';
-    import { abortMerge, fetchMergePreview, mergeBranch } from '../lib/git';
-    import type { GitMergeMode, GitOperation, GitSquashPreview, GitWorktreeState } from '../lib/git';
+    import {
+        abortMerge,
+        deleteBranch,
+        deleteWorktree,
+        fetchBranchDeletion,
+        fetchMergePreview,
+        fetchWorktreeDeletion,
+        mergeBranch,
+    } from '../lib/git';
+    import type {
+        GitBranchDeletion,
+        GitMergeMode,
+        GitOperation,
+        GitSquashPreview,
+        GitWorktreeDeletion,
+        GitWorktreeState,
+    } from '../lib/git';
 
     interface Props {
         projectID: string;
@@ -50,6 +65,16 @@
     let resultCommit = $state('');
     let resultCheckpoint = $state('');
     let copiedResult = $state(false);
+    let cleanupKind = $state<'' | 'branch' | 'worktree'>('');
+    let cleanupLoading = $state(false);
+    let cleanupError = $state('');
+    let cleanupDone = $state(false);
+    let cleanupBranch = $state<GitBranchDeletion | null>(null);
+    let cleanupWorktree = $state<GitWorktreeDeletion | null>(null);
+    let cleanupForce = $state(false);
+    let cleanupSubmitting = $state(false);
+    let cleanupOperation = $state('');
+    let cleanupPreparedFor = $state('');
 
     const targetState = $derived(worktrees.find(worktree => worktree.path === target) ?? null);
     const sourceState = $derived(worktrees.find(worktree => worktree.branch === source) ?? null);
@@ -64,6 +89,39 @@
         }))
     );
     const busy = $derived(submitting || pendingOperation !== '');
+    const cleanupBusy = $derived(cleanupSubmitting || cleanupOperation !== '');
+    // The main branch is never a cleanup candidate, even when it was the source
+    // of a comparison or a deliberately reversed merge.
+    const cleanupAllowed = $derived(
+        Boolean(resultCommit) && source !== '' && (!sourceState || sourceState.path !== mainWorktree)
+    );
+    const cleanupNeedsForce = $derived(
+        cleanupKind === 'branch'
+            ? Boolean(cleanupBranch && !cleanupBranch.merged && cleanupBranch.unmerged > 0)
+            : Boolean(cleanupKind === 'worktree' && cleanupWorktree?.dirty)
+    );
+    const cleanupBlocked = $derived(
+        cleanupKind === 'branch'
+            ? Boolean(cleanupBranch?.reason)
+            : Boolean(
+                  cleanupKind === 'worktree' &&
+                      (cleanupWorktree?.main || cleanupWorktree?.reason)
+              )
+    );
+    const cleanupReady = $derived(
+        cleanupKind === 'branch'
+            ? Boolean(cleanupBranch)
+            : cleanupKind === 'worktree'
+              ? Boolean(cleanupWorktree)
+              : false
+    );
+    const canCleanup = $derived(
+        cleanupReady &&
+            !cleanupBlocked &&
+            !cleanupBusy &&
+            !cleanupLoading &&
+            (!cleanupNeedsForce || cleanupForce)
+    );
     const canRun = $derived(
         Boolean(
             preview &&
@@ -94,6 +152,79 @@
         operationOutput = '';
         resultCommit = '';
         resultCheckpoint = '';
+        resetCleanup();
+    }
+
+    function resetCleanup(): void {
+        cleanupKind = '';
+        cleanupLoading = false;
+        cleanupError = '';
+        cleanupDone = false;
+        cleanupBranch = null;
+        cleanupWorktree = null;
+        cleanupForce = false;
+        cleanupSubmitting = false;
+        cleanupOperation = '';
+        cleanupPreparedFor = '';
+    }
+
+    function cancelCleanup(): void {
+        if (cleanupBusy) return;
+        cleanupKind = '';
+        cleanupBranch = null;
+        cleanupWorktree = null;
+        cleanupForce = false;
+        cleanupError = '';
+    }
+
+    async function prepareCleanup(): Promise<void> {
+        if (cleanupBusy || cleanupLoading || cleanupDone) return;
+        cleanupPreparedFor = resultCommit;
+        cleanupError = '';
+        cleanupForce = false;
+        cleanupBranch = null;
+        cleanupWorktree = null;
+        cleanupLoading = true;
+        try {
+            if (sourceState) {
+                cleanupKind = 'worktree';
+                cleanupWorktree = await fetchWorktreeDeletion(sourceState.path);
+            } else {
+                cleanupKind = 'branch';
+                cleanupBranch = await fetchBranchDeletion(projectID, source);
+            }
+        } catch (cause) {
+            cleanupKind = '';
+            cleanupError =
+                cause instanceof Error ? cause.message : 'could not inspect the source branch';
+        } finally {
+            cleanupLoading = false;
+        }
+    }
+
+    function confirmCleanup(): void {
+        if (!canCleanup) return;
+        cleanupSubmitting = true;
+        cleanupError = '';
+        const request =
+            cleanupKind === 'branch' && cleanupBranch
+                ? deleteBranch(projectID, cleanupBranch.branch, cleanupBranch.commit, cleanupForce)
+                : cleanupKind === 'worktree' && cleanupWorktree
+                  ? deleteWorktree(cleanupWorktree.path, cleanupForce)
+                  : null;
+        if (!request) {
+            cleanupSubmitting = false;
+            return;
+        }
+        void request
+            .then(result => {
+                cleanupOperation = result.operation.id;
+            })
+            .catch(cause => {
+                cleanupSubmitting = false;
+                cleanupError =
+                    cause instanceof Error ? cause.message : 'could not start the deletion';
+            });
     }
 
     function close(): void {
@@ -138,6 +269,7 @@
         resultCommit = '';
         resultCheckpoint = '';
         copiedResult = false;
+        resetCleanup();
         void runOperation(mergeBranch(target, source, mode, message, allowUnrelated));
     }
 
@@ -211,6 +343,33 @@
         }
         operationError = operation.error || operation.output || operation.state;
         onFinished();
+    });
+
+    $effect(() => {
+        const hash = resultCommit;
+        if (!hash || !cleanupAllowed) return;
+        if (cleanupPreparedFor === hash) return;
+        cleanupPreparedFor = hash;
+        void prepareCleanup();
+    });
+
+    $effect(() => {
+        const id = cleanupOperation;
+        if (!id) return;
+        const operation = operations.find(item => item.id === id);
+        if (!operation || !terminalStates.has(operation.state)) return;
+        cleanupOperation = '';
+        cleanupSubmitting = false;
+        if (operation.state === 'succeeded') {
+            cleanupDone = true;
+            cleanupKind = '';
+            cleanupBranch = null;
+            cleanupWorktree = null;
+            cleanupForce = false;
+            onFinished();
+            return;
+        }
+        cleanupError = operation.error || operation.output || operation.state;
     });
 </script>
 
@@ -294,6 +453,121 @@
                 </div>
                 {#if resultCheckpoint}
                     <p class="muted mono result-checkpoint">checkpoint {resultCheckpoint.slice(0, 12)}</p>
+                {/if}
+                {#if cleanupAllowed}
+                    <div class="cleanup">
+                        {#if cleanupDone}
+                            <p class="clean-line">
+                                <Icon name="check" size={13} />
+                                Source branch <span class="mono">{source}</span> deleted.
+                            </p>
+                        {:else if cleanupError}
+                            <p class="notice notice--error cleanup-error">{cleanupError}</p>
+                            <button
+                                type="button"
+                                class="btn btn--ghost btn--sm"
+                                onclick={cancelCleanup}
+                                disabled={cleanupBusy}
+                            >
+                                Dismiss
+                            </button>
+                        {:else if cleanupKind === ''}
+                            <div class="cleanup-offer">
+                                <span class="muted">
+                                    Delete the merged source branch <span class="mono">{source}</span>?
+                                </span>
+                                <button
+                                    type="button"
+                                    class="btn btn--ghost btn--sm"
+                                    disabled={cleanupLoading}
+                                    onclick={() => void prepareCleanup()}
+                                >
+                                    {cleanupLoading ? 'Inspecting…' : 'Delete source branch'}
+                                </button>
+                            </div>
+                        {:else if cleanupBlocked}
+                            <p class="muted cleanup-note">
+                                {cleanupBranch?.reason ||
+                                    cleanupWorktree?.reason ||
+                                    'This source cannot be deleted here.'}
+                                {#if cleanupBranch?.worktreePath}
+                                    <span class="mono">{cleanupBranch.worktreePath}</span>
+                                {/if}
+                            </p>
+                            <button
+                                type="button"
+                                class="btn btn--ghost btn--sm"
+                                onclick={cancelCleanup}
+                                disabled={cleanupBusy}
+                            >
+                                Keep source
+                            </button>
+                        {:else}
+                            {#if cleanupKind === 'branch' && cleanupBranch}
+                                <p class="muted cleanup-note">
+                                    The local branch only. Remote branches stay untouched.
+                                </p>
+                                {#if cleanupNeedsForce}
+                                    <p class="warning-line">
+                                        <Icon name="warning" size={13} />
+                                        {cleanupBranch.unmerged}
+                                        {cleanupBranch.unmerged === 1 ? 'commit is' : 'commits are'} not
+                                        an ancestor of <span class="mono">{cleanupBranch.base || 'HEAD'}</span>.
+                                        A squash keeps the changes but not the branch commits.
+                                    </p>
+                                    <label class="checkbox checkbox--danger">
+                                        <input type="checkbox" bind:checked={cleanupForce} disabled={cleanupBusy} />
+                                        Delete the branch and drop its unmerged commits
+                                    </label>
+                                {/if}
+                            {:else if cleanupKind === 'worktree' && cleanupWorktree}
+                                <p class="muted cleanup-note">
+                                    The source worktree <span class="mono">{cleanupWorktree.path}</span>
+                                    and its local branch are removed.
+                                </p>
+                                {#if cleanupWorktree.unmerged > 0 && cleanupWorktree.base}
+                                    <p class="warning-line">
+                                        <Icon name="warning" size={13} />
+                                        {cleanupWorktree.unmerged}
+                                        {cleanupWorktree.unmerged === 1 ? 'commit is' : 'commits are'} not
+                                        an ancestor of <span class="mono">{cleanupWorktree.base}</span>.
+                                    </p>
+                                {/if}
+                                {#if cleanupWorktree.dirty}
+                                    <p class="warning-line">
+                                        <Icon name="warning" size={13} />
+                                        The source worktree has uncommitted or untracked files.
+                                    </p>
+                                    <label class="checkbox checkbox--danger">
+                                        <input type="checkbox" bind:checked={cleanupForce} disabled={cleanupBusy} />
+                                        Delete the worktree together with its uncommitted changes
+                                    </label>
+                                {/if}
+                            {/if}
+                            <div class="cleanup-actions">
+                                <button
+                                    type="button"
+                                    class="btn btn--ghost btn--sm"
+                                    onclick={cancelCleanup}
+                                    disabled={cleanupBusy}
+                                >
+                                    Keep source
+                                </button>
+                                <button
+                                    type="button"
+                                    class="btn btn--danger btn--sm"
+                                    onclick={confirmCleanup}
+                                    disabled={!canCleanup}
+                                >
+                                    {cleanupBusy
+                                        ? 'Deleting…'
+                                        : cleanupKind === 'worktree'
+                                          ? 'Delete worktree and branch'
+                                          : 'Delete branch'}
+                                </button>
+                            </div>
+                        {/if}
+                    </div>
                 {/if}
             </div>
         {:else if loading}
@@ -541,6 +815,81 @@
     .result-checkpoint {
         margin: 0;
         font-size: 10px;
+    }
+
+    .cleanup {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-top: 2px;
+        padding-top: 9px;
+        border-top: 1px solid var(--line);
+    }
+
+    .cleanup-offer {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 11.5px;
+    }
+
+    .cleanup-note {
+        margin: 0;
+        font-size: 11px;
+    }
+
+    .cleanup-error {
+        margin: 0;
+    }
+
+    .cleanup-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+        justify-content: flex-end;
+    }
+
+    .clean-line {
+        display: flex;
+        gap: 7px;
+        align-items: flex-start;
+        margin: 0;
+        color: var(--ok, var(--ink-2));
+        font-size: 11px;
+        line-height: 1.45;
+    }
+
+    .warning-line {
+        display: flex;
+        gap: 7px;
+        align-items: flex-start;
+        margin: 0;
+        color: var(--warning);
+        font-size: 11px;
+        line-height: 1.45;
+    }
+
+    .clean-line :global(.ico),
+    .warning-line :global(.ico) {
+        margin-top: 1px;
+    }
+
+    .warning-line .mono {
+        color: var(--ink);
+    }
+
+    .checkbox {
+        display: flex;
+        gap: 6px;
+        align-items: flex-start;
+        font-size: 11.5px;
+        line-height: 1.4;
+    }
+
+    .checkbox--danger {
+        color: var(--danger);
     }
 
     .conflict-list {

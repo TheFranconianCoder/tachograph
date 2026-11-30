@@ -28,6 +28,7 @@ export interface GitBranch {
 export interface GitWorktreeState {
     path: string;
     branch: string;
+    time?: string;
     dirty: boolean;
     conflicts: string[];
     squash: boolean;
@@ -148,6 +149,7 @@ export interface GitGraph {
     limit: number;
     skip: number;
     hasMore: boolean;
+    compressed?: boolean;
 }
 
 export interface CompareRef {

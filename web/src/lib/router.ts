@@ -21,6 +21,7 @@ export type Route =
           tab: GitTab;
           commit: string | null;
           worktree: string | null;
+          branch: string | null;
           base: string | null;
           head: string | null;
           headCommit: string | null;
@@ -58,6 +59,7 @@ export function parseRoute(pathname: string, search = ''): Route {
         const tab = params.get('tab');
         const commit = params.get('commit');
         const worktree = params.get('worktree');
+        const branch = params.get('branch');
         const base = params.get('base');
         const head = params.get('head');
         const headCommit = params.get('headCommit');
@@ -70,6 +72,7 @@ export function parseRoute(pathname: string, search = ''): Route {
             tab: tab === 'branches' || tab === 'changes' ? tab : 'history',
             commit: commit && commit.trim() ? commit.trim() : null,
             worktree: worktree && worktree.trim() ? worktree.trim() : null,
+            branch: branch && branch.trim() ? branch.trim() : null,
             base: base && base.trim() ? base.trim() : null,
             head: head && head.trim() ? head.trim() : null,
             headCommit:
@@ -156,6 +159,7 @@ export interface GitURLState {
     tab?: GitTab;
     commit?: string | null;
     worktree?: string | null;
+    branch?: string | null;
     base?: string | null;
     head?: string | null;
     headCommit?: string | null;
@@ -174,6 +178,7 @@ export function gitURL(projectID: string, state: GitURLState = {}): string {
     if (tab !== 'history') params.set('tab', tab);
     if (state.commit) params.set('commit', state.commit);
     if (state.worktree) params.set('worktree', state.worktree);
+    if (state.branch) params.set('branch', state.branch);
     if (state.base) params.set('base', state.base);
     if (state.head) params.set('head', state.head);
     if (state.headCommit) params.set('headCommit', state.headCommit);
