@@ -441,7 +441,9 @@ go run ./cmd/tachograph app --debug
 ### Git changes, history and compare
 
 The project header has a **history** icon for the project graph and a separate **branches** icon for
-the Branches tab. The `↑N ↓M` sync badge is also a button and opens the same drawer on the Branches
+the Branches tab. Every worktree row has the same branches icon: it opens the Branches tab with that
+row's branch focused and highlighted, so its merge and delete actions are immediately at hand. The
+`↑N ↓M` sync badge is also a button and opens the same drawer on the Branches
 tab for that worktree. A linked worktree shows the
 same badge when its branch is ahead or behind. Conflict, squash, merge, rebase and cherry-pick state
 appears as a small lamp on the worktree row.

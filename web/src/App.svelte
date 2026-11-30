@@ -286,6 +286,11 @@
         navigate(gitURL(project.id, { tab: 'branches', worktree: worktree.path }));
     }
 
+    function openGitBranch(project: Project, branch: string): void {
+        if (!project.id || !branch || branch === 'detached') return;
+        navigate(gitURL(project.id, { tab: 'branches', branch }));
+    }
+
     function openWorktreeChanges(path: string): void {
         if (route.name !== 'git') return;
         navigate(gitURL(route.projectID, { tab: 'changes', worktree: path }));
@@ -829,6 +834,7 @@
                             onOpenTimeline={openTimeline}
                             onOpenGit={openGit}
                             onOpenSync={openGitSync}
+                            onOpenBranch={openGitBranch}
                             onOpenChanges={openGitChanges}
                         />
                     {/each}

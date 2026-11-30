@@ -17,6 +17,7 @@
         onOpenTimeline: (worktree: Worktree) => void;
         onOpenGit: (project: Project) => void;
         onOpenSync: (project: Project, worktree: Worktree) => void;
+        onOpenBranch: (project: Project, branch: string) => void;
         onOpenChanges: (project: Project, worktree: Worktree) => void;
     }
 
@@ -28,6 +29,7 @@
         onOpenTimeline,
         onOpenGit,
         onOpenSync,
+        onOpenBranch,
         onOpenChanges,
     }: Props = $props();
 
@@ -121,10 +123,10 @@
             <button
                 type="button"
                 class="icon-btn icon-btn--inline"
-                use:tooltip={project.id && main ? 'Open the project branches' : 'Branches are unavailable'}
+                use:tooltip={project.id && main?.branch ? `Show ${main.branch} in Branches` : 'Branches are unavailable'}
                 aria-label="Open project branches"
-                disabled={!project.id || !main}
-                onclick={() => main && onOpenSync(project, main)}
+                disabled={!project.id || !main || !main.branch || main.branch === 'detached'}
+                onclick={() => main && onOpenBranch(project, main.branch)}
             >
                 <Icon name="git" size={13} />
             </button>
@@ -179,6 +181,7 @@
                     {onOpenTimeline}
                     onOpenChanges={(target: Worktree) => onOpenChanges(project, target)}
                     onOpenSync={() => onOpenSync(project, worktree)}
+                    onOpenBranch={() => onOpenBranch(project, worktree.branch)}
                     remoteUrls={project.remoteUrls}
                     baseBranch={main?.branch ?? ''}
                 />

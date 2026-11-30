@@ -25,6 +25,7 @@
         onOpenTimeline: (worktree: Worktree) => void;
         onOpenChanges: (worktree: Worktree) => void;
         onOpenSync: () => void;
+        onOpenBranch: () => void;
         remoteUrls?: Record<string, string>;
         baseBranch?: string;
     }
@@ -37,6 +38,7 @@
         onOpenTimeline,
         onOpenChanges,
         onOpenSync,
+        onOpenBranch,
         remoteUrls = {},
         baseBranch = '',
     }: Props = $props();
@@ -63,6 +65,10 @@
               : 'none'
     );
     const snaps = $derived(worktree.snapshots ?? 0);
+    const branchAvailable = $derived(Boolean(worktree.branch) && worktree.branch !== 'detached');
+    const branchTitle = $derived(
+        branchAvailable ? `Show ${worktree.branch} in Branches` : 'Detached HEAD has no branch'
+    );
 </script>
 
 <li class="worktree-row">
@@ -74,6 +80,16 @@
         <span class="worktree-row__branch mono truncate" use:tooltip={worktree.branch}>
             {worktree.branch}
         </span>
+        <button
+            type="button"
+            class="icon-btn icon-btn--inline"
+            use:tooltip={branchTitle}
+            aria-label={branchTitle}
+            disabled={!branchAvailable}
+            onclick={onOpenBranch}
+        >
+            <Icon name="git" size={13} />
+        </button>
         <GitStateChips {worktree} />
         <button
             type="button"
