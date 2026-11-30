@@ -80,16 +80,6 @@
         <span class="worktree-row__branch mono truncate" use:tooltip={worktree.branch}>
             {worktree.branch}
         </span>
-        <button
-            type="button"
-            class="icon-btn icon-btn--inline"
-            use:tooltip={branchTitle}
-            aria-label={branchTitle}
-            disabled={!branchAvailable}
-            onclick={onOpenBranch}
-        >
-            <Icon name="git" size={13} />
-        </button>
         <GitStateChips {worktree} />
         <button
             type="button"
@@ -128,6 +118,16 @@
             upstream={worktree.upstream}
             onOpen={onOpenSync}
         />
+        <button
+            type="button"
+            class="icon-btn icon-btn--inline"
+            use:tooltip={branchTitle}
+            aria-label={branchTitle}
+            disabled={!branchAvailable}
+            onclick={onOpenBranch}
+        >
+            <Icon name="git" size={13} />
+        </button>
     </div>
 
     <span class="worktree-row__meta mono faint" use:tooltip={progressTitle(worktree)}>
