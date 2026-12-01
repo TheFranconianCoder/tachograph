@@ -2,6 +2,7 @@ package gitflow
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -113,6 +114,48 @@ func TestMergeFastForwardRejectsDivergedTarget(t *testing.T) {
 		Mode:   MergeModeFastForward,
 	}); !errors.Is(err, ErrNotFastForward) {
 		t.Errorf("Merge(ff-only) error = %v, want ErrNotFastForward", err)
+	}
+}
+
+func TestMergeMainIntoLinkedWorktree(t *testing.T) {
+	fx := newFixture(t)
+	ctx := t.Context()
+
+	preview, err := fx.engine.SquashPreview(ctx, fx.feature, "main")
+	if err != nil {
+		t.Fatalf("SquashPreview: %v", err)
+	}
+	if preview.Ahead != 1 || preview.Behind != 1 {
+		t.Errorf("preview ahead/behind = %d/%d, want 1/1", preview.Ahead, preview.Behind)
+	}
+	if preview.CanFastForward {
+		t.Error("preview reports a fast-forward for diverged branches")
+	}
+
+	result, err := fx.engine.Merge(ctx, MergeOptions{
+		Target:  fx.feature,
+		Source:  "main",
+		Mode:    MergeModeCommit,
+		Message: "Merge branch 'main'",
+	})
+	if err != nil {
+		t.Fatalf("Merge(main into the feature worktree): %v", err)
+	}
+	if result.Commit == "" {
+		t.Fatalf("result = %+v", result)
+	}
+	if branch := strings.TrimSpace(git(t, fx.feature, "symbolic-ref", "--short", "HEAD")); branch != "feature" {
+		t.Errorf("branch = %q, want feature", branch)
+	}
+	parents := strings.Fields(strings.TrimSpace(git(t, fx.feature, "rev-list", "--parents", "-1", "HEAD")))
+	if len(parents) != 3 {
+		t.Errorf("parents = %v, want a merge commit", parents)
+	}
+	if behind := strings.TrimSpace(git(t, fx.feature, "rev-list", "--count", "HEAD..main")); behind != "0" {
+		t.Errorf("feature worktree is %s commits behind main", behind)
+	}
+	if _, err := os.Stat(filepath.Join(fx.feature, "main.txt")); err != nil {
+		t.Errorf("main.txt missing from the feature worktree: %v", err)
 	}
 }
 

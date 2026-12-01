@@ -129,6 +129,7 @@
     let commitSidebarOpen = $state(true);
     const selectedFiles = $derived(routeDetailFile ? [routeDetailFile] : []);
     let squashSource = $state<string | null>(null);
+    let integrateTarget = $state<string | null>(null);
     let combineRequest = $state<{ commits: string[]; target: string } | null>(null);
     let syncRequest = $state<{ kind: 'pull' | 'push'; branch: GitBranch; remote: string } | null>(
         null
@@ -419,7 +420,15 @@
     }
 
     function openSquash(source: string): void {
+        integrateTarget = null;
         squashSource = source;
+    }
+
+    // A reverse merge brings the main branch into one worktree. It opens the
+    // same dialog with the target already chosen and a merge commit preselected.
+    function openIntegrate(path: string): void {
+        squashSource = null;
+        integrateTarget = path;
     }
 
     function toggleCombineMode(): void {
@@ -1369,6 +1378,22 @@
                                         changes
                                     </button>
                                 </span>
+                                <span class="action-slot action-slot--integrate">
+                                    {#if mainBranch &&
+                                        worktree.branch &&
+                                        worktree.branch !== 'detached' &&
+                                        worktree.branch !== mainBranch}
+                                        <button
+                                            type="button"
+                                            class="btn btn--ghost btn--sm"
+                                            aria-label={`Merge ${mainBranch} into ${worktree.branch}`}
+                                            use:tooltip={`Merge ${mainBranch} into this worktree`}
+                                            onclick={() => openIntegrate(worktree.path)}
+                                        >
+                                            from main
+                                        </button>
+                                    {/if}
+                                </span>
                                 <span class="action-slot action-slot--merge">
                                     {#if worktree.branch && worktree.branch !== 'detached' && worktree.path !== inventory?.project.mainWorktree}
                                         <button
@@ -1393,13 +1418,33 @@
     <SquashDialog
         {projectID}
         source={squashSource}
+        {mainBranch}
         worktrees={inventory.worktrees}
         mainWorktree={inventory.project.mainWorktree}
         allowUnrelatedHistories={allowUnrelatedHistories}
         {operations}
         onClose={() => (squashSource = null)}
         onFinished={() => {
-                void loadInventory();
+            void loadInventory();
+            void loadGraph(true);
+        }}
+    />
+{/if}
+
+{#if integrateTarget && inventory}
+    <SquashDialog
+        {projectID}
+        source={mainBranch}
+        {mainBranch}
+        initialTarget={integrateTarget}
+        initialMode="merge"
+        worktrees={inventory.worktrees}
+        mainWorktree={inventory.project.mainWorktree}
+        allowUnrelatedHistories={allowUnrelatedHistories}
+        {operations}
+        onClose={() => (integrateTarget = null)}
+        onFinished={() => {
+            void loadInventory();
             void loadGraph(true);
         }}
     />
@@ -2179,6 +2224,11 @@
 
     .action-slot--changes {
         width: 74px;
+    }
+
+    .action-slot--integrate {
+        width: 78px;
+        margin-left: 8px;
     }
 
     .action-slot--pull {

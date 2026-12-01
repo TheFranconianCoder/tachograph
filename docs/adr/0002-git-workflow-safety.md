@@ -36,11 +36,20 @@ mark files resolved, stage as resolved, continue the merge or continue a rebase.
 commit are rejected while a squash or another Git operation is pending. Finishing the operation is a
 terminal task.
 
+### Both merge directions
+
+The merge engine accepts any target worktree and any source ref. The UI starts a feature-into-main
+merge from a branch or worktree row and a main-into-worktree merge from a worktree row. The reverse
+direction keeps a parallel worktree current and preselects a merge commit; a squash would replay the
+main history as one commit on the feature branch. The main branch is excluded from every branch and
+worktree cleanup offer.
+
 ### Checkpoint before mutation
 
-Pull, squash, combine and abort take a labelled checkpoint snapshot before they touch the target
-(`pre-pull`, `pre-squash …`, `pre-combine`). A clean worktree has nothing new to record and produces
-an empty checkpoint; any other snapshot error aborts before Git mutates the worktree.
+Pull, squash, merge, combine and abort take a labelled checkpoint snapshot before they touch the
+target (`pre-pull`, `pre-squash …`, `pre-merge …`, `pre-combine`). A clean worktree has nothing new to
+record and produces an empty checkpoint; any other snapshot error aborts before Git mutates the
+worktree.
 
 ### Shared snapshot gate
 

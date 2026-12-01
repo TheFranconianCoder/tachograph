@@ -28,9 +28,12 @@
     interface Props {
         projectID: string;
         source: string;
+        mainBranch?: string;
         worktrees: GitWorktreeState[];
         mainWorktree: string;
         allowUnrelatedHistories?: boolean;
+        initialTarget?: string;
+        initialMode?: GitMergeMode;
         operations: GitOperation[];
         onClose: () => void;
         onFinished: () => void;
@@ -39,9 +42,12 @@
     const {
         projectID,
         source,
+        mainBranch = '',
         worktrees,
         mainWorktree,
         allowUnrelatedHistories = false,
+        initialTarget = '',
+        initialMode = 'squash',
         operations,
         onClose,
         onFinished,
@@ -49,8 +55,10 @@
 
     const terminalStates = new Set(['succeeded', 'failed', 'rejected', 'conflicted', 'cancelled']);
 
-    let target = $state(untrack(() => mainWorktree || worktrees[0]?.path || ''));
-    let mode = $state<GitMergeMode>('squash');
+    let target = $state(
+        untrack(() => initialTarget || mainWorktree || worktrees[0]?.path || '')
+    );
+    let mode = $state<GitMergeMode>(untrack(() => initialMode));
     let preview = $state<GitSquashPreview | null>(null);
     let loading = $state(false);
     let error = $state<string | null>(null);
@@ -93,7 +101,10 @@
     // The main branch is never a cleanup candidate, even when it was the source
     // of a comparison or a deliberately reversed merge.
     const cleanupAllowed = $derived(
-        Boolean(resultCommit) && source !== '' && (!sourceState || sourceState.path !== mainWorktree)
+        Boolean(resultCommit) &&
+            source !== '' &&
+            source !== mainBranch &&
+            (!sourceState || sourceState.path !== mainWorktree)
     );
     const cleanupNeedsForce = $derived(
         cleanupKind === 'branch'
@@ -608,7 +619,7 @@
             {/if}
             {#if sourceState?.dirty}
                 <p class="notice notice--warn">
-                    The source worktree has uncommitted changes. Only its commits are squashed.
+                    The source worktree has uncommitted changes. Only its commits are merged.
                 </p>
             {/if}
             {#if preview.ahead === 0}

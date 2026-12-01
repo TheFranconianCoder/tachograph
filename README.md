@@ -575,10 +575,14 @@ batch pushes the confirmed branches one after another, so a rejected branch does
 real merge commit with `--no-ff`, or a fast-forward. Squash and merge require a message; a single
 source commit supplies an editable squash suggestion. Fast-forward is unavailable when the target
 has commits the source does not have. The target must be clean and a checkpoint is recorded first.
-After a successful merge or squash the result offers to delete the source branch directly. A squash
-needs an explicit force choice because its source commits are not ancestors of the target; when the
-source is checked out in a linked worktree, the same offer removes that worktree together with its
-branch, with a separate force choice for uncommitted files. Remote branches are never touched.
+The dialog runs in both directions. A worktree row's **from main** targets that worktree, takes the
+main branch as the source and preselects the merge commit, which is how a parallel worktree stays
+current. The main branch is never a cleanup candidate, so the reverse direction never offers to
+delete it. After a successful merge or squash the result offers to delete the source branch
+directly. A squash needs an explicit force choice because its source commits are not ancestors of
+the target; when the source is checked out in a linked worktree, the same offer removes that
+worktree together with its branch, with a separate force choice for uncommitted files. Remote
+branches are never touched.
 A conflict is detected and listed, but Tachograph does not resolve it: **Abort merge** is the only
 in-app action, and the terminal finishes or abandons the operation. **Amend** rewrites the current
 tip with a new message and the staged files; a published commit requires an explicit opt-in and the

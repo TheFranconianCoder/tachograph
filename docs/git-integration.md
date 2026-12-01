@@ -275,6 +275,13 @@ conflict is listed; the only in-app action is abort. After a successful merge or
 delete the source branch through the branch or worktree removal path below; it is a separate
 operation, requires an explicit choice, and never touches a remote branch.
 
+The source is a ref, not a checkout, so the same command brings the main branch into a linked
+worktree. The UI offers that direction as **from main** on a worktree row: it preselects the clicked
+worktree as the target and the merge-commit mode. A squash is meant for a worktree branch into the
+main worktree; squashing main into a feature branch would replay the main history as one commit on
+that branch. The main branch is excluded from every cleanup offer, so the reverse direction cannot
+delete it.
+
 ### Sync
 
 ```bash
