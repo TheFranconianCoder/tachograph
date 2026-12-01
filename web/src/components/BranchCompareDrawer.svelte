@@ -114,7 +114,12 @@
     const forgeLink = $derived(
         effectiveHead === '@WORKTREE' || !headBranch
             ? null
-            : forgeCompareLink(inventory?.remoteUrls?.[forgeRemote], effectiveBase, effectiveHead)
+            : forgeCompareLink(
+                  inventory?.remoteUrls?.[forgeRemote],
+                  effectiveBase,
+                  effectiveHead,
+                  inventory?.remotes ?? []
+              )
     );
 
     $effect(() => {

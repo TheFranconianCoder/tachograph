@@ -78,8 +78,18 @@ function azureSSHWebURL(host: string, path: string): string | null {
     return `https://dev.azure.com/${encodeURIComponent(organisation)}/${encodedProject}/_git/${encodedRepository}`;
 }
 
-function refName(branch: string): string {
-    return branch.startsWith('refs/') ? branch : `refs/heads/${branch}`;
+/**
+ * Reduces a ref from the inventory to the bare branch name a forge expects:
+ * full refs lose their prefix and remote-tracking refs lose their remote.
+ * Azure DevOps rejects the create-PR page for anything but a bare name.
+ */
+function branchName(ref: string, remotes: readonly string[]): string {
+    const name = ref.replace(/^refs\/heads\//, '').replace(/^refs\/remotes\//, '');
+    const ordered = [...remotes].sort((a, b) => b.length - a.length);
+    for (const remote of ordered) {
+        if (name.startsWith(`${remote}/`)) return name.slice(remote.length + 1);
+    }
+    return name;
 }
 
 function cleanRepoPath(path: string): string {
@@ -93,15 +103,18 @@ function cleanRepoPath(path: string): string {
 export function forgeCompareLink(
     remote: string | undefined,
     base: string,
-    head: string
+    head: string,
+    remotes: readonly string[] = []
 ): ForgeLink | null {
     const web = remoteWebURL(remote);
     if (!web) return null;
     const host = new URL(web).hostname.toLowerCase();
-    const baseName = encodeURIComponent(base);
-    const headName = encodeURIComponent(head);
-    const basePath = base.split('/').map(encodeURIComponent).join('/');
-    const headPath = head.split('/').map(encodeURIComponent).join('/');
+    const baseBranch = branchName(base, remotes);
+    const headBranch = branchName(head, remotes);
+    const baseName = encodeURIComponent(baseBranch);
+    const headName = encodeURIComponent(headBranch);
+    const basePath = baseBranch.split('/').map(encodeURIComponent).join('/');
+    const headPath = headBranch.split('/').map(encodeURIComponent).join('/');
 
     if (host.includes('github')) {
         return {
@@ -130,7 +143,7 @@ export function forgeCompareLink(
     const path = new URL(web).pathname.toLowerCase();
     if (host === 'dev.azure.com' || host.endsWith('.visualstudio.com') || path.includes('/_git/')) {
         return {
-            url: `${web}/pullrequestcreate?sourceRef=${encodeURIComponent(refName(head))}&targetRef=${encodeURIComponent(refName(base))}`,
+            url: `${web}/pullrequestcreate?sourceRef=${encodeURIComponent(headBranch)}&targetRef=${encodeURIComponent(baseBranch)}`,
             label: 'Open pull request',
             shortLabel: 'PR',
             provider: 'Azure DevOps',

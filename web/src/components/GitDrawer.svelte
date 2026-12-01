@@ -478,7 +478,8 @@
         return forgeCompareLink(
             inventory?.remoteUrls?.[branchRemote(branch)],
             mainBranch,
-            branch.name
+            branch.name,
+            inventory?.remotes ?? []
         );
     }
 

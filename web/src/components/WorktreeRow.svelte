@@ -52,7 +52,12 @@
     });
     const prLink = $derived(
         baseBranch && worktree.branch && worktree.branch !== 'detached' && worktree.branch !== baseBranch
-            ? forgeCompareLink(remoteUrls[forgeRemote], baseBranch, worktree.branch)
+            ? forgeCompareLink(
+                  remoteUrls[forgeRemote],
+                  baseBranch,
+                  worktree.branch,
+                  Object.keys(remoteUrls)
+              )
             : null
     );
 
