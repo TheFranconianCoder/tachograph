@@ -171,6 +171,17 @@
     const changesBranch = $derived(
         inventory?.worktrees.find(state => state.path === changesWorktree)?.branch ?? ''
     );
+    const changesBranchInfo = $derived(
+        inventory?.branches.find(branch => !branch.remote && branch.name === changesBranch) ?? null
+    );
+    const changesRemote = $derived(
+        changesBranchInfo && (inventory?.remotes?.length ?? 0) > 0
+            ? branchRemote(changesBranchInfo)
+            : ''
+    );
+    const changesForgeLink = $derived(
+        changesBranchInfo ? branchForgeLink(changesBranchInfo) : null
+    );
     const worktreeOptions = $derived(
         (inventory?.worktrees ?? []).map(state => ({
             value: state.path,
@@ -766,6 +777,12 @@
                     worktree={changesWorktree}
                     {operations}
                     branch={changesBranch}
+                    branchInfo={changesBranchInfo}
+                    remote={changesRemote}
+                    forgeLink={changesForgeLink}
+                    onSync={(kind) => {
+                        if (changesBranchInfo) openSync(kind, changesBranchInfo);
+                    }}
                     fileFilter={routeFilter}
                     onFileFilter={onSelectFilter}
                     selectedPath={routeFile ?? ''}

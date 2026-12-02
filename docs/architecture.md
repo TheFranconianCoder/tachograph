@@ -180,12 +180,17 @@ The UI lives in `web/` and is built into `internal/web/dist` with `go:embed`.
 - The router maps URLs to views. Timeline selections, file filters, Git tabs, commit comparisons,
   focused branches, and combine selections are all URL state, so reload, back/forward, and shared
   links work.
+- Commit message drafts are kept in `localStorage`, keyed by worktree and branch, so leaving the
+  Changes tab for another view or worktree, or reloading the PWA, does not discard a message.
+  A successful commit, or clearing the text, removes the draft.
 - Only one UI window is active. A second window announces itself over `BroadcastChannel`, focuses the
   existing window, and closes itself when the browser allows it.
 - The installed PWA uses the Window Controls Overlay; a browser tab keeps the normal topbar.
 
 The main views are the overview (status, roots, worktree setup, activity, projects), the timeline
-drawer, the Git drawer (Changes, History, Branches), and the branch comparison drawer.
+drawer, the Git drawer (Changes, History, Branches), and the branch comparison drawer. The Changes
+tab is the working surface for one worktree: it commits the index and offers the checked-out
+branch's publish/push action and forge pull-request link without a detour through the Branches tab.
 
 ---
 

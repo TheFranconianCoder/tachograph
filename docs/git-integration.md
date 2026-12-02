@@ -297,6 +297,10 @@ remote branch. A non-fast-forward rejection is reported with Git's captured outp
 that exits non-zero is classified as a hook rejection, not as a non-fast-forward update, even though
 Git prints `failed to push some refs` for both.
 
+The Changes tab exposes push/publish for the checked-out branch and links the forge's comparison
+page, so publishing and opening a pull request do not require selecting the branch in the Branches
+tab. Both paths run the same operation with the same rules.
+
 ### Tags and cleanup
 
 ```bash

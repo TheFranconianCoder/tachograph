@@ -9,6 +9,7 @@
     import PathFilter from './ui/PathFilter.svelte';
     import { diffTruncated } from '../lib/diff';
     import { matchesPathFilter } from '../lib/filter';
+    import type { ForgeLink } from '../lib/forge';
     import {
         commitChanges,
         fetchChangeDiff,
@@ -18,8 +19,9 @@
         stageFiles,
         unstageFiles,
     } from '../lib/git';
-    import type { GitChangeFile, GitDiff, GitOperation, GitSafety } from '../lib/git';
+    import type { GitBranch, GitChangeFile, GitDiff, GitOperation, GitSafety } from '../lib/git';
     import { confirm } from '../lib/confirm.svelte';
+    import { loadCommitDraft, saveCommitDraft } from '../lib/commitDraft';
     import { resolvedTheme } from '../lib/theme.svelte';
     import { tooltip } from '../lib/tooltip.svelte';
 
@@ -28,6 +30,10 @@
         operations: GitOperation[];
         onCommitted: () => void;
         branch?: string;
+        branchInfo?: GitBranch | null;
+        remote?: string;
+        forgeLink?: ForgeLink | null;
+        onSync?: (kind: 'pull' | 'push') => void;
         onSquash?: () => void;
         fileFilter: string;
         onFileFilter: (value: string) => void;
@@ -41,6 +47,10 @@
         operations,
         onCommitted,
         branch = '',
+        branchInfo = null,
+        remote = '',
+        forgeLink = null,
+        onSync,
         onSquash,
         fileFilter,
         onFileFilter,
@@ -60,6 +70,7 @@
     let diffLoading = $state(false);
     let diffError = $state<string | null>(null);
     let message = $state('');
+    let draftRestored = false;
     let submitting = $state(false);
     let pendingOperation = $state('');
     let operationError = $state('');
@@ -84,6 +95,17 @@
     const stagedCount = $derived(allStaged.length);
     const busy = $derived(submitting || pendingOperation !== '');
     const canCommit = $derived(stagedCount > 0 && message.trim() !== '' && !busy);
+    const publish = $derived(!branchInfo?.upstream);
+    const canSync = $derived(Boolean(branchInfo?.worktreePath && remote && onSync) && !busy);
+    const syncTooltip = $derived(
+        !remote
+            ? 'This repository has no remote'
+            : busy
+              ? 'Another operation is running'
+              : publish
+                ? `Publish ${branch} to ${remote}`
+                : `Push ${branch} to ${remote}`
+    );
     const selectedFile = $derived(changes.find(file => file.path === selectedPath) ?? null);
     const partialKey = $derived(selectedPath ? `${selectedPath}\u0000${selectedStaged}` : '');
     const partialActive = $derived(partialFor !== null && partialFor === partialKey);
@@ -274,6 +296,14 @@
         void loadChanges();
     });
 
+    // Restore the draft once the worktree and its branch are known. The tab is
+    // keyed by worktree, so this runs once per visited worktree.
+    $effect(() => {
+        if (draftRestored || !worktree || !branch) return;
+        draftRestored = true;
+        message = loadCommitDraft(worktree, branch);
+    });
+
     $effect(() => {
         const path = selectedPath;
         const staged = selectedStaged;
@@ -318,7 +348,10 @@
             const committed = operation.kind === 'commit' || operation.kind === 'amend';
             void loadChanges().then(() => {
                 if (!committed) return;
-                if (operation.kind === 'commit') message = '';
+                if (operation.kind === 'commit') {
+                    message = '';
+                    saveCommitDraft(worktree, branch, '');
+                }
                 onCommitted();
             });
             return;
@@ -523,6 +556,7 @@
                     bind:this={messageInput}
                     bind:value={message}
                     disabled={busy}
+                    oninput={(event) => saveCommitDraft(worktree, branch, event.currentTarget.value)}
                 ></textarea>
             </label>
             <div class="commit-actions">
@@ -571,6 +605,58 @@
                 <p class="muted commit-output mono">{operationOutput}</p>
             {/if}
         </div>
+
+        {#if branchInfo}
+            <div class="branch-bar">
+                <span class="branch-pill mono" use:tooltip={branchInfo.ref}>{branch}</span>
+                {#if branchInfo.upstream}
+                    <span class="mono faint branch-upstream">{branchInfo.upstream}</span>
+                {/if}
+                {#if branchInfo.upstreamGone}
+                    <span class="chip chip--warn">upstream gone</span>
+                {/if}
+                {#if branchInfo.ahead}
+                    <span
+                        class="branch-sync branch-sync--ahead"
+                        use:tooltip={`${branchInfo.ahead} commit${branchInfo.ahead === 1 ? '' : 's'} to push`}
+                    >
+                        ↑{branchInfo.ahead}
+                    </span>
+                {/if}
+                {#if branchInfo.behind}
+                    <span
+                        class="branch-sync branch-sync--behind"
+                        use:tooltip={`${branchInfo.behind} commit${branchInfo.behind === 1 ? '' : 's'} to pull`}
+                    >
+                        ↓{branchInfo.behind}
+                    </span>
+                {/if}
+                <div class="branch-actions">
+                    <button
+                        type="button"
+                        class="btn btn--ghost btn--sm"
+                        disabled={!canSync}
+                        use:tooltip={syncTooltip}
+                        onclick={() => onSync?.('push')}
+                    >
+                        <Icon name="push" size={12} />
+                        {publish ? 'Publish' : 'Push'}
+                    </button>
+                    {#if forgeLink}
+                        <a
+                            class="btn btn--ghost btn--sm branch-pr"
+                            href={forgeLink.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            use:tooltip={`Open ${forgeLink.provider} ${forgeLink.shortLabel}`}
+                        >
+                            <Icon name="pull-request" size={12} />
+                            {forgeLink.shortLabel}
+                        </a>
+                    {/if}
+                </div>
+            </div>
+        {/if}
     </section>
 
     <section class="diff-pane">
@@ -967,6 +1053,61 @@
         margin: 6px 0 0;
         font-size: 9.5px;
         white-space: pre-wrap;
+    }
+
+    .branch-bar {
+        display: flex;
+        flex: none;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+        padding: 7px 12px;
+        border-top: 1px solid var(--line);
+        background: var(--bg);
+        font-size: 10px;
+    }
+
+    .branch-pill {
+        padding: 0 6px;
+        border-radius: var(--radius-pill);
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-size: 9.5px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .branch-upstream {
+        min-width: 0;
+        font-size: 9.5px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .branch-sync {
+        font-family: var(--font-mono);
+        font-size: 9.5px;
+        font-weight: 600;
+    }
+
+    .branch-sync--ahead {
+        color: var(--warning);
+    }
+
+    .branch-sync--behind {
+        color: var(--info);
+    }
+
+    .branch-actions {
+        display: flex;
+        gap: 4px;
+        align-items: center;
+        margin-left: auto;
+    }
+
+    .branch-pr {
+        text-decoration: none;
     }
 
     .diff-pane {
