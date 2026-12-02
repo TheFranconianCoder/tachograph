@@ -285,7 +285,9 @@ Squash and merge take a labeled checkpoint snapshot before touching the target. 
 the same. Fast-forward is unavailable when the target has commits the source does not have. A
 conflict is listed; the only in-app action is abort. After a successful merge or squash, the UI may
 delete the source branch through the branch or worktree removal path below; it is a separate
-operation, requires an explicit choice, and never touches a remote branch.
+operation, requires an explicit choice, and never touches a remote branch. Removing the source
+worktree also clears it from the URL of an open Changes view, which falls back to the project's
+main worktree.
 
 The source is a ref, not a checkout, so the same command brings the main branch into a linked
 worktree. The UI offers that direction as **from main** on a worktree row and in the Changes branch

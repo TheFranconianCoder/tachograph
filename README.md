@@ -598,7 +598,8 @@ never offers to delete it. After a successful merge or squash the result offers 
 directly. A squash needs an explicit force choice because its source commits are not ancestors of
 the target; when the source is checked out in a linked worktree, the same offer removes that
 worktree together with its branch, with a separate force choice for uncommitted files. Remote
-branches are never touched.
+branches are never touched. If the removed worktree is the one currently open in Changes, the view
+falls back to the project's main worktree instead of keeping the dead path.
 A conflict is detected and listed, but Tachograph does not resolve it: **Abort merge** is the only
 in-app action, and the terminal finishes or abandons the operation. **Amend** rewrites the current
 tip with a new message and the staged files; a published commit requires an explicit opt-in and the

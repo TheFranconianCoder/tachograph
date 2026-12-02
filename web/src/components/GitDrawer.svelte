@@ -273,6 +273,12 @@
     async function loadInventory(): Promise<void> {
         try {
             inventory = await fetchInventory(projectID);
+            // A merge followed by a worktree cleanup removes the checkout that
+            // the Changes view was showing. Fall back to the project's main
+            // worktree instead of keeping the dead path in the URL.
+            if (worktree && !inventory.worktrees.some(state => state.path === worktree)) {
+                onWorktreeRemoved(worktree);
+            }
         } catch (cause) {
             error = cause instanceof Error ? cause.message : 'could not load the project';
         }
