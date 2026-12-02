@@ -85,7 +85,10 @@
 
         for (const lane of incoming) {
             if (outgoing.has(lane)) {
-                add(`M ${laneX(lane)} 0 L ${laneX(lane)} ${rowHeight}`, lane);
+                // The commit's own lane is completed by its first parent below.
+                // Drawing the full line here would paint the lower half twice.
+                const end = lane === commit.lane ? middle : rowHeight;
+                add(`M ${laneX(lane)} 0 L ${laneX(lane)} ${end}`, lane);
                 continue;
             }
             if (lane === commit.lane) {
