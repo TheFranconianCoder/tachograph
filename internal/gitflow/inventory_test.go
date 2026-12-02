@@ -62,6 +62,46 @@ func TestFetchPruneMarksGoneUpstream(t *testing.T) {
 	}
 }
 
+func TestInventoryMainAheadClearsAfterMerge(t *testing.T) {
+	fx := newFixture(t)
+	ctx := t.Context()
+
+	inventory, err := fx.engine.Inventory(ctx, fx.feature)
+	if err != nil {
+		t.Fatalf("Inventory: %v", err)
+	}
+	feature, ok := branchByName(inventory, "feature")
+	if !ok {
+		t.Fatal("inventory has no feature branch")
+	}
+	if feature.MainAhead != 1 {
+		t.Fatalf("feature main ahead = %d, want 1", feature.MainAhead)
+	}
+
+	git(t, fx.feature, "merge", "--no-ff", "main", "-m", "merge main")
+
+	inventory, err = fx.engine.Inventory(ctx, fx.feature)
+	if err != nil {
+		t.Fatalf("Inventory after merge: %v", err)
+	}
+	feature, ok = branchByName(inventory, "feature")
+	if !ok {
+		t.Fatal("inventory has no feature branch after merge")
+	}
+	if feature.MainAhead != 0 {
+		t.Errorf("feature main ahead = %d, want 0 after merging main", feature.MainAhead)
+	}
+}
+
+func branchByName(inventory Inventory, name string) (Branch, bool) {
+	for _, branch := range inventory.Branches {
+		if branch.Name == name && !branch.Remote {
+			return branch, true
+		}
+	}
+	return Branch{}, false
+}
+
 func TestSortBranchesByAgePinsMain(t *testing.T) {
 	branches := []Branch{
 		{Name: "older", Time: "2024-01-01T10:00:00Z"},

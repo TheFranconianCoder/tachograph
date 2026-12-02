@@ -14,6 +14,7 @@
     import { copyText } from '../lib/clipboard';
     import { compareURL } from '../lib/router';
     import { forgeCompareLink } from '../lib/forge';
+    import { withMinimumSpin } from '../lib/spin';
     import { resolvedTheme } from '../lib/theme.svelte';
     import { tooltip } from '../lib/tooltip.svelte';
 
@@ -71,6 +72,8 @@
     let commitSidebarOpen = $state(true);
     let filesOpen = $state(true);
     let copiedLink = $state(false);
+    let revision = $state(0);
+    let refreshing = $state(false);
 
     const mainBranch = $derived(inventory?.branches.find(branch => branch.main)?.name ?? '');
     const defaultHead = $derived.by(() => {
@@ -126,16 +129,35 @@
         mode = initialMode;
     });
 
+    async function loadInventory(): Promise<void> {
+        try {
+            inventory = await fetchInventory(projectID);
+        } catch (cause) {
+            error = cause instanceof Error ? cause.message : 'could not load the project';
+        }
+    }
+
+    // Refresh re-reads the project inventory and forces the active comparison
+    // and commit detail to load again from the backend.
+    async function refresh(): Promise<void> {
+        if (refreshing) return;
+        refreshing = true;
+        try {
+            await withMinimumSpin(
+                (async () => {
+                    revision++;
+                    await loadInventory();
+                })()
+            );
+        } finally {
+            refreshing = false;
+        }
+    }
+
     onMount(() => {
         const previousOverflow = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
-        void (async () => {
-            try {
-                inventory = await fetchInventory(projectID);
-            } catch (cause) {
-                error = cause instanceof Error ? cause.message : 'could not load the project';
-            }
-        })();
+        void loadInventory();
         return () => {
             document.body.style.overflow = previousOverflow;
         };
@@ -147,6 +169,7 @@
         const compareMode = mode;
         const file = selectedFile;
         const appearance = resolvedTheme();
+        revision;
         if (!baseRef || !headRef) return;
         loading = true;
         error = null;
@@ -170,6 +193,7 @@
         const hash = commit;
         const file = routeDetailFile;
         const appearance = resolvedTheme();
+        revision;
         if (!hash) {
             detail = null;
             detailError = null;
@@ -300,6 +324,21 @@
             </div>
         </div>
         <div class="drawer-actions">
+            <button
+                type="button"
+                class="icon-btn"
+                use:tooltip={'Reload the comparison'}
+                aria-label="Refresh the comparison"
+                aria-busy={loading || detailLoading || refreshing}
+                disabled={loading || detailLoading || refreshing}
+                onclick={() => void refresh()}
+            >
+                <Icon
+                    name="refresh"
+                    size={16}
+                    class={loading || detailLoading || refreshing ? 'spin' : ''}
+                />
+            </button>
             <button
                 type="button"
                 class="icon-btn"

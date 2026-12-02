@@ -471,8 +471,20 @@ says so, without using an extra row. A known secret path (`.env`, `*.pem`, `id_r
 highlighted before staging. A permanent, non-dismissible banner above the panes warns while the root
 `.gitignore` is missing, a known secret path is staged, or a staged file is binary. It names the
 reason and every affected path, stays visible when the sidebar is collapsed, and clears only when
-the underlying state changes. A pending squash blocks stage, unstage and commit and offers only
-**Abort squash**; conflict resolution belongs to the terminal.
+the underlying state changes. When the main branch has commits the checked-out branch does not
+contain, a second banner names how far main is ahead and offers **from main**, the same reverse
+merge as on a worktree row. The action is disabled while main has nothing new, so it is a
+before-push check rather than a permanent one-click merge. A pending squash blocks stage, unstage
+and commit and offers only **Abort squash**; conflict resolution belongs to the terminal.
+
+Every Git view refreshes on demand. **Refresh** in Changes reloads the file list and the branch
+state; in History it reloads the graph, the open commit and the branches; in Branches it reloads
+branches, worktrees and tags; in Compare it reloads the refs and the open commit. **Fetch** stays a
+separate, explicit action in Changes, History and Branches, because it is the only operation that
+reconciles remote-tracking refs. The top bar's refresh re-reads the complete status document from
+the local service. The Projects section's **Refresh** does the same and then starts one fetch per
+project with a configured remote, so the ahead/behind counts on the home page reflect the remote
+after the operation ends. Remote reconciliation is never automatic.
 
 **History** is the complete project graph over all refs, including remote-tracking branches and tags,
 with lanes and ref chips. The rail is capped at 12 lanes: when more branches are active at once, the
@@ -558,8 +570,11 @@ ref and path validation, the diff renderers, and the locking boundaries.
 ### Sync, squash and safety
 
 **Fetch** runs `git fetch --all` and prunes stale remote-tracking refs by default. Removed refs are
-reported in the operation strip and summarized in the Branches header. A local branch whose upstream
-disappeared is marked **upstream gone** until it is pushed again; Pull stays disabled for it.
+reported in the operation strip and summarized in the Branches header. The home page's Projects
+**Refresh** starts one such fetch per project with a configured remote, so the project list
+reconciles remote refs without opening the Git drawer. It is an explicit click; nothing fetches on
+a timer. A local branch whose upstream disappeared is marked **upstream gone** until it is pushed
+again; Pull stays disabled for it.
 **Pull** fetches the branch upstream, classifies the result and only
 fast-forwards; a diverged branch stops with the ahead/behind counts and a terminal hint. A pre-pull
 checkpoint snapshot is taken when the worktree has something to record. **Push** updates the
@@ -577,8 +592,9 @@ source commit supplies an editable squash suggestion. Fast-forward is unavailabl
 has commits the source does not have. The target must be clean and a checkpoint is recorded first.
 The dialog runs in both directions. A worktree row's **from main** targets that worktree, takes the
 main branch as the source and preselects the merge commit, which is how a parallel worktree stays
-current. The main branch is never a cleanup candidate, so the reverse direction never offers to
-delete it. After a successful merge or squash the result offers to delete the source branch
+current. The Changes branch bar offers the same action, and both entry points are enabled only
+while main has new commits. The main branch is never a cleanup candidate, so the reverse direction
+never offers to delete it. After a successful merge or squash the result offers to delete the source branch
 directly. A squash needs an explicit force choice because its source commits are not ancestors of
 the target; when the source is checked out in a linked worktree, the same offer removes that
 worktree together with its branch, with a separate force choice for uncommitted files. Remote

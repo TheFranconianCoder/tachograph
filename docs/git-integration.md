@@ -190,6 +190,7 @@ git --no-optional-locks -C <dir> log --format=%H%x00%aI%x00%an%x00%D%x00%s%x00%G
 git --no-optional-locks -C <dir> show -s --format=%H%x00%P%x00%aI%x00%an%x00%s%x00%G?%x00%GS%x00%GK%x00%b <hash>
 git --no-optional-locks -C <dir> for-each-ref --format=...
 git --no-optional-locks -C <dir> rev-list --left-right --count HEAD...@{upstream}
+git --no-optional-locks -C <dir> rev-list --count refs/heads/<branch>..refs/heads/<main>
 git --no-optional-locks -C <dir> merge-base --is-ancestor <a> <b>
 ```
 
@@ -199,6 +200,17 @@ the returned window. The rail is capped at 12 lanes: additional concurrent lanes
 rightmost lane and the response sets `compressed`, so a repository with many branches cannot widen
 the graph without bound. The inventory pins the main branch and main worktree to the top and orders
 the remaining branches and worktrees by the author time of their tip commit, newest first.
+
+The inventory also computes `mainAhead` for every local branch checked out in a worktree, excluding
+the main branch itself: the number of commits on the main branch that the branch does not contain.
+The Changes tab uses it to enable **from main** and to show the distance banner, so the action is
+inert once the branch already contains main.
+
+The Git drawer's reads are refreshed on demand; the drawer never polls them in the background. A
+view's **Refresh** repeats the corresponding read, and the top bar re-reads the complete status
+document. Only **Fetch** changes remote-tracking refs, and it remains an explicit user action. The
+home page's Projects refresh runs that fetch once per project with a configured remote; there is no
+automatic or background fetch.
 
 The source-state marker uses a shorter probe:
 
@@ -276,8 +288,9 @@ delete the source branch through the branch or worktree removal path below; it i
 operation, requires an explicit choice, and never touches a remote branch.
 
 The source is a ref, not a checkout, so the same command brings the main branch into a linked
-worktree. The UI offers that direction as **from main** on a worktree row: it preselects the clicked
-worktree as the target and the merge-commit mode. A squash is meant for a worktree branch into the
+worktree. The UI offers that direction as **from main** on a worktree row and in the Changes branch
+bar: it preselects the worktree as the target and the merge-commit mode. Both entry points are
+enabled only while `mainAhead` is non-zero. A squash is meant for a worktree branch into the
 main worktree; squashing main into a feature branch would replay the main history as one commit on
 that branch. The main branch is excluded from every cleanup offer, so the reverse direction cannot
 delete it.
@@ -433,7 +446,8 @@ Credentials stay with Git:
 - HTTPS tokens in remote URLs are redacted from stored and displayed output.
 
 Tachograph never fetches, pulls, or pushes on its own. There is no startup fetch and no background
-network operation.
+network operation. The home page's Projects refresh and the Git drawer's Fetch buttons are explicit
+clicks that start the same fetch operation; none of them runs on a timer.
 
 ---
 

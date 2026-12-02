@@ -111,6 +111,12 @@ func TestInventory(t *testing.T) {
 	if feature.Upstream != "origin/feature" {
 		t.Errorf("feature upstream = %q", feature.Upstream)
 	}
+	if feature.MainAhead != 1 {
+		t.Errorf("feature main ahead = %d, want 1", feature.MainAhead)
+	}
+	if main.MainAhead != 0 {
+		t.Errorf("main main ahead = %d, want 0", main.MainAhead)
+	}
 	origin, ok := branches["origin/feature"]
 	if !ok || !origin.Remote {
 		t.Errorf("origin/feature = %+v, want a remote branch", origin)

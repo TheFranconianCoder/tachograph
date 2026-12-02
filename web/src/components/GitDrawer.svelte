@@ -33,6 +33,7 @@
     import { copyText } from '../lib/clipboard';
     import { confirm } from '../lib/confirm.svelte';
     import { gitURL } from '../lib/router';
+    import { withMinimumSpin } from '../lib/spin';
     import { forgeCompareLink } from '../lib/forge';
     import type { GitTab } from '../lib/router';
     import { resolvedTheme } from '../lib/theme.svelte';
@@ -119,6 +120,8 @@
     let graph = $state<GitGraph | null>(null);
     let loading = $state(false);
     let loadingMore = $state(false);
+    let refreshingHistory = $state(false);
+    let refreshingBranches = $state(false);
     let error = $state<string | null>(null);
     let syncError = $state<string | null>(null);
     let detail = $state<GitCommitDetail | null>(null);
@@ -150,6 +153,7 @@
     let branchList = $state<HTMLDivElement>();
 
     const mainBranch = $derived(inventory?.branches.find(branch => branch.main)?.name ?? 'main');
+    const hasMainBranch = $derived(Boolean(inventory?.branches.some(branch => branch.main)));
     const currentBranch = $derived(
         inventory?.branches.find(branch => branch.current && !branch.remote)?.name ?? mainBranch
     );
@@ -181,6 +185,18 @@
     );
     const changesForgeLink = $derived(
         changesBranchInfo ? branchForgeLink(changesBranchInfo) : null
+    );
+    const changesMainAhead = $derived(
+        changesBranchInfo && !changesBranchInfo.main ? (changesBranchInfo.mainAhead ?? 0) : 0
+    );
+    const changesCanIntegrate = $derived(
+        Boolean(
+            hasMainBranch &&
+                changesWorktree &&
+                changesBranch &&
+                changesBranch !== 'detached' &&
+                changesBranch !== mainBranch
+        )
     );
     const worktreeOptions = $derived(
         (inventory?.worktrees ?? []).map(state => ({
@@ -293,6 +309,31 @@
                 loading = false;
                 loadingMore = false;
             }
+        }
+    }
+
+    async function refreshHistory(): Promise<void> {
+        if (refreshingHistory) return;
+        refreshingHistory = true;
+        try {
+            await withMinimumSpin(
+                (async () => {
+                    await Promise.allSettled([loadInventory(), loadGraph(true)]);
+                    detailRevision++;
+                })()
+            );
+        } finally {
+            refreshingHistory = false;
+        }
+    }
+
+    async function refreshBranches(): Promise<void> {
+        if (refreshingBranches) return;
+        refreshingBranches = true;
+        try {
+            await withMinimumSpin(loadInventory());
+        } finally {
+            refreshingBranches = false;
         }
     }
 
@@ -779,10 +820,20 @@
                     branch={changesBranch}
                     branchInfo={changesBranchInfo}
                     remote={changesRemote}
+                    {mainBranch}
+                    fromMain={changesMainAhead}
                     forgeLink={changesForgeLink}
                     onSync={(kind) => {
                         if (changesBranchInfo) openSync(kind, changesBranchInfo);
                     }}
+                    onFromMain={changesCanIntegrate
+                        ? () => openIntegrate(changesWorktree)
+                        : undefined}
+                    onRefresh={loadInventory}
+                    onFetch={inventory && inventory.remotes.length > 0
+                        ? () => void startFetch()
+                        : undefined}
+                    fetching={Boolean(runningFetch)}
                     fileFilter={routeFilter}
                     onFileFilter={onSelectFilter}
                     selectedPath={routeFile ?? ''}
@@ -820,33 +871,59 @@
                             lanes compressed
                         </span>
                     {/if}
-                    {#if !compactGraph}
-                        <div class="graph-tools">
-                            {#if graph && graph.commits.length >= 2}
-                                {#if combineMode}
-                                    <span class="faint">{combineSelection.length} selected</span>
-                                    <button
-                                        type="button"
-                                        class="btn btn--primary btn--sm"
-                                        disabled={combineSelection.length < 2}
-                                        use:tooltip={combineSelection.length < 2
-                                            ? 'Select at least two commits'
-                                            : 'Combine the selected commits'}
-                                        onclick={openCombine}
-                                    >
-                                        Combine…
-                                    </button>
-                                    <button type="button" class="btn btn--ghost btn--sm" onclick={toggleCombineMode}>
-                                        Cancel
-                                    </button>
-                                {:else}
-                                    <button type="button" class="btn btn--ghost btn--sm" onclick={toggleCombineMode}>
-                                        Combine commits
-                                    </button>
-                                {/if}
+                    <div class="graph-tools">
+                        <button
+                            type="button"
+                            class="btn btn--ghost btn--sm"
+                            disabled={loading || refreshingHistory}
+                            aria-busy={loading || refreshingHistory}
+                            aria-label="Refresh the commit graph"
+                            use:tooltip={'Reload branches, refs and the commit graph'}
+                            onclick={() => void refreshHistory()}
+                        >
+                            <Icon
+                                name="refresh"
+                                size={12}
+                                class={loading || refreshingHistory ? 'spin' : ''}
+                            />
+                            {#if !compactGraph}Refresh{/if}
+                        </button>
+                        {#if !compactGraph && inventory?.remotes?.length}
+                            <button
+                                type="button"
+                                class="btn btn--ghost btn--sm"
+                                disabled={!fetchWorktree || Boolean(runningFetch)}
+                                use:tooltip={'Fetch every remote and reload the graph'}
+                                onclick={() => void startFetch()}
+                            >
+                                <Icon name="refresh" size={12} class={runningFetch ? 'spin' : ''} />
+                                Fetch
+                            </button>
+                        {/if}
+                        {#if !compactGraph && graph && graph.commits.length >= 2}
+                            {#if combineMode}
+                                <span class="faint">{combineSelection.length} selected</span>
+                                <button
+                                    type="button"
+                                    class="btn btn--primary btn--sm"
+                                    disabled={combineSelection.length < 2}
+                                    use:tooltip={combineSelection.length < 2
+                                        ? 'Select at least two commits'
+                                        : 'Combine the selected commits'}
+                                    onclick={openCombine}
+                                >
+                                    Combine…
+                                </button>
+                                <button type="button" class="btn btn--ghost btn--sm" onclick={toggleCombineMode}>
+                                    Cancel
+                                </button>
+                            {:else}
+                                <button type="button" class="btn btn--ghost btn--sm" onclick={toggleCombineMode}>
+                                    Combine commits
+                                </button>
                             {/if}
-                        </div>
-                    {/if}
+                        {/if}
+                    </div>
                 </div>
                 <p class="lane-hint muted">
                     {compactGraph ? 'Graph' : 'Lane positions are recomputed for the loaded window.'}
@@ -1144,6 +1221,21 @@
                         {/if}
                     </div>
                     <div class="graph-tools">
+                        <button
+                            type="button"
+                            class="btn btn--ghost btn--sm"
+                            disabled={!inventory || refreshingBranches}
+                            aria-busy={refreshingBranches}
+                            use:tooltip={'Reload branches, worktrees and tags'}
+                            onclick={() => void refreshBranches()}
+                        >
+                            <Icon
+                                name="refresh"
+                                size={12}
+                                class={refreshingBranches ? 'spin' : ''}
+                            />
+                            Refresh
+                        </button>
                         {#if lastFetch}
                             <span class="faint" use:tooltip={absoluteTime(lastFetch.finishedAt)}>
                                 fetched {relativeTime(lastFetch.finishedAt, now)}
@@ -1172,6 +1264,7 @@
                                 : 'Fetch every remote and prune stale refs'}
                             onclick={() => void startFetch()}
                         >
+                            <Icon name="refresh" size={12} class={runningFetch ? 'spin' : ''} />
                             Fetch all
                         </button>
                     </div>
@@ -1378,6 +1471,10 @@
                 </div>
                 <div class="worktree-list">
                     {#each inventory?.worktrees ?? [] as worktree (worktree.path)}
+                        {@const worktreeBranch = inventory?.branches.find(
+                            branch => !branch.remote && branch.name === worktree.branch
+                        )}
+                        {@const worktreeMainAhead = worktreeBranch?.mainAhead ?? 0}
                         <div class="worktree-row">
                             <div class="worktree-row__main">
                                 <span class="mono truncate" use:tooltip={worktree.path}>{baseName(worktree.path)}</span>
@@ -1397,18 +1494,22 @@
                                     </button>
                                 </span>
                                 <span class="action-slot action-slot--integrate">
-                                    {#if mainBranch &&
+                                    {#if hasMainBranch &&
+                                        mainBranch &&
                                         worktree.branch &&
                                         worktree.branch !== 'detached' &&
                                         worktree.branch !== mainBranch}
                                         <button
                                             type="button"
                                             class="btn btn--ghost btn--sm"
+                                            disabled={worktreeMainAhead === 0}
                                             aria-label={`Merge ${mainBranch} into ${worktree.branch}`}
-                                            use:tooltip={`Merge ${mainBranch} into this worktree`}
+                                            use:tooltip={worktreeMainAhead === 0
+                                                ? `${mainBranch} has no new commits`
+                                                : `Merge ${mainBranch} into this worktree`}
                                             onclick={() => openIntegrate(worktree.path)}
                                         >
-                                            from main
+                                            from {mainBranch}
                                         </button>
                                     {/if}
                                 </span>

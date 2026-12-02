@@ -1415,6 +1415,27 @@ details[open] > summary .panel-caret {
     white-space: nowrap;
 }
 
+/* A refresh icon spins while its action is running. The rotation is centered on
+   the 20x20 viewBox, so the glyph turns in place instead of wobbling around an
+   off-center bounding box. */
+.spin {
+    transform-box: view-box;
+    transform-origin: center;
+    animation: refresh-spin 700ms linear infinite;
+}
+
+@keyframes refresh-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .spin {
+        animation: none;
+    }
+}
+
 /* ── Tooltips ──────────────────────────────────────────────────────────── */
 
 /* One layer for every hint (see lib/tooltip.svelte.ts). It is never interactive, so it never steals

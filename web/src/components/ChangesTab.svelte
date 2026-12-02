@@ -22,6 +22,7 @@
     import type { GitBranch, GitChangeFile, GitDiff, GitOperation, GitSafety } from '../lib/git';
     import { confirm } from '../lib/confirm.svelte';
     import { loadCommitDraft, saveCommitDraft } from '../lib/commitDraft';
+    import { withMinimumSpin } from '../lib/spin';
     import { resolvedTheme } from '../lib/theme.svelte';
     import { tooltip } from '../lib/tooltip.svelte';
 
@@ -32,9 +33,15 @@
         branch?: string;
         branchInfo?: GitBranch | null;
         remote?: string;
+        mainBranch?: string;
+        fromMain?: number;
         forgeLink?: ForgeLink | null;
         onSync?: (kind: 'pull' | 'push') => void;
         onSquash?: () => void;
+        onFromMain?: () => void;
+        onRefresh?: () => void | Promise<void>;
+        onFetch?: () => void;
+        fetching?: boolean;
         fileFilter: string;
         onFileFilter: (value: string) => void;
         selectedPath: string;
@@ -49,9 +56,15 @@
         branch = '',
         branchInfo = null,
         remote = '',
+        mainBranch = '',
+        fromMain = 0,
         forgeLink = null,
         onSync,
         onSquash,
+        onFromMain,
+        onRefresh,
+        onFetch,
+        fetching = false,
         fileFilter,
         onFileFilter,
         selectedPath,
@@ -65,6 +78,7 @@
     let safety = $state<GitSafety | null>(null);
     let safetyError = $state('');
     let loading = $state(false);
+    let refreshing = $state(false);
     let error = $state<string | null>(null);
     let diff = $state<GitDiff | null>(null);
     let diffLoading = $state(false);
@@ -105,6 +119,23 @@
               : publish
                 ? `Publish ${branch} to ${remote}`
                 : `Push ${branch} to ${remote}`
+    );
+    const fromMainTooltip = $derived(
+        !mainBranch
+            ? 'This project has no main branch'
+            : fromMain === 0
+              ? `${mainBranch} has no new commits`
+              : `Merge ${mainBranch} into ${branch}`
+    );
+    const canFetch = $derived(Boolean(onFetch) && Boolean(remote) && !fetching && !busy);
+    const fetchTooltip = $derived(
+        !remote
+            ? 'This repository has no remote'
+            : fetching
+              ? 'A fetch is already running'
+              : busy
+                ? 'Another operation is running'
+                : 'Fetch the remote and refresh ahead/behind'
     );
     const selectedFile = $derived(changes.find(file => file.path === selectedPath) ?? null);
     const partialKey = $derived(selectedPath ? `${selectedPath}\u0000${selectedStaged}` : '');
@@ -160,6 +191,25 @@
             }
         } finally {
             if (sequence === loadSequence) loading = false;
+        }
+    }
+
+    // A manual refresh reloads the file list and the project inventory, so the
+    // branch distance to main and the sync counters are not stale.
+    async function refresh(): Promise<void> {
+        if (refreshing) return;
+        refreshing = true;
+        try {
+            await withMinimumSpin(
+                (async () => {
+                    const projectRefresh = (async () => {
+                        await onRefresh?.();
+                    })();
+                    await Promise.allSettled([loadChanges(), projectRefresh]);
+                })()
+            );
+        } finally {
+            refreshing = false;
         }
     }
 
@@ -361,6 +411,22 @@
 </script>
 
 <div class="changes-root">
+    {#if fromMain > 0 && onFromMain}
+        <div class="main-banner" role="status">
+            <Icon name="layers" size={14} />
+            <div class="main-banner__body">
+                <strong>Update from {mainBranch}</strong>
+                <p>
+                    {mainBranch} is {fromMain}
+                    {fromMain === 1 ? 'commit' : 'commits'} ahead of {branch}. Merge it in before
+                    pushing.
+                </p>
+            </div>
+            <button type="button" class="btn btn--primary btn--sm" onclick={onFromMain}>
+                from {mainBranch}
+            </button>
+        </div>
+    {/if}
     {#if safetyWarning}
         <div class="safety-banner" role="status">
             <Icon name="warning" size={14} />
@@ -391,10 +457,12 @@
             <button
                 type="button"
                 class="btn btn--ghost btn--sm"
-                disabled={loading || busy}
-                onclick={() => void loadChanges()}
+                disabled={loading || refreshing || busy}
+                aria-busy={loading || refreshing}
+                onclick={() => void refresh()}
             >
-                {loading ? 'Loading…' : 'Refresh'}
+                <Icon name="refresh" size={12} class={loading || refreshing ? 'spin' : ''} />
+                Refresh
             </button>
         </div>
 
@@ -632,6 +700,29 @@
                     </span>
                 {/if}
                 <div class="branch-actions">
+                    {#if onFromMain}
+                        <button
+                            type="button"
+                            class="btn btn--ghost btn--sm"
+                            disabled={fromMain === 0 || busy}
+                            use:tooltip={fromMainTooltip}
+                            onclick={onFromMain}
+                        >
+                            from {mainBranch}
+                        </button>
+                    {/if}
+                    {#if onFetch && remote}
+                        <button
+                            type="button"
+                            class="btn btn--ghost btn--sm"
+                            disabled={!canFetch}
+                            use:tooltip={fetchTooltip}
+                            onclick={onFetch}
+                        >
+                            <Icon name="refresh" size={12} class={fetching ? 'spin' : ''} />
+                            Fetch
+                        </button>
+                    {/if}
                     <button
                         type="button"
                         class="btn btn--ghost btn--sm"
@@ -764,6 +855,51 @@
         flex: 1;
         flex-direction: column;
         min-height: 0;
+    }
+
+    .main-banner {
+        display: flex;
+        flex: none;
+        gap: 10px;
+        align-items: flex-start;
+        margin: 10px 16px 0;
+        padding: 9px 12px;
+        color: var(--ink-2);
+        background: var(--info-soft);
+        border: 1px solid var(--info);
+        border-radius: var(--radius-sm);
+    }
+
+    .main-banner > :global(.ico) {
+        flex: none;
+        margin-top: 1px;
+        color: var(--info);
+    }
+
+    .main-banner__body {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .main-banner strong {
+        display: block;
+        color: var(--info);
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+    }
+
+    .main-banner p {
+        margin: 3px 0 0;
+        font-size: 10.5px;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
+    }
+
+    .main-banner .btn {
+        flex: none;
+        align-self: center;
     }
 
     .safety-banner {

@@ -19,6 +19,7 @@ export interface GitBranch {
     upstreamGone?: boolean;
     ahead?: number;
     behind?: number;
+    mainAhead?: number;
     worktreePath?: string;
     current?: boolean;
     main?: boolean;

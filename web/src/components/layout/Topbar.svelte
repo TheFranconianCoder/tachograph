@@ -7,9 +7,11 @@
     interface Props {
         connection: ConnectionState;
         connectionTitle: string;
+        onRefresh: () => void;
+        refreshing: boolean;
     }
 
-    const { connection, connectionTitle }: Props = $props();
+    const { connection, connectionTitle, onRefresh, refreshing }: Props = $props();
 </script>
 
 <header class="topbar">
@@ -22,6 +24,16 @@
             <span class="connection__dot"></span>
             {connection}
         </span>
+        <button
+            class="icon-btn"
+            use:tooltip={'Reload the status from the local service'}
+            aria-label="Refresh status"
+            aria-busy={refreshing}
+            disabled={refreshing}
+            onclick={onRefresh}
+        >
+            <Icon name="refresh" size={17} class={refreshing ? 'spin' : ''} />
+        </button>
         <button
             class="icon-btn"
             use:tooltip={themeLabel()}

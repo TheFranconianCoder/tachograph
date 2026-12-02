@@ -16,7 +16,9 @@
     import TooltipLayer from './components/ui/TooltipLayer.svelte';
     import { EventStream } from './lib/events/event-stream';
     import { relativeTime } from './lib/format';
+    import { fetchRemote } from './lib/git';
     import { currentRoute, navigate, startRouter, timelineURL, gitURL, compareURL } from './lib/router';
+    import { withMinimumSpin } from './lib/spin';
     import { claimAsPrimary, claimWindow, focusPrimaryWindow } from './lib/single-window';
     import { tooltip } from './lib/tooltip.svelte';
     import type { GitTab, GitURLState, Route } from './lib/router';
@@ -34,6 +36,9 @@
     let statusReceivedAt = $state(Date.now());
     let route = $state<Route>(currentRoute());
     let duplicateWindow = $state(false);
+    let refreshingStatus = $state(false);
+    let refreshingProjects = $state(false);
+    let projectsError = $state<string | null>(null);
 
     const stream = new EventStream({
         url: '/api/v1/events',
@@ -75,6 +80,73 @@
             stream.stop();
         };
     });
+
+    // A manual refresh reads the complete status document directly. If the read
+    // fails, rebuilding the event stream asks for a fresh snapshot instead.
+    async function readStatus(): Promise<void> {
+        try {
+            const response = await fetch('/api/v1/status', {
+                headers: { accept: 'application/json' },
+                cache: 'no-store',
+            });
+            if (!response.ok) {
+                throw new Error(`status request failed with ${response.status}`);
+            }
+            status = (await response.json()) as Status;
+            statusReceivedAt = Date.now();
+        } catch {
+            stream.restart();
+        }
+    }
+
+    async function refreshStatus(): Promise<void> {
+        if (refreshingStatus) return;
+        refreshingStatus = true;
+        try {
+            await withMinimumSpin(readStatus());
+        } finally {
+            refreshingStatus = false;
+        }
+    }
+
+    // The home refresh is the explicit remote reconciliation: it re-reads the
+    // status document and starts one fetch per project that has a remote. The
+    // fetch runs as a Git operation, so the project list updates when it ends.
+    async function refreshProjects(): Promise<void> {
+        if (refreshingProjects) return;
+        refreshingProjects = true;
+        projectsError = null;
+        try {
+            await withMinimumSpin(
+                (async () => {
+                    await readStatus();
+                    const targets = projects.filter(
+                        project =>
+                            project.mainWorktree &&
+                            project.remoteUrls &&
+                            Object.keys(project.remoteUrls).length > 0
+                    );
+                    const failures: string[] = [];
+                    await Promise.allSettled(
+                        targets.map(async project => {
+                            try {
+                                await fetchRemote(project.mainWorktree);
+                            } catch (cause) {
+                                const message =
+                                    cause instanceof Error
+                                        ? cause.message
+                                        : 'the fetch could not be started';
+                                failures.push(`${project.name}: ${message}`);
+                            }
+                        })
+                    );
+                    projectsError = failures.length > 0 ? failures.join(' · ') : null;
+                })()
+            );
+        } finally {
+            refreshingProjects = false;
+        }
+    }
 
     const uptime = $derived.by(() => {
         if (!status) return '—';
@@ -684,7 +756,12 @@
 </script>
 
 <div class="shell">
-    <Topbar {connection} {connectionTitle} />
+    <Topbar
+        {connection}
+        {connectionTitle}
+        onRefresh={refreshStatus}
+        refreshing={refreshingStatus}
+    />
 
     <main class="page">
         <section class="page-head">
@@ -775,6 +852,17 @@
                     <button
                         type="button"
                         class="btn btn--ghost btn--sm"
+                        disabled={refreshingProjects}
+                        aria-busy={refreshingProjects}
+                        use:tooltip={'Reload the project list and fetch every configured remote'}
+                        onclick={() => void refreshProjects()}
+                    >
+                        <Icon name="refresh" size={14} class={refreshingProjects ? 'spin' : ''} />
+                        Refresh
+                    </button>
+                    <button
+                        type="button"
+                        class="btn btn--ghost btn--sm"
                         class:active={activeOnly}
                         aria-pressed={activeOnly}
                         disabled={busy}
@@ -808,6 +896,10 @@
                     />
                 </div>
             </div>
+
+            {#if projectsError}
+                <p class="notice notice--error projects-error">{projectsError}</p>
+            {/if}
 
             {#if projects.length === 0}
                 {#if activeOnly}
@@ -990,6 +1082,10 @@
 <TooltipLayer />
 
 <style>
+    .projects-error {
+        margin: 0 0 12px;
+    }
+
     .single-window {
         position: fixed;
         inset: 0;

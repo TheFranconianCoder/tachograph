@@ -103,8 +103,8 @@
                 onclick={onScan}
                 disabled={busy || scanning}
             >
-                <Icon name="refresh" size={14} />
-                {scanning ? 'Scanning…' : 'Scan now'}
+                <Icon name="refresh" size={14} class={scanning ? 'spin' : ''} />
+                Scan now
             </button>
         </div>
 

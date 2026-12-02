@@ -31,6 +31,11 @@ type Branch struct {
 	UpstreamGone bool   `json:"upstreamGone,omitempty"`
 	Ahead        int    `json:"ahead,omitempty"`
 	Behind       int    `json:"behind,omitempty"`
+	// MainAhead is the number of commits on the main branch that this local
+	// branch does not contain. It is the reverse-merge distance the Changes
+	// tab offers as "from main" and is set only for branches checked out in a
+	// worktree.
+	MainAhead    int    `json:"mainAhead,omitempty"`
 	WorktreePath string `json:"worktreePath,omitempty"`
 	Current      bool   `json:"current,omitempty"`
 	Main         bool   `json:"main,omitempty"`
@@ -319,6 +324,23 @@ func (e *Engine) branches(ctx context.Context, dir string, entries []worktreeEnt
 	for i := range branches {
 		if !branches[i].Remote && branches[i].Name == mainBranch {
 			branches[i].Main = true
+		}
+	}
+	// Only a branch checked out in a worktree has a Changes view and a merge
+	// target. The range excludes commits the branch already contains, so an
+	// integrated main branch reports zero.
+	if mainBranch != "" {
+		mainRef := "refs/heads/" + mainBranch
+		for i := range branches {
+			branch := &branches[i]
+			if branch.Remote || branch.WorktreePath == "" || branch.Name == mainBranch {
+				continue
+			}
+			output, err := e.read(ctx, dir, "rev-list", "--count", "refs/heads/"+branch.Name+".."+mainRef)
+			if err != nil {
+				continue
+			}
+			branch.MainAhead = parseInt(output)
 		}
 	}
 
