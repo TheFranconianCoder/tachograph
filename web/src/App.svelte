@@ -438,12 +438,16 @@
         navigate(gitURL(route.projectID, gitState({ tab: 'branches', branch })));
     }
 
-    function forgetGitWorktree(path: string): void {
+    function forgetGitWorktree(path: string, replacement: string | null = null): void {
         if (route.name !== 'git' || route.worktree !== path) return;
-        // The selected worktree no longer exists; fall back to the project's
-        // default checkout instead of keeping a dead path in the URL.
+        // A merge cleanup hands over the worktree that received the merge;
+        // otherwise the view falls back to the project's default checkout
+        // instead of keeping a dead path in the URL.
         navigate(
-            gitURL(route.projectID, gitState({ worktree: null, file: null, staged: false })),
+            gitURL(
+                route.projectID,
+                gitState({ worktree: replacement, file: null, staged: false })
+            ),
             true
         );
     }

@@ -182,10 +182,10 @@ func (e *Engine) Commit(ctx context.Context, worktreePath, message string) (Resu
 		return Result{}, ErrNoStagedChanges
 	}
 
-	output, err := e.run(ctx, dir, "commit", "-m", message)
+	output, err := e.runMerged(ctx, dir, "commit", "-m", message)
 	if err != nil {
-		// Keep the hook's stdout so the operation log and the details dialog
-		// show what it printed, not just Git's stderr summary.
+		// Git sends a hook's output to stderr. Keep both streams so the
+		// operation log and the details dialog show what the hook printed.
 		return Result{Output: output}, fmt.Errorf("commit: %w", err)
 	}
 	head, err := e.read(ctx, dir, "rev-parse", "--verify", "HEAD^{commit}")

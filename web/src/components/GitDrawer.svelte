@@ -73,7 +73,7 @@
         onSetCombineSelection: (hashes: string[]) => void;
         onCompare: (base: string, head: string, mode?: 'feature' | 'both') => void;
         onOpenWorktreeChanges: (path: string) => void;
-        onWorktreeRemoved: (path: string) => void;
+        onWorktreeRemoved: (path: string, replacement?: string | null) => void;
     }
 
     const {
@@ -151,6 +151,10 @@
     let deletingHash = $state('');
     let graphSequence = 0;
     let branchList = $state<HTMLDivElement>();
+    // Worktree paths deleted by a merge cleanup, mapped to the worktree that
+    // received the merge. loadInventory uses the target as the replacement
+    // before falling back to the project's main worktree.
+    const removalTargets = new Map<string, string>();
 
     const mainBranch = $derived(inventory?.branches.find(branch => branch.main)?.name ?? 'main');
     const hasMainBranch = $derived(Boolean(inventory?.branches.some(branch => branch.main)));
@@ -274,14 +278,25 @@
         try {
             inventory = await fetchInventory(projectID);
             // A merge followed by a worktree cleanup removes the checkout that
-            // the Changes view was showing. Fall back to the project's main
-            // worktree instead of keeping the dead path in the URL.
+            // the Changes view was showing. Replace it with the merge target,
+            // while any other removal falls back to the project's main worktree.
             if (worktree && !inventory.worktrees.some(state => state.path === worktree)) {
-                onWorktreeRemoved(worktree);
+                const remembered = removalTargets.get(worktree) ?? null;
+                const replacement =
+                    remembered && inventory.worktrees.some(state => state.path === remembered)
+                        ? remembered
+                        : null;
+                removalTargets.delete(worktree);
+                onWorktreeRemoved(worktree, replacement);
             }
         } catch (cause) {
             error = cause instanceof Error ? cause.message : 'could not load the project';
         }
+    }
+
+    function rememberRemovedSource(source: string, target: string): void {
+        if (!source || !target || source === target) return;
+        removalTargets.set(source, target);
     }
 
     async function loadGraph(reset = true): Promise<void> {
@@ -1549,6 +1564,7 @@
         allowUnrelatedHistories={allowUnrelatedHistories}
         {operations}
         onClose={() => (squashSource = null)}
+        onSourceRemoved={rememberRemovedSource}
         onFinished={() => {
             void loadInventory();
             void loadGraph(true);

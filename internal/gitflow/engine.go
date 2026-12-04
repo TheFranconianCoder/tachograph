@@ -235,6 +235,26 @@ func (e *Engine) read(ctx context.Context, dir string, args ...string) (string, 
 	return e.run(ctx, dir, append([]string{"--no-optional-locks"}, args...)...)
 }
 
+// runMerged runs git and returns stdout and stderr as one trimmed string.
+// Commit hooks print to stderr, so a hook's message would otherwise be missing
+// from the operation log and the details view.
+func (e *Engine) runMerged(ctx context.Context, dir string, args ...string) (string, error) {
+	ctx, cancel := e.context(ctx)
+	defer cancel()
+	stdout, stderr, err := e.raw(ctx, dir, args...)
+	output := strings.TrimSpace(stdout)
+	if text := strings.TrimSpace(stderr); text != "" {
+		if output != "" {
+			output += "\n"
+		}
+		output += text
+	}
+	if err != nil {
+		return output, fmt.Errorf("git %s: %w", strings.Join(args, " "), err)
+	}
+	return output, nil
+}
+
 // runStatus is read for commands where exit code 1 is a normal answer.
 func (e *Engine) runStatus(ctx context.Context, dir string, args ...string) (string, int, error) {
 	ctx, cancel := e.context(ctx)

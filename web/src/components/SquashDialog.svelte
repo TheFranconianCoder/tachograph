@@ -37,6 +37,7 @@
         operations: GitOperation[];
         onClose: () => void;
         onFinished: () => void;
+        onSourceRemoved?: (sourcePath: string, targetPath: string) => void;
     }
 
     const {
@@ -51,6 +52,7 @@
         operations,
         onClose,
         onFinished,
+        onSourceRemoved,
     }: Props = $props();
 
     const terminalStates = new Set(['succeeded', 'failed', 'rejected', 'conflicted', 'cancelled']);
@@ -72,6 +74,9 @@
     let conflicts = $state<string[]>([]);
     let resultCommit = $state('');
     let resultCheckpoint = $state('');
+    // The target chosen at submit time. Kept across cleanup so a successful
+    // source deletion can hand the recipient of the merge back to the drawer.
+    let resultTarget = $state('');
     let copiedResult = $state(false);
     let cleanupKind = $state<'' | 'branch' | 'worktree'>('');
     let cleanupLoading = $state(false);
@@ -280,6 +285,7 @@
         resultCommit = '';
         resultCheckpoint = '';
         copiedResult = false;
+        resultTarget = target;
         resetCleanup();
         void runOperation(mergeBranch(target, source, mode, message, allowUnrelated));
     }
@@ -372,11 +378,16 @@
         cleanupOperation = '';
         cleanupSubmitting = false;
         if (operation.state === 'succeeded') {
+            // A worktree deletion removes the path the Changes view may show.
+            // Report the deleted source together with the target that received
+            // the merge so the drawer can keep the view on the recipient.
+            const deletedPath = cleanupKind === 'worktree' ? cleanupWorktree?.path ?? '' : '';
             cleanupDone = true;
             cleanupKind = '';
             cleanupBranch = null;
             cleanupWorktree = null;
             cleanupForce = false;
+            if (deletedPath && resultTarget) onSourceRemoved?.(deletedPath, resultTarget);
             onFinished();
             return;
         }
