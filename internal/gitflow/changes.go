@@ -184,7 +184,9 @@ func (e *Engine) Commit(ctx context.Context, worktreePath, message string) (Resu
 
 	output, err := e.run(ctx, dir, "commit", "-m", message)
 	if err != nil {
-		return Result{}, fmt.Errorf("commit: %w", err)
+		// Keep the hook's stdout so the operation log and the details dialog
+		// show what it printed, not just Git's stderr summary.
+		return Result{Output: output}, fmt.Errorf("commit: %w", err)
 	}
 	head, err := e.read(ctx, dir, "rev-parse", "--verify", "HEAD^{commit}")
 	if err != nil {

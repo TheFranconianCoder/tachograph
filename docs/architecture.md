@@ -132,6 +132,13 @@ The UI opens exactly one SSE connection to `GET /api/v1/events`:
 
 The frontend replaces its whole state with each frame. There are no partial patches that could drift.
 
+Each `operations[]` entry in the frame carries only a bounded output preview. The Changes commit
+feedback and the Branches Git activity strip render at most two lines of it; a per-entry **Details**
+button opens a modal that fetches the full captured output from
+`GET /api/v1/git/operations/output?id=<operation-id>`. The response includes a `truncated` flag, so a
+hook that exceeded the detail limit is marked instead of silently cut
+([ADR 0005](adr/0005-operation-output-preview-and-detail.md)).
+
 Activity is a separate, smaller view. The recorder keeps the newest event per worktree and merges it
 with the newest finished Git operation for that worktree. The result is persisted in
 `$XDG_STATE_HOME/tachograph/activity.json` and restored on startup, so the table is not empty after a
@@ -152,7 +159,7 @@ and uses `git status --porcelain=v2 --branch` plus the presence of `SQUASH_MSG`,
 | Service | `/status`, `/health`, `/events` |
 | Discovery | `/projects`, `/roots`, `/patterns`, `/scan`, `/lifecycle` |
 | Timeline | `/timeline`, `/snapshot`, `/range`, `/worktree-diff`, `/snapshot/label`, `/revert` |
-| Git | `/git`, `/git/graph`, `/git/compare`, `/git/commit`, `/git/changes`, `/git/stage`, `/git/revert`, `/git/ignore`, `/git/push`, `/git/merge`, `/git/squash`, `/git/combine` |
+| Git | `/git`, `/git/graph`, `/git/compare`, `/git/commit`, `/git/changes`, `/git/stage`, `/git/revert`, `/git/ignore`, `/git/push`, `/git/merge`, `/git/squash`, `/git/combine`, `/git/operations/cancel`, `/git/operations/output` |
 | Recording | `/recording/pause`, `/recording/resume`, `/recording/poll` |
 
 All mutating requests go through `guardRequests`:
@@ -232,8 +239,10 @@ half-finished index, checkout, pull, or squash. Fetch and push only move refs an
 - A failed snapshot backs off for 30 seconds. `ErrWorktreeBusy` retries after one second instead.
 - Snapshot work has a 30-second timeout; the Git engine defaults to two minutes; the source status
   check uses five seconds.
-- Rendered patches are capped at 256 KiB and 500 files. Git operation output is bounded and
-  credentials in URLs are redacted.
+- Rendered patches are capped at 256 KiB and 500 files. Git operation output is bounded by
+  `git.outputPreviewLimit` (16 KiB) in the status document and the SSE stream, while the full output
+  up to `git.outputLimit` (256 KiB) is served only through `GET /api/v1/git/operations/output`.
+  Credentials in URLs are redacted in both.
 - Scan errors are collected per root and repository, logged, and exposed as `scanError`; one broken
   path does not hide the rest.
 - The UI reconnects SSE with backoff and rebuilds a half-open connection when no heartbeat or data

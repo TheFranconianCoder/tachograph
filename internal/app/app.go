@@ -185,9 +185,10 @@ func New(cfg Config, cfgPath string, opts Options, log *slog.Logger) (*App, erro
 		OnEvent:     instance.recordRecorderEvent,
 	})
 	instance.operations = gitflow.NewManager(gitflow.ManagerOptions{
-		Gate:        instance.gate,
-		OutputLimit: cfg.Git.OutputLimit,
-		OnChange:    instance.notifyStatus,
+		Gate:         instance.gate,
+		PreviewLimit: cfg.Git.OutputPreviewLimit,
+		DetailLimit:  cfg.Git.OutputLimit,
+		OnChange:     instance.notifyStatus,
 		OnFinish: func(operation gitflow.Operation) {
 			if operation.Worktree == "" {
 				return

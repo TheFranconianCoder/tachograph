@@ -536,7 +536,7 @@ func waitGitOperation(port int, id string) (gitflow.Operation, error) {
 				return operation, nil
 			case gitflow.OperationFailed, gitflow.OperationRejected,
 				gitflow.OperationConflicted, gitflow.OperationCancelled:
-				message := strings.TrimSpace(operation.Output)
+				message := failureMessage(port, operation)
 				if message == "" {
 					message = operation.State
 				}
@@ -548,6 +548,16 @@ func waitGitOperation(port int, id string) (gitflow.Operation, error) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
+}
+
+func failureMessage(port int, operation gitflow.Operation) string {
+	// The status document only carries a bounded preview. Ask for the full
+	// output so a failed command reports the complete hook or Git message.
+	var detail gitflow.OperationOutput
+	if err := gitGet(port, "/api/v1/git/operations/output", url.Values{"id": {operation.ID}}, &detail); err == nil {
+		return strings.TrimSpace(detail.Output)
+	}
+	return strings.TrimSpace(operation.Output)
 }
 
 func firstLine(value string) string {

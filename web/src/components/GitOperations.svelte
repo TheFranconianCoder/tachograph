@@ -1,4 +1,6 @@
 <script lang="ts">
+    import OperationOutputDialog from './OperationOutputDialog.svelte';
+    import { isTerminalOperation, operationDuration, operationExcerpt } from '../lib/operation';
     import type { GitOperation } from '../lib/git';
 
     interface Props {
@@ -9,20 +11,9 @@
 
     const { operations, now, onCancel }: Props = $props();
 
-    const terminalStates = new Set(['succeeded', 'failed', 'rejected', 'conflicted', 'cancelled']);
     const newest = $derived(operations.slice(-3).reverse());
-
-    function elapsed(operation: GitOperation): string {
-        const started = Date.parse(operation.startedAt ?? '');
-        if (Number.isNaN(started)) return '';
-        const finished = operation.finishedAt ? Date.parse(operation.finishedAt) : now;
-        if (Number.isNaN(finished)) return '';
-        const seconds = Math.max(0, Math.round((finished - started) / 1000));
-        if (seconds < 60) return `${seconds}s`;
-        const minutes = Math.floor(seconds / 60);
-        const rest = seconds % 60;
-        return rest > 0 ? `${minutes}m ${rest}s` : `${minutes}m`;
-    }
+    let selectedID = $state('');
+    const selected = $derived(operations.find(operation => operation.id === selectedID) ?? null);
 
     function tone(operation: GitOperation): string {
         switch (operation.state) {
@@ -43,7 +34,7 @@
     }
 
     function canCancel(operation: GitOperation): boolean {
-        return operation.kind === 'fetch' && !terminalStates.has(operation.state);
+        return operation.kind === 'fetch' && !isTerminalOperation(operation);
     }
 </script>
 
@@ -68,7 +59,7 @@
                             {#if operation.behind}<span class="sync-behind">↓{operation.behind}</span>{/if}
                         </span>
                     {/if}
-                    <span class="faint elapsed">{elapsed(operation)}</span>
+                    <span class="faint elapsed">{operationDuration(operation, now)}</span>
                     {#if canCancel(operation)}
                         <button
                             type="button"
@@ -78,12 +69,15 @@
                             Cancel
                         </button>
                     {/if}
+                    <button
+                        type="button"
+                        class="btn btn--ghost btn--sm details"
+                        onclick={() => (selectedID = operation.id)}
+                    >
+                        Details
+                    </button>
                 </div>
-                <div class="operation-output">
-                    <span class="operation-output__label faint mono">Output</span>
-                    <pre class="mono" class:faint={!operation.output}>{operation.output ||
-                        (terminalStates.has(operation.state) ? 'No output.' : 'Waiting for output…')}</pre>
-                </div>
+                <p class="operation-excerpt mono">{operationExcerpt(operation)}</p>
                 {#if operation.removedRefs && operation.removedRefs.length > 0}
                     <p class="removed mono faint">
                         removed {operation.removedRefs.join(', ')}
@@ -94,16 +88,17 @@
     {/if}
 </div>
 
+{#if selected}
+    <OperationOutputDialog operation={selected} {now} onClose={() => (selectedID = '')} />
+{/if}
+
 <style>
     .operation-strip {
         display: flex;
         flex-direction: column;
-        gap: 6px;
-        height: 210px;
+        gap: 8px;
         margin-bottom: 12px;
         padding: 8px 10px;
-        overflow-y: auto;
-        scrollbar-gutter: stable;
         border: 1px solid var(--line);
         border-radius: var(--radius-sm);
         background: var(--bg);
@@ -117,7 +112,7 @@
     .operation-row {
         display: flex;
         flex-direction: column;
-        gap: 4px;
+        gap: 3px;
         min-width: 0;
     }
 
@@ -141,6 +136,10 @@
         font-size: 9.5px;
     }
 
+    .details {
+        flex: none;
+    }
+
     .sync {
         font-size: 10px;
     }
@@ -153,24 +152,12 @@
         color: var(--info);
     }
 
-    .operation-output {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-    }
-
-    .operation-output__label {
-        font-size: 9.5px;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-    }
-
-    .operation-output pre {
-        height: 64px;
+    .operation-excerpt {
         margin: 0;
-        overflow: auto;
         font-size: 9.5px;
+        line-height: 1.4;
         white-space: pre-wrap;
+        overflow-wrap: anywhere;
     }
 
     .removed {

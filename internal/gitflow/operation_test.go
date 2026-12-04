@@ -11,7 +11,7 @@ import (
 )
 
 func TestManagerSerializesProjects(t *testing.T) {
-	manager := NewManager(ManagerOptions{OutputLimit: 1024})
+	manager := NewManager(ManagerOptions{PreviewLimit: 1024})
 	defer manager.Close()
 
 	release := make(chan struct{})
@@ -160,7 +160,7 @@ func TestManagerHoldsWriteGateForMutatingOperations(t *testing.T) {
 }
 
 func TestManagerBoundsOutput(t *testing.T) {
-	manager := NewManager(ManagerOptions{OutputLimit: 32})
+	manager := NewManager(ManagerOptions{PreviewLimit: 32})
 	defer manager.Close()
 
 	operation, err := manager.Submit("p", "stage", "/w", "", true, func(context.Context) (Result, error) {
@@ -175,6 +175,45 @@ func TestManagerBoundsOutput(t *testing.T) {
 	}
 	if len(finished.Output) > 64 {
 		t.Errorf("output = %q, want a bounded buffer", finished.Output)
+	}
+}
+
+func TestManagerPreviewAndDetailOutput(t *testing.T) {
+	manager := NewManager(ManagerOptions{PreviewLimit: 64, DetailLimit: 512})
+	defer manager.Close()
+
+	lines := strings.Repeat("secret https://user:token@example.com/repo line\n", 100)
+	operation, err := manager.Submit("p", "commit", "/w", "", true, func(context.Context) (Result, error) {
+		return Result{State: "succeeded", Output: lines}, nil
+	})
+	if err != nil {
+		t.Fatalf("Submit: %v", err)
+	}
+	finished := waitOperation(t, manager, operation.ID)
+
+	if !strings.Contains(finished.Output, "(output truncated)") {
+		t.Errorf("preview = %q, want a truncation marker", finished.Output)
+	}
+	if strings.Contains(finished.Output, "token") {
+		t.Errorf("preview leaked a credential: %q", finished.Output)
+	}
+
+	detail, ok := manager.DetailOutput(operation.ID)
+	if !ok {
+		t.Fatal("DetailOutput returned no operation")
+	}
+	if !detail.Truncated {
+		t.Error("detail was not marked truncated")
+	}
+	if len(detail.Output) <= len(finished.Output) {
+		t.Errorf("detail length %d <= preview length %d", len(detail.Output), len(finished.Output))
+	}
+	if strings.Contains(detail.Output, "token") {
+		t.Errorf("detail leaked a credential: %q", detail.Output)
+	}
+
+	if _, ok := manager.DetailOutput("op_missing"); ok {
+		t.Error("DetailOutput accepted an unknown id")
 	}
 }
 

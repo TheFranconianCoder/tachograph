@@ -630,6 +630,7 @@ POST /api/v1/git/fetch              {"path": "..."}
 POST /api/v1/git/pull               {"path": "...", "strategy": "ff-only"}
 POST /api/v1/git/push               {"path": "...", "publish": false, "remote": "origin"}
 POST /api/v1/git/operations/cancel  {"id": "op_..."}
+GET  /api/v1/git/operations/output?id=<operation-id>
 GET  /api/v1/git/merge?path=<target>&source=<branch>
 POST /api/v1/git/merge              {"path": "<target>", "source": "<branch>", "mode": "squash|merge|ff-only", "message": "...", "allowUnrelated": false}
 POST /api/v1/git/merge/abort        {"path": "<target>"}
@@ -760,7 +761,8 @@ git:
   allowUnrelatedHistories: false
   graphLimit: 200
   timeout: 2m
-  outputLimit: 16384
+  outputLimit: 262144          # full output for the details dialog
+  outputPreviewLimit: 16384    # preview embedded in the status stream
 worktrees:
   patterns:
     - ~/worktrees/*

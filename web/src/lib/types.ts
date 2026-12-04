@@ -89,6 +89,7 @@ export interface GitSettings {
     graphLimit: number;
     timeout: string;
     outputLimit: number;
+    outputPreviewLimit: number;
 }
 
 export interface Status {

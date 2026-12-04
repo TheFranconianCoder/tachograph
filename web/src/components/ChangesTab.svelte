@@ -3,6 +3,7 @@
     import AmendDialog from './AmendDialog.svelte';
     import DiffView from './DiffView.svelte';
     import IgnoreDialog from './IgnoreDialog.svelte';
+    import OperationOutputDialog from './OperationOutputDialog.svelte';
     import PartialStageView from './PartialStageView.svelte';
     import Icon from './ui/Icon.svelte';
     import HighlightPath from './ui/HighlightPath.svelte';
@@ -22,6 +23,7 @@
     import type { GitBranch, GitChangeFile, GitDiff, GitOperation, GitSafety } from '../lib/git';
     import { confirm } from '../lib/confirm.svelte';
     import { loadCommitDraft, saveCommitDraft } from '../lib/commitDraft';
+    import { operationExcerpt } from '../lib/operation';
     import { withMinimumSpin } from '../lib/spin';
     import { resolvedTheme } from '../lib/theme.svelte';
     import { tooltip } from '../lib/tooltip.svelte';
@@ -87,8 +89,9 @@
     let draftRestored = false;
     let submitting = $state(false);
     let pendingOperation = $state('');
-    let operationError = $state('');
-    let operationOutput = $state('');
+    let operationStartError = $state('');
+    let operationResult = $state<GitOperation | null>(null);
+    let detailsOpen = $state(false);
     let revision = $state(0);
     let loadSequence = 0;
     let messageInput: HTMLTextAreaElement | undefined = $state();
@@ -261,15 +264,15 @@
 
     async function runOperation(operation: Promise<{ operation: GitOperation }>): Promise<void> {
         submitting = true;
-        operationError = '';
-        operationOutput = '';
+        operationStartError = '';
+        operationResult = null;
         error = null;
         try {
             const result = await operation;
             pendingOperation = result.operation.id;
         } catch (cause) {
             submitting = false;
-            operationError = cause instanceof Error ? cause.message : 'the Git operation could not be started';
+            operationStartError = cause instanceof Error ? cause.message : 'the Git operation could not be started';
         }
     }
 
@@ -392,9 +395,9 @@
         if (!operation || !terminalStates.has(operation.state)) return;
         pendingOperation = '';
         submitting = false;
+        operationStartError = '';
+        operationResult = operation;
         if (operation.state === 'succeeded') {
-            operationError = '';
-            operationOutput = (operation.output ?? '').trim();
             const committed = operation.kind === 'commit' || operation.kind === 'amend';
             void loadChanges().then(() => {
                 if (!committed) return;
@@ -404,9 +407,7 @@
                 }
                 onCommitted();
             });
-            return;
         }
-        operationError = operation.error || operation.output || operation.state;
     });
 </script>
 
@@ -667,10 +668,23 @@
                     </button>
                 </div>
             </div>
-            {#if operationError}
-                <p class="notice notice--error commit-notice">{operationError}</p>
-            {:else if operationOutput}
-                <p class="muted commit-output mono">{operationOutput}</p>
+            {#if operationStartError}
+                <p class="notice notice--error commit-notice">{operationStartError}</p>
+            {:else if operationResult}
+                <div class="commit-result">
+                    <p
+                        class={`commit-result__text mono${operationResult.state !== 'succeeded' ? ' commit-result__text--error' : ''}`}
+                    >
+                        {operationExcerpt(operationResult)}
+                    </p>
+                    <button
+                        type="button"
+                        class="btn btn--ghost btn--sm"
+                        onclick={() => (detailsOpen = true)}
+                    >
+                        Details
+                    </button>
+                </div>
             {/if}
         </div>
 
@@ -807,8 +821,8 @@
                 onClose={() => (partialFor = null)}
                 onStarted={(id) => {
                     submitting = false;
-                    operationError = '';
-                    operationOutput = '';
+                    operationStartError = '';
+                    operationResult = null;
                     pendingOperation = id;
                 }}
             />
@@ -836,6 +850,14 @@
             void loadChanges();
             onCommitted();
         }}
+    />
+{/if}
+
+{#if detailsOpen && operationResult}
+    <OperationOutputDialog
+        operation={operationResult}
+        now={Date.now()}
+        onClose={() => (detailsOpen = false)}
     />
 {/if}
 
@@ -1185,10 +1207,30 @@
         white-space: pre-wrap;
     }
 
-    .commit-output {
-        margin: 6px 0 0;
+    .commit-result {
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+        margin-top: 8px;
+    }
+
+    .commit-result__text {
+        flex: 1;
+        min-width: 0;
+        margin: 0;
+        display: -webkit-box;
+        overflow: hidden;
         font-size: 9.5px;
+        line-height: 1.4;
         white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+    }
+
+    .commit-result__text--error {
+        color: var(--danger);
     }
 
     .branch-bar {

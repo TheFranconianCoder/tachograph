@@ -21,7 +21,8 @@ const (
 	defaultHibernateAfterMS  = 300000
 	defaultRecorderWorkers   = 4
 	defaultWatcherEngine     = "auto"
-	defaultGitOutputLimit    = 16 * 1024
+	defaultGitOutputLimit    = 256 * 1024
+	defaultGitPreviewLimit   = 16 * 1024
 )
 
 // Config is the on-disk configuration.
@@ -49,6 +50,7 @@ type GitConfig struct {
 	GraphLimit              int    `yaml:"graphLimit" json:"graphLimit"`
 	Timeout                 string `yaml:"timeout" json:"timeout"`
 	OutputLimit             int    `yaml:"outputLimit" json:"outputLimit"`
+	OutputPreviewLimit      int    `yaml:"outputPreviewLimit" json:"outputPreviewLimit"`
 }
 
 // DiffConfig selects the renderer for snapshot patches.
@@ -164,6 +166,7 @@ func DefaultConfig() Config {
 			GraphLimit:              gitflow.DefaultGraphLimit,
 			Timeout:                 gitflow.DefaultTimeout.String(),
 			OutputLimit:             defaultGitOutputLimit,
+			OutputPreviewLimit:      defaultGitPreviewLimit,
 		},
 		Autostart: false,
 		History: HistoryConfig{
@@ -310,6 +313,12 @@ func LoadConfig(path string) (Config, error) {
 	}
 	if cfg.Git.OutputLimit <= 0 {
 		cfg.Git.OutputLimit = defaultGitOutputLimit
+	}
+	if cfg.Git.OutputPreviewLimit <= 0 {
+		cfg.Git.OutputPreviewLimit = defaultGitPreviewLimit
+	}
+	if cfg.Git.OutputPreviewLimit > cfg.Git.OutputLimit {
+		cfg.Git.OutputPreviewLimit = cfg.Git.OutputLimit
 	}
 	if cfg.Roots == nil {
 		cfg.Roots = []string{}

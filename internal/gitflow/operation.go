@@ -28,24 +28,36 @@ const (
 
 const (
 	operationHistoryLimit = 50
-	defaultOutputLimit    = 16 * 1024
+	defaultPreviewLimit   = 16 * 1024
+	defaultDetailLimit    = 256 * 1024
 )
+
+// OperationOutput is the full captured output served on demand, with the flag
+// that says whether the detail limit cut it off.
+type OperationOutput struct {
+	Output    string `json:"output"`
+	Truncated bool   `json:"truncated"`
+}
 
 // ManagerOptions configures the per-project operation runner.
 type ManagerOptions struct {
-	Gate        *snapshotgate.Gate
+	Gate *snapshotgate.Gate
+	// PreviewLimit bounds the output embedded in every status frame.
+	PreviewLimit int
+	// DetailLimit bounds the full output served by DetailOutput.
+	DetailLimit int
 	OnChange    func()
 	OnFinish    func(Operation)
-	OutputLimit int
 }
 
 // Manager serializes writes per project, bounds their output and publishes
 // their state through the app's status stream.
 type Manager struct {
-	gate        *snapshotgate.Gate
-	onChange    func()
-	onFinish    func(Operation)
-	outputLimit int
+	gate         *snapshotgate.Gate
+	onChange     func()
+	onFinish     func(Operation)
+	previewLimit int
+	detailLimit  int
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -60,22 +72,30 @@ type Manager struct {
 // NewManager creates a manager. OnChange is called for every state transition;
 // OnFinish runs after the worktree gate has been released.
 func NewManager(opts ManagerOptions) *Manager {
-	outputLimit := opts.OutputLimit
-	if outputLimit <= 0 {
-		outputLimit = defaultOutputLimit
+	previewLimit := opts.PreviewLimit
+	if previewLimit <= 0 {
+		previewLimit = defaultPreviewLimit
+	}
+	detailLimit := opts.DetailLimit
+	if detailLimit <= 0 {
+		detailLimit = defaultDetailLimit
+	}
+	if detailLimit < previewLimit {
+		detailLimit = previewLimit
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Manager{
-		gate:        opts.Gate,
-		onChange:    opts.OnChange,
-		onFinish:    opts.OnFinish,
-		outputLimit: outputLimit,
-		ctx:         ctx,
-		cancel:      cancel,
-		active:      make(map[string]string),
-		operations:  make(map[string]*Operation),
-		order:       []string{},
-		cancels:     make(map[string]context.CancelFunc),
+		gate:         opts.Gate,
+		onChange:     opts.OnChange,
+		onFinish:     opts.OnFinish,
+		previewLimit: previewLimit,
+		detailLimit:  detailLimit,
+		ctx:          ctx,
+		cancel:       cancel,
+		active:       make(map[string]string),
+		operations:   make(map[string]*Operation),
+		order:        []string{},
+		cancels:      make(map[string]context.CancelFunc),
 	}
 }
 
@@ -171,6 +191,22 @@ func (m *Manager) Operation(id string) (Operation, bool) {
 		return Operation{}, false
 	}
 	return *operation, true
+}
+
+// DetailOutput returns the full captured output for one operation and whether
+// the detail limit truncated it. The status documents keep the small preview;
+// this is only read when the user opens the details.
+func (m *Manager) DetailOutput(id string) (OperationOutput, bool) {
+	if m == nil {
+		return OperationOutput{}, false
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	operation, ok := m.operations[id]
+	if !ok {
+		return OperationOutput{}, false
+	}
+	return OperationOutput{Output: operation.FullOutput, Truncated: operation.OutputTruncated}, true
 }
 
 // Snapshot returns the newest operations, oldest first.
@@ -289,7 +325,9 @@ func (m *Manager) run(ctx context.Context, id, projectID string, gated bool, run
 		}
 		output += operationError
 	}
-	output = boundOutput(redactCredentials(output), m.outputLimit)
+	redacted := redactCredentials(output)
+	preview, _ := boundOutput(redacted, m.previewLimit)
+	full, truncated := boundOutput(redacted, m.detailLimit)
 	operationError = redactCredentials(operationError)
 
 	m.mu.Lock()
@@ -297,7 +335,9 @@ func (m *Manager) run(ctx context.Context, id, projectID string, gated bool, run
 	if ok {
 		operation.State = state
 		operation.FinishedAt = time.Now().UTC().Format(time.RFC3339)
-		operation.Output = output
+		operation.Output = preview
+		operation.FullOutput = full
+		operation.OutputTruncated = truncated
 		operation.Commit = result.Commit
 		operation.Checkpoint = result.Checkpoint
 		operation.Conflicts = conflicts
@@ -361,15 +401,15 @@ func operationID() string {
 	return fmt.Sprintf("op_%d", time.Now().UnixNano())
 }
 
-func boundOutput(output string, limit int) string {
+func boundOutput(output string, limit int) (string, bool) {
 	if limit <= 0 || len(output) <= limit {
-		return output
+		return output, false
 	}
 	cut := strings.LastIndexByte(output[:limit], '\n')
 	if cut <= 0 {
 		cut = limit
 	}
-	return output[:cut] + "\n(output truncated)"
+	return output[:cut] + "\n(output truncated)", true
 }
 
 // credentialPattern matches the userinfo part of a URL, which is where Git

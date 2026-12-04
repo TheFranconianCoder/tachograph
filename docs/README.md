@@ -16,6 +16,7 @@ which owns orientation and the working agreements.
 | [ADR 0002](adr/0002-git-workflow-safety.md) | Safety boundaries for the project Git workflow |
 | [ADR 0003](adr/0003-the-app-inherits-the-login-shell-path.md) | Why the app takes its PATH from the login shell |
 | [ADR 0004](adr/0004-tests-ignore-the-developers-git-config.md) | Why tests ignore the developer's Git configuration |
+| [ADR 0005](adr/0005-operation-output-preview-and-detail.md) | Why operation output is a bounded preview with an on-demand detail |
 | [Product plan](plans/tachograph.md) | Product direction, milestones, and the implemented scope |
 
 ## Reading paths

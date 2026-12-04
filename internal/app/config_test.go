@@ -90,7 +90,8 @@ func TestLoadConfigGitDefaultsAndValidation(t *testing.T) {
 	if cfg.Git.Pull != "ff-only" || cfg.Git.Merge != "squash" || !cfg.Git.FetchPrune {
 		t.Errorf("git defaults = %+v", cfg.Git)
 	}
-	if cfg.Git.GraphLimit != 200 || cfg.Git.OutputLimit != defaultGitOutputLimit {
+	if cfg.Git.GraphLimit != 200 || cfg.Git.OutputLimit != defaultGitOutputLimit ||
+		cfg.Git.OutputPreviewLimit != defaultGitPreviewLimit {
 		t.Errorf("git limits = %+v", cfg.Git)
 	}
 	if timeout, err := time.ParseDuration(cfg.Git.Timeout); err != nil || timeout != 2*time.Minute {

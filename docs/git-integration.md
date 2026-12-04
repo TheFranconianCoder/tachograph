@@ -431,8 +431,19 @@ partial restore from replacing a good file and avoids invoking a user hook or fi
 | `gitflow.Manager` | One project | Rejects a second mutating operation with `another Git operation is running`. |
 
 Timeouts: two minutes for a Git engine operation, 30 seconds for a snapshot, five seconds for the
-source status probe, and 30 seconds for the standalone history CLI. Output is bounded and any URL
-userinfo is redacted before an operation is stored or shown.
+source status probe, and 30 seconds for the standalone history CLI. Output is stored in two bounds:
+`git.outputPreviewLimit` (default 16 KiB) for the preview in the status document and
+`git.outputLimit` (default 256 KiB) for the full output. A failed `git commit` keeps the hook's stdout
+in the operation output. Any URL userinfo is redacted before an operation is stored or shown, in both
+the preview and the detail.
+
+### Operation output
+
+The status document and SSE stream carry only the bounded preview. The complete captured output is
+served — and only served — through `GET /api/v1/git/operations/output?id=<operation-id>`, which
+returns `{"output": "...", "truncated": true|false}`. The UI renders at most two inline lines and
+loads the rest in a details dialog on demand; a failed CLI command reads the detail endpoint for its
+error message. The response is 400 without `id` and 404 for an unknown operation.
 
 ---
 

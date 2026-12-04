@@ -61,6 +61,11 @@ export interface GitOperation {
     behind?: number;
 }
 
+export interface GitOperationOutput {
+    output: string;
+    truncated: boolean;
+}
+
 export interface GitChangeFile {
     path: string;
     oldPath?: string;
@@ -611,6 +616,10 @@ export function pushBranch(
 
 export function cancelGitOperation(id: string): Promise<{ cancelled: boolean }> {
     return postJSON<{ cancelled: boolean }>('/api/v1/git/operations/cancel', { id });
+}
+
+export function fetchGitOperationOutput(id: string): Promise<GitOperationOutput> {
+    return getJSON<GitOperationOutput>('/api/v1/git/operations/output', { id });
 }
 
 export function createTag(

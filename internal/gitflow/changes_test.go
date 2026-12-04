@@ -203,15 +203,20 @@ func TestCommitHookFailureKeepsStage(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(hook), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(hook, []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+	script := "#!/bin/sh\necho 'hook stdout marker'\necho 'hook stderr marker' >&2\nexit 1\n"
+	if err := os.WriteFile(hook, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Remove(hook) })
 
 	write(t, filepath.Join(fx.feature, "blocked.txt"), "blocked\n")
 	git(t, fx.feature, "add", "blocked.txt")
-	if _, err := fx.engine.Commit(ctx, fx.feature, "blocked by hook"); err == nil {
+	result, err := fx.engine.Commit(ctx, fx.feature, "blocked by hook")
+	if err == nil {
 		t.Fatal("commit succeeded despite a failing pre-commit hook")
+	}
+	if !strings.Contains(result.Output, "hook stdout marker") {
+		t.Errorf("result output = %q, want the hook's stdout", result.Output)
 	}
 	changes, err := fx.engine.Changes(ctx, fx.feature)
 	if err != nil {

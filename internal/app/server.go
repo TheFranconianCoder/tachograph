@@ -166,6 +166,7 @@ func (a *App) handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/git/pull", a.handleGitPull)
 	mux.HandleFunc("POST /api/v1/git/push", a.handleGitPush)
 	mux.HandleFunc("POST /api/v1/git/operations/cancel", a.handleGitCancel)
+	mux.HandleFunc("GET /api/v1/git/operations/output", a.handleGitOperationOutput)
 	mux.HandleFunc("PUT /api/v1/snapshot/label", a.handleSetLabel)
 	mux.HandleFunc("POST /api/v1/revert", a.handleRevert)
 	mux.HandleFunc("GET /api/v1/roots", a.handleRootsList)

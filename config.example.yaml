@@ -71,9 +71,11 @@ git:
   allowUnrelatedHistories: false
   # Default commit graph window. Older commits can be loaded explicitly.
   graphLimit: 200
-  # Timeout per Git process and the maximum stored operation output.
+  # Timeout per Git process, the full output kept for the details dialog, and
+  # the smaller preview embedded in every status frame.
   timeout: 2m
-  outputLimit: 16384
+  outputLimit: 262144
+  outputPreviewLimit: 16384
 worktrees:
   # Globs for worktrees whose main repository is outside the roots.
   # Absolute paths or paths starting with ~; * ? [] are supported.

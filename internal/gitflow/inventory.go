@@ -58,26 +58,30 @@ type WorktreeState struct {
 // Operation is one queued or finished Git operation. The manager fills it in;
 // the inventory reports the current list.
 type Operation struct {
-	ID          string   `json:"id"`
-	Kind        string   `json:"kind"`
-	Project     string   `json:"project"`
-	Worktree    string   `json:"worktree,omitempty"`
-	State       string   `json:"state"`
-	StartedAt   string   `json:"startedAt,omitempty"`
-	FinishedAt  string   `json:"finishedAt,omitempty"`
-	Checkpoint  string   `json:"checkpoint,omitempty"`
-	Message     string   `json:"message,omitempty"`
-	Output      string   `json:"output,omitempty"`
-	Commit      string   `json:"commit,omitempty"`
-	ExitCode    int      `json:"exitCode,omitempty"`
-	Conflicts   []string `json:"conflicts,omitempty"`
-	Removed     []string `json:"removed,omitempty"`
-	Error       string   `json:"error,omitempty"`
-	Branch      string   `json:"branch,omitempty"`
-	Upstream    string   `json:"upstream,omitempty"`
-	RemovedRefs []string `json:"removedRefs,omitempty"`
-	Ahead       int      `json:"ahead,omitempty"`
-	Behind      int      `json:"behind,omitempty"`
+	ID         string `json:"id"`
+	Kind       string `json:"kind"`
+	Project    string `json:"project"`
+	Worktree   string `json:"worktree,omitempty"`
+	State      string `json:"state"`
+	StartedAt  string `json:"startedAt,omitempty"`
+	FinishedAt string `json:"finishedAt,omitempty"`
+	Checkpoint string `json:"checkpoint,omitempty"`
+	Message    string `json:"message,omitempty"`
+	Output     string `json:"output,omitempty"`
+	// FullOutput and OutputTruncated back the on-demand detail endpoint. They
+	// stay out of every status frame and SSE payload.
+	FullOutput      string   `json:"-"`
+	OutputTruncated bool     `json:"-"`
+	Commit          string   `json:"commit,omitempty"`
+	ExitCode        int      `json:"exitCode,omitempty"`
+	Conflicts       []string `json:"conflicts,omitempty"`
+	Removed         []string `json:"removed,omitempty"`
+	Error           string   `json:"error,omitempty"`
+	Branch          string   `json:"branch,omitempty"`
+	Upstream        string   `json:"upstream,omitempty"`
+	RemovedRefs     []string `json:"removedRefs,omitempty"`
+	Ahead           int      `json:"ahead,omitempty"`
+	Behind          int      `json:"behind,omitempty"`
 }
 
 // Inventory is the read-only project view behind the Git drawer.

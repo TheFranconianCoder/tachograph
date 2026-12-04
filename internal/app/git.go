@@ -1113,6 +1113,24 @@ func (a *App) handleGitCancel(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, map[string]bool{"cancelled": true})
 }
 
+func (a *App) handleGitOperationOutput(w http.ResponseWriter, r *http.Request) {
+	if a.operations == nil {
+		writeError(w, http.StatusInternalServerError, "the Git operation manager is not configured")
+		return
+	}
+	id := strings.TrimSpace(r.URL.Query().Get("id"))
+	if id == "" {
+		writeError(w, http.StatusBadRequest, "id is required")
+		return
+	}
+	detail, ok := a.operations.DetailOutput(id)
+	if !ok {
+		writeError(w, http.StatusNotFound, gitflow.ErrUnknownOperation.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, detail)
+}
+
 // checkpointWorktree records the target before a pull, squash, combine or
 // abort and labels the snapshot. A clean target has nothing new to snapshot, so
 // an empty checkpoint is fine; any other snapshot error aborts before Git
