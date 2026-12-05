@@ -38,6 +38,7 @@
         mainBranch?: string;
         fromMain?: number;
         forgeLink?: ForgeLink | null;
+        pullBlocked?: boolean;
         onSync?: (kind: 'pull' | 'push') => void;
         onSquash?: () => void;
         onFromMain?: () => void;
@@ -61,6 +62,7 @@
         mainBranch = '',
         fromMain = 0,
         forgeLink = null,
+        pullBlocked = false,
         onSync,
         onSquash,
         onFromMain,
@@ -114,6 +116,25 @@
     const canCommit = $derived(stagedCount > 0 && message.trim() !== '' && !busy);
     const publish = $derived(!branchInfo?.upstream);
     const canSync = $derived(Boolean(branchInfo?.worktreePath && remote && onSync) && !busy);
+    const canPull = $derived(
+        Boolean(branchInfo?.worktreePath && branchInfo?.upstream && remote && onSync) &&
+            !busy &&
+            !branchInfo?.upstreamGone &&
+            !pullBlocked
+    );
+    const pullTooltip = $derived(
+        !remote
+            ? 'This repository has no remote'
+            : busy
+              ? 'Another operation is running'
+              : !branchInfo?.upstream
+                ? 'This branch has no upstream yet; publish it first'
+                : branchInfo?.upstreamGone
+                  ? `The upstream ${branchInfo?.upstream} no longer exists; push to recreate it first`
+                  : pullBlocked
+                    ? 'Commit or stash the staged or unstaged changes before pulling'
+                    : `Fast-forward ${branch} from ${branchInfo?.upstream}`
+    );
     const syncTooltip = $derived(
         !remote
             ? 'This repository has no remote'
@@ -737,6 +758,16 @@
                             Fetch
                         </button>
                     {/if}
+                    <button
+                        type="button"
+                        class="btn btn--ghost btn--sm"
+                        disabled={!canPull}
+                        use:tooltip={pullTooltip}
+                        onclick={() => onSync?.('pull')}
+                    >
+                        <Icon name="pull" size={12} />
+                        Pull
+                    </button>
                     <button
                         type="button"
                         class="btn btn--ghost btn--sm"

@@ -44,10 +44,18 @@ type Branch struct {
 
 // WorktreeState summarizes the Git state of one worktree.
 type WorktreeState struct {
-	Path       string   `json:"path"`
-	Branch     string   `json:"branch"`
-	Time       string   `json:"time,omitempty"`
-	Dirty      bool     `json:"dirty"`
+	Path   string `json:"path"`
+	Branch string `json:"branch"`
+	Time   string `json:"time,omitempty"`
+	// Dirty is broad: any staged, unstaged, unmerged or untracked entry. It
+	// drives the status marker, the active-project filter, the deletion force
+	// check and push-all eligibility.
+	Dirty bool `json:"dirty"`
+	// Modified is narrow: staged or unstaged changes to tracked files and
+	// unmerged entries. Untracked files alone leave it false. Pull, squash and
+	// merge gate on it because the engine's targetClean accepts untracked
+	// files.
+	Modified   bool     `json:"modified"`
 	Conflicts  []string `json:"conflicts"`
 	Squash     bool     `json:"squash"`
 	Merge      bool     `json:"merge"`
@@ -449,6 +457,9 @@ func (e *Engine) worktreeState(ctx context.Context, entry worktreeEntry) Worktre
 			continue
 		}
 		state.Dirty = true
+		if porcelainModified(line) {
+			state.Modified = true
+		}
 		if strings.HasPrefix(line, "u ") {
 			if fields := strings.SplitN(line, " ", 11); len(fields) == 11 {
 				state.Conflicts = append(state.Conflicts, fields[10])
@@ -456,6 +467,21 @@ func (e *Engine) worktreeState(ctx context.Context, entry worktreeEntry) Worktre
 		}
 	}
 	return state
+}
+
+// porcelainModified reports whether a porcelain v2 status line describes a
+// tracked change. Ordinary (1), renamed/copied (2) and unmerged (u) entries
+// count; headers (#), untracked (?) and ignored (!) lines do not.
+func porcelainModified(line string) bool {
+	if len(line) < 2 || line[1] != ' ' {
+		return false
+	}
+	switch line[0] {
+	case '1', '2', 'u':
+		return true
+	default:
+		return false
+	}
 }
 
 func fileExists(path string) bool {

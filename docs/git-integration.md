@@ -208,9 +208,11 @@ inert once the branch already contains main.
 
 The Git drawer's reads are refreshed on demand; the drawer never polls them in the background. A
 view's **Refresh** repeats the corresponding read, and the top bar re-reads the complete status
-document. Only **Fetch** changes remote-tracking refs, and it remains an explicit user action. The
-home page's Projects refresh runs that fetch once per project with a configured remote; there is no
-automatic or background fetch.
+document. In addition, the drawer re-reads the complete inventory once when the window regains
+focus, so a commit made in a terminal updates the marker and the pull state without a manual
+refresh; it does not touch the commit graph. Only **Fetch** changes remote-tracking refs, and it
+remains an explicit user action. The home page's Projects refresh runs that fetch once per project
+with a configured remote; there is no automatic or background fetch.
 
 The source-state marker uses a shorter probe:
 
@@ -220,6 +222,13 @@ git --no-optional-locks -C <path> status --porcelain=v2 --branch --untracked-fil
 
 It is not a second process per marker: `SQUASH_MSG`, `MERGE_HEAD`, `CHERRY_PICK_HEAD`, and the rebase
 directories are read directly from the per-worktree Git directory.
+
+The inventory derives two flags from that status. `dirty` is broad: any staged, unstaged, unmerged
+or untracked entry. It drives the status marker, the active-project filter, the worktree deletion
+force check and push-all eligibility. `modified` is narrow: staged or unstaged changes to tracked
+files and unmerged entries. Untracked files alone leave `modified` false. Every pull control gates on
+`modified`, matching the engine's target rule; using `dirty` would disable pull for an untracked file
+the engine accepts.
 
 ---
 
@@ -306,15 +315,17 @@ git -C <dir> merge --ff-only <upstream-hash>
 git -C <dir> push [-u] <remote> HEAD:refs/heads/<branch>
 ```
 
-Pull fetches first, classifies ahead/behind, and only fast-forwards. A diverged branch stops with a
-terminal hint. Push never uses `--force`, `--force-with-lease`, or `--mirror`, and never deletes a
-remote branch. A non-fast-forward rejection is reported with Git's captured output. A pre-push hook
-that exits non-zero is classified as a hook rejection, not as a non-fast-forward update, even though
-Git prints `failed to push some refs` for both.
+Pull fetches first, classifies ahead/behind, and only fast-forwards. It refuses staged or unstaged
+changes to tracked files and unmerged entries, but it allows untracked files: if the incoming change
+would overwrite one, Git itself rejects the fast-forward and the operation reports the failure. A
+diverged branch stops with a terminal hint. Push never uses `--force`, `--force-with-lease`, or
+`--mirror`, and never deletes a remote branch. A non-fast-forward rejection is reported with Git's
+captured output. A pre-push hook that exits non-zero is classified as a hook rejection, not as a
+non-fast-forward update, even though Git prints `failed to push some refs` for both.
 
-The Changes tab exposes push/publish for the checked-out branch and links the forge's comparison
-page, so publishing and opening a pull request do not require selecting the branch in the Branches
-tab. Both paths run the same operation with the same rules.
+The Changes tab exposes pull, push/publish for the checked-out branch and links the forge's
+comparison page, so pulling, publishing and opening a pull request do not require selecting the
+branch in the Branches tab. All paths run the same operation with the same rules.
 
 ### Tags and cleanup
 

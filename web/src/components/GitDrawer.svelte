@@ -150,6 +150,7 @@
     let pendingDelete = $state('');
     let deletingHash = $state('');
     let graphSequence = 0;
+    let inventorySequence = 0;
     let branchList = $state<HTMLDivElement>();
     // Worktree paths deleted by a merge cleanup, mapped to the worktree that
     // received the merge. loadInventory uses the target as the replacement
@@ -181,6 +182,9 @@
     );
     const changesBranchInfo = $derived(
         inventory?.branches.find(branch => !branch.remote && branch.name === changesBranch) ?? null
+    );
+    const changesModified = $derived(
+        inventory?.worktrees.find(state => state.path === changesWorktree)?.modified ?? false
     );
     const changesRemote = $derived(
         changesBranchInfo && (inventory?.remotes?.length ?? 0) > 0
@@ -275,8 +279,13 @@
     const canRewriteLast = $derived(Boolean(detail && rewriteWorktree));
 
     async function loadInventory(): Promise<void> {
+        const sequence = ++inventorySequence;
         try {
-            inventory = await fetchInventory(projectID);
+            const result = await fetchInventory(projectID);
+            // A stale response must not overwrite a newer inventory or trigger
+            // removal handling for a worktree the newer response still has.
+            if (sequence !== inventorySequence) return;
+            inventory = result;
             // A merge followed by a worktree cleanup removes the checkout that
             // the Changes view was showing. Replace it with the merge target,
             // while any other removal falls back to the project's main worktree.
@@ -290,6 +299,7 @@
                 onWorktreeRemoved(worktree, replacement);
             }
         } catch (cause) {
+            if (sequence !== inventorySequence) return;
             error = cause instanceof Error ? cause.message : 'could not load the project';
         }
     }
@@ -361,10 +371,21 @@
     onMount(() => {
         const previousOverflow = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
+        // Re-read the inventory when the window regains focus. This is a
+        // one-shot refresh, not polling, so a commit made in a terminal is
+        // reflected without a manual Refresh.
+        const handleFocus = (): void => {
+            if (document.visibilityState !== 'visible') return;
+            void loadInventory();
+        };
+        window.addEventListener('focus', handleFocus);
+        document.addEventListener('visibilitychange', handleFocus);
         void loadInventory();
         void loadGraph(true);
         return () => {
             document.body.style.overflow = previousOverflow;
+            window.removeEventListener('focus', handleFocus);
+            document.removeEventListener('visibilitychange', handleFocus);
         };
     });
 
@@ -559,6 +580,11 @@
     function branchDirty(branch: GitBranch): boolean {
         if (!branch.worktreePath) return false;
         return inventory?.worktrees.find(state => state.path === branch.worktreePath)?.dirty ?? false;
+    }
+
+    function branchModified(branch: GitBranch): boolean {
+        if (!branch.worktreePath) return false;
+        return inventory?.worktrees.find(state => state.path === branch.worktreePath)?.modified ?? false;
     }
 
     function openSync(kind: 'pull' | 'push', branch: GitBranch): void {
@@ -844,6 +870,7 @@
                     {mainBranch}
                     fromMain={changesMainAhead}
                     forgeLink={changesForgeLink}
+                    pullBlocked={changesModified}
                     onSync={(kind) => {
                         if (changesBranchInfo) openSync(kind, changesBranchInfo);
                     }}
@@ -1346,13 +1373,13 @@
                                             <button
                                                 type="button"
                                                 class="btn btn--ghost btn--sm"
-                                                disabled={!branch.upstream || branch.upstreamGone || branchDirty(branch)}
+                                                disabled={!branch.upstream || branch.upstreamGone || branchModified(branch)}
                                                 use:tooltip={!branch.upstream
                                                     ? 'This branch has no upstream yet; publish it first'
                                                     : branch.upstreamGone
                                                       ? `The upstream ${branch.upstream} no longer exists; push to recreate it first`
-                                                      : branchDirty(branch)
-                                                        ? 'Commit or stash the worktree changes before pulling'
+                                                      : branchModified(branch)
+                                                        ? 'Commit or stash the staged or unstaged changes before pulling'
                                                         : `Fast-forward ${branch.name} from ${branch.upstream}`}
                                                 onclick={() => openSync('pull', branch)}
                                             >
@@ -1704,6 +1731,7 @@
         branch={syncRequest.branch}
         worktree={syncRequest.branch.worktreePath ?? ''}
         dirty={branchDirty(syncRequest.branch)}
+        pullBlocked={branchModified(syncRequest.branch)}
         remote={syncRequest.remote}
         {operations}
         onClose={() => (syncRequest = null)}

@@ -17,6 +17,7 @@ which owns orientation and the working agreements.
 | [ADR 0003](adr/0003-the-app-inherits-the-login-shell-path.md) | Why the app takes its PATH from the login shell |
 | [ADR 0004](adr/0004-tests-ignore-the-developers-git-config.md) | Why tests ignore the developer's Git configuration |
 | [ADR 0005](adr/0005-operation-output-preview-and-detail.md) | Why operation output is a bounded preview with an on-demand detail |
+| [ADR 0006](adr/0006-pull-gates-on-tracked-modifications.md) | Why pull gates on tracked modifications rather than worktree dirtiness |
 | [Product plan](plans/tachograph.md) | Product direction, milestones, and the implemented scope |
 
 ## Reading paths
@@ -28,7 +29,9 @@ which owns orientation and the working agreements.
   are intentionally coupled.
 - **Working on the Git workflow:** read [Git integration](git-integration.md) and
   [ADR 0002](adr/0002-git-workflow-safety.md). The safety boundaries are part of the contract, not
-  implementation detail.
+  implementation detail. When touching pull controls, also read
+  [ADR 0006](adr/0006-pull-gates-on-tracked-modifications.md): pull gates on `modified`, not on the
+  broad `dirty` flag.
 - **Working on the API or UI:** read [Architecture](architecture.md) first. It describes the status
   document, the SSE connection, URL-backed views, and the loopback guard.
 - **Working on startup, hooks or tool discovery:** read [Architecture](architecture.md) and

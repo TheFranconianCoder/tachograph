@@ -71,6 +71,37 @@ func TestPullFastForward(t *testing.T) {
 	}
 }
 
+func TestPullAllowsUntrackedFiles(t *testing.T) {
+	fx := newFixture(t)
+	ctx := t.Context()
+	git(t, fx.main, "push", "origin", "main")
+
+	clone := cloneRemote(t, fx)
+	write(t, filepath.Join(clone, "remote.txt"), "remote\n")
+	git(t, clone, "add", "-A")
+	git(t, clone, "commit", "-m", "advance remote")
+	git(t, clone, "push", "origin", "main")
+	remoteHead := strings.TrimSpace(git(t, clone, "rev-parse", "HEAD"))
+
+	// An untracked file must not block the fast-forward, and it must survive.
+	untracked := filepath.Join(fx.main, "scratch.txt")
+	write(t, untracked, "scratch\n")
+
+	result, err := fx.engine.Pull(ctx, fx.main, "")
+	if err != nil {
+		t.Fatalf("Pull with untracked file: %v", err)
+	}
+	if result.State != "fast-forward" || result.Commit != remoteHead {
+		t.Errorf("pull result = %+v, want a fast-forward to %s", result, remoteHead)
+	}
+	if head := strings.TrimSpace(git(t, fx.main, "rev-parse", "HEAD")); head != remoteHead {
+		t.Errorf("HEAD = %s, want %s", head, remoteHead)
+	}
+	if _, err := os.Stat(untracked); err != nil {
+		t.Errorf("untracked file disappeared after pull: %v", err)
+	}
+}
+
 func TestPullUpToDate(t *testing.T) {
 	fx := newFixture(t)
 	git(t, fx.main, "push", "origin", "main")

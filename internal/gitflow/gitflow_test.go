@@ -150,6 +150,25 @@ func TestInventory(t *testing.T) {
 		if !state.Dirty || !state.Squash {
 			t.Errorf("main state = %+v, want dirty and squash", state)
 		}
+		// An untracked file alone is dirty but not modified.
+		if state.Modified {
+			t.Errorf("main state = %+v, want modified false for an untracked-only worktree", state)
+		}
+	}
+
+	// A change to a tracked file sets both flags.
+	write(t, filepath.Join(fx.main, "base.txt"), "base changed\n")
+	inventory, err = fx.engine.Inventory(ctx, fx.main)
+	if err != nil {
+		t.Fatalf("Inventory modified: %v", err)
+	}
+	for _, state := range inventory.Worktrees {
+		if state.Path != fx.main {
+			continue
+		}
+		if !state.Dirty || !state.Modified {
+			t.Errorf("main state = %+v, want dirty and modified for a tracked change", state)
+		}
 	}
 }
 

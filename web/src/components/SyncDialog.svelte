@@ -8,13 +8,14 @@
         branch: GitBranch;
         worktree: string;
         dirty: boolean;
+        pullBlocked: boolean;
         remote: string;
         operations: GitOperation[];
         onClose: () => void;
         onFinished: () => void;
     }
 
-    const { kind, branch, worktree, dirty, remote, operations, onClose, onFinished }: Props =
+    const { kind, branch, worktree, dirty, pullBlocked, remote, operations, onClose, onFinished }: Props =
         $props();
 
     const terminalStates = new Set(['succeeded', 'failed', 'rejected', 'conflicted', 'cancelled']);
@@ -33,7 +34,7 @@
     );
     const canRun = $derived(
         !busy &&
-            (kind === 'push' ? true : Boolean(branch.upstream) && !dirty)
+            (kind === 'push' ? true : Boolean(branch.upstream) && !pullBlocked)
     );
 
     function close(): void {
@@ -120,10 +121,10 @@
                     This branch has no upstream yet. Publish it first, then pull.
                 </p>
             {/if}
-            {#if dirty}
+            {#if pullBlocked}
                 <p class="notice notice--warn">
-                    The worktree has uncommitted changes. Pull is rejected until they are committed or
-                    stashed in a terminal.
+                    The worktree has staged or unstaged tracked changes. Pull is rejected until they
+                    are committed or stashed in a terminal. Untracked files do not block a pull.
                 </p>
             {/if}
         {:else}

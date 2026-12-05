@@ -2,5 +2,4 @@ phases:
     verify:
         commands:
             - mise x -- task audit
-            - mise x -- task format:go
-            - mise x -- task check:web
+            - mise x -- task check

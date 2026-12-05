@@ -24,6 +24,27 @@ func TestParseTrackGone(t *testing.T) {
 	}
 }
 
+func TestPorcelainModified(t *testing.T) {
+	tests := []struct {
+		line string
+		want bool
+	}{
+		{line: ""},
+		{line: "# branch.head main"},
+		{line: "? untracked.txt"},
+		{line: "! ignored.log"},
+		{line: "1 .M N... 100644 100644 100644 abc def tracked.txt", want: true},
+		{line: "2 .R N... 100644 100644 100644 abc def R100 renamed.txt\told.txt", want: true},
+		{line: "u UU N... 100644 100644 100644 100644 abc def ghi conflict.txt", want: true},
+		{line: "xunknown", want: false},
+	}
+	for _, test := range tests {
+		if got := porcelainModified(test.line); got != test.want {
+			t.Errorf("porcelainModified(%q) = %t, want %t", test.line, got, test.want)
+		}
+	}
+}
+
 func TestFetchPruneMarksGoneUpstream(t *testing.T) {
 	fx := newFixture(t)
 	ctx := t.Context()

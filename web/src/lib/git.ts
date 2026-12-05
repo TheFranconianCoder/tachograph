@@ -31,6 +31,7 @@ export interface GitWorktreeState {
     branch: string;
     time?: string;
     dirty: boolean;
+    modified: boolean;
     conflicts: string[];
     squash: boolean;
     merge: boolean;

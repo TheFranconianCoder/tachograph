@@ -197,7 +197,8 @@ The UI lives in `web/` and is built into `internal/web/dist` with `go:embed`.
 The main views are the overview (status, roots, worktree setup, activity, projects), the timeline
 drawer, the Git drawer (Changes, History, Branches), and the branch comparison drawer. The Changes
 tab is the working surface for one worktree: it commits the index and offers the checked-out
-branch's publish/push action and forge pull-request link without a detour through the Branches tab.
+branch's pull, publish/push and forge pull-request actions without a detour through the Branches
+tab.
 
 ---
 
