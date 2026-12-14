@@ -1,7 +1,6 @@
 package app
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -10,110 +9,31 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TheFranconianCoder/tachograph/internal/gitflow"
 	"github.com/TheFranconianCoder/tachograph/internal/history"
 	"github.com/TheFranconianCoder/tachograph/internal/recorder"
 )
 
-func TestActivityKeepsNewestEventPerWorktree(t *testing.T) {
-	a := &App{activity: make(map[string]Activity)}
+func TestRecordRecorderEventKeepsNewestEntryPerWorktree(t *testing.T) {
+	stats := &history.ChangeStats{Files: 1, Added: 2, Deleted: 1}
+	a := &App{activity: make(map[string]activityEntry)}
 	base := time.Date(2026, 11, 6, 12, 0, 0, 0, time.UTC)
 
-	a.recordRecorderEvent(recorder.Event{Time: base, Path: "/a", Kind: "snapshot", Hash: "1"})
-	a.recordRecorderEvent(recorder.Event{Time: base.Add(time.Minute), Path: "/b", Kind: "snapshot", Hash: "2"})
-	a.recordRecorderEvent(recorder.Event{Time: base.Add(2 * time.Minute), Path: "/a", Kind: "error", Message: "boom"})
+	a.recordRecorderEvent(recorder.Event{Time: base, Path: "/a", Kind: "snapshot", Stats: stats})
+	a.recordRecorderEvent(recorder.Event{Time: base.Add(time.Minute), Path: "/b", Kind: "snapshot"})
+	a.recordRecorderEvent(recorder.Event{Time: base.Add(2 * time.Minute), Path: "/a", Kind: "error"})
 
-	got := a.activitySnapshot()
-	if len(got) != 2 {
-		t.Fatalf("activity entries = %d, want 2 (one per worktree)", len(got))
+	if len(a.activity) != 2 {
+		t.Fatalf("activity entries = %d, want 2 (one per worktree)", len(a.activity))
 	}
-	if got[0].Path != "/a" || got[0].Kind != "error" || got[0].Message != "boom" {
-		t.Errorf("newest entry = %+v, want the error for /a", got[0])
+	got := a.activity["/a"]
+	if got.Time != base.Add(2*time.Minute).Format(time.RFC3339) {
+		t.Errorf("newest entry time = %s, want the later error event", got.Time)
 	}
-	if got[1].Path != "/b" {
-		t.Errorf("second entry = %+v, want /b", got[1])
+	if got.Stats != nil {
+		t.Errorf("newest entry stats = %+v, want nil", got.Stats)
 	}
-}
-
-func TestActivitySnapshotDropsMainWorktreeStats(t *testing.T) {
-	base := time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC)
-	stats := &history.ChangeStats{Files: 1, Added: 1, Deleted: 1}
-	a := &App{
-		activity: map[string]Activity{
-			"/main": {
-				Time:  base.Format(time.RFC3339),
-				Kind:  "snapshot",
-				Path:  "/main",
-				Stats: stats,
-			},
-			"/worktree": {
-				Time:  base.Add(time.Minute).Format(time.RFC3339),
-				Kind:  "snapshot",
-				Path:  "/worktree",
-				Stats: stats,
-			},
-		},
-		projects: []ProjectStatus{{MainWorktree: "/main"}},
-	}
-
-	got := a.activitySnapshot()
-	for _, entry := range got {
-		switch entry.Path {
-		case "/main":
-			if entry.Stats != nil {
-				t.Errorf("main worktree stats = %+v, want nil", entry.Stats)
-			}
-		case "/worktree":
-			if entry.Stats == nil {
-				t.Error("linked worktree stats missing")
-			}
-		default:
-			t.Errorf("unexpected activity path %q", entry.Path)
-		}
-	}
-}
-
-func TestRecentActivityKeepsSnapshotAndAddsOperation(t *testing.T) {
-	manager := gitflow.NewManager(gitflow.ManagerOptions{})
-	defer manager.Close()
-	operation, err := manager.Submit("p", "commit", "/b", "commit msg", false, func(context.Context) (gitflow.Result, error) {
-		return gitflow.Result{State: "succeeded", Output: "committed abc123", Commit: "abc123"}, nil
-	})
-	if err != nil {
-		t.Fatalf("Submit: %v", err)
-	}
-	deadline := time.Now().Add(time.Second)
-	for time.Now().Before(deadline) {
-		finished, ok := manager.Operation(operation.ID)
-		if ok && finished.State == gitflow.OperationSucceeded {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-
-	base := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
-	a := &App{
-		operations: manager,
-		activity: map[string]Activity{
-			"/b": {ID: "snapshot:/b", Time: base.Format(time.RFC3339), Kind: "snapshot", Path: "/b", Hash: "def456"},
-			"/a": {ID: "snapshot:/a", Time: base.Add(-time.Minute).Format(time.RFC3339), Kind: "snapshot", Path: "/a"},
-		},
-	}
-	got := a.recentActivity()
-	if len(got) != 3 {
-		t.Fatalf("activity entries = %d, want 3 (two snapshots plus one operation): %+v", len(got), got)
-	}
-	foundOperation := false
-	for _, entry := range got {
-		if entry.Kind == "commit" && entry.Path == "/b" && entry.Message == "committed abc123" {
-			foundOperation = true
-		}
-		if entry.Kind == "snapshot" && entry.Path == "/b" && entry.Hash != "def456" {
-			t.Errorf("snapshot entry was replaced: %+v", entry)
-		}
-	}
-	if !foundOperation {
-		t.Errorf("operation entry missing: %+v", got)
+	if a.activity["/b"].Path != "/b" {
+		t.Errorf("second entry = %+v, want /b", a.activity["/b"])
 	}
 }
 
@@ -129,12 +49,11 @@ func TestActivityStateRoundTrip(t *testing.T) {
 		log:        discardAppLogger(),
 		statePath:  statePath,
 		lastActive: map[string]time.Time{"/worktree": now},
-		activity: map[string]Activity{
+		activity: map[string]activityEntry{
 			"/worktree": {
-				Time: now.Format(time.RFC3339),
-				Kind: "snapshot",
-				Path: "/worktree",
-				Hash: "abc123",
+				Time:  now.Format(time.RFC3339),
+				Path:  "/worktree",
+				Stats: &history.ChangeStats{Files: 1, Added: 3, Deleted: 2},
 			},
 		},
 		stateDirty: true,
@@ -149,8 +68,9 @@ func TestActivityStateRoundTrip(t *testing.T) {
 	if !got.Equal(now) {
 		t.Errorf("loaded time = %s, want %s", got, now)
 	}
-	if len(loadedActivity) != 1 || loadedActivity[0].Hash != "abc123" {
-		t.Errorf("loaded entries = %+v, want the snapshot activity", loadedActivity)
+	if len(loadedActivity) != 1 || loadedActivity[0].Stats == nil ||
+		loadedActivity[0].Stats.Added != 3 || loadedActivity[0].Stats.Deleted != 2 {
+		t.Errorf("loaded entries = %+v, want the diffstats", loadedActivity)
 	}
 }
 
@@ -165,11 +85,9 @@ func TestLoadActivityStateDropsOldStats(t *testing.T) {
 	}
 	stored := activityState{
 		Version: 2,
-		Activity: []Activity{{
+		Activity: []activityEntry{{
 			Time:  time.Now().UTC().Format(time.RFC3339),
-			Kind:  "snapshot",
 			Path:  "/worktree",
-			Hash:  "abc123",
 			Stats: &history.ChangeStats{Files: 1, Added: 1},
 		}},
 	}

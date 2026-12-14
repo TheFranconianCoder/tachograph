@@ -113,9 +113,29 @@ The app listens on `127.0.0.1:9211` by default:
 ```bash
 tachograph status
 tachograph open
+tachograph install          # register with Portier (optional; requires portier)
+tachograph uninstall        # remove the Portier registration
+tachograph restart          # restart the Portier-managed instance
 ```
 
 Open the UI, add a root such as `~/Code`, and press **Scan now**.
+
+### Optional: Portier
+
+Tachograph can be registered with Portier, a local agent that owns a stable
+origin and starts the app on demand over a Unix socket. This is optional; the
+normal app, tray and autostart keep working without it.
+
+```bash
+tachograph install --mode eager   # register; requires the portier CLI
+tachograph status                 # status through the registered origin
+tachograph restart                # restart after an update
+tachograph uninstall              # remove the registration; history/config stay
+```
+
+Use `--mise --mise-tool <name>` for a mise installation and `--mise-dir` for a
+project-scoped config. Socket mode removes Tachograph's own login entry, so
+Portier is the only login instance. See [`docs/portier.md`](docs/portier.md).
 
 **Open** from the tray or `tachograph open` respects the installed PWA: Tachograph reads its own
 manifest name, finds the browser-written launcher (`--app-id=…`) in the XDG application directories
@@ -189,11 +209,13 @@ curl -X POST http://127.0.0.1:9211/api/v1/scan
 curl http://127.0.0.1:9211/api/v1/projects
 ```
 
-`GET /api/v1/status` includes roots, projects, worktrees, scan state and errors. Removing a root uses
-`DELETE /api/v1/roots` with the same `{"path": ...}` body. The project payload honors the persisted
+`GET /api/v1/status` includes lifecycle, roots, projects, worktrees, scan state and errors.
+`POST /api/v1/quit` shuts the service down gracefully (used by Portier).
+
+Removing a root uses `DELETE /api/v1/roots` with the same `{"path": ...}` body. The project payload honors the persisted
 Active only filter; `PUT /api/v1/projects/active-only` with `{"enabled": true}` or `false` changes it.
-The status payload also carries an unfiltered worktree index, so the activity table can still label
-and open rows for projects the filter hides.
+The status payload also carries an unfiltered worktree index, so a timeline deep link can still
+resolve projects the filter hides.
 
 ### Worktree setup
 
@@ -266,12 +288,10 @@ The status card shows `Recording: on`, the trigger engine (`watchexec` or `poll`
 (`delta`, `difftastic` or `git diff`), total snapshots and the last snapshot time. A three-part strip
 summarizes the recorder state of all worktrees: **watching**, **polling** and **idle**. Every worktree row shows its state (`watching`, `polling`, `idle`,
 `paused`, `error`), `N snap` / `N snaps`, the snapshot age, the cumulative `+/-` diffstats for
-linked worktrees and the current poll interval on hover. The
-Activity list keeps one entry per worktree: a new snapshot or error replaces the previous entry for
-that worktree. Linked worktrees show the cumulative added and deleted lines since initialization;
-the main worktree deliberately stays without diffstats. The newest entry per worktree is persisted
-in the same `$XDG_STATE_HOME/tachograph/activity.json` and restored on startup, so the table is not
-empty after a restart.
+linked worktrees and the current poll interval on hover. Linked worktrees show the cumulative added
+and deleted lines since initialization; the main worktree deliberately stays without diffstats. The
+newest diffstats per worktree are persisted in `$XDG_STATE_HOME/tachograph/activity.json` and
+restored on startup.
 
 A small dot at the left edge of the project header and of every worktree row marks a **dirty** source
 worktree: `git status` reports uncommitted or untracked, non-ignored changes against `HEAD`. The
@@ -283,7 +303,8 @@ commits the main worktree is ahead of (to push) or behind (to pull) its configur
 badge only appears when at least one count is non-zero. The numbers compare against the local
 remote-tracking refs, so they match the last fetch; Tachograph never fetches by itself.
 
-The UI is live: it opens one SSE connection to `GET /api/v1/events`, receives a full status snapshot
+The UI is live: it opens one SSE connection to `GET /api/v1/events` for the whole session; it
+receives a full status snapshot
 on connect and after every change, and shows the connection state in the topbar and the status card.
 Only one UI window is active. A second window announces itself over a `BroadcastChannel`, focuses the
 existing window and closes itself when the browser allows it; otherwise it shows a blocking notice
@@ -302,9 +323,10 @@ and stores the choice. Every hint is a custom tooltip: one fixed, inverted surfa
 shown after a short hover delay, immediately on keyboard focus, and dismissed by pointer, scroll,
 resize, click or Escape.
 
-Deleted worktrees are removed on the next scan: the placeholder, its snapshot branch and its activity
-entry disappear. When it was the project's last worktree, the whole project store (the shared history
-repository) is removed too. A stale `git worktree list` entry (shown as `prunable` by Git) is ignored.
+Deleted worktrees are removed on the next scan: the placeholder, its snapshot branch, its last-active
+timestamp and its diffstats disappear. When it was the project's last worktree, the whole project
+store (the shared history repository) is removed too. A stale `git worktree list` entry (shown as
+`prunable` by Git) is ignored.
 Recreating a worktree at the same path starts a fresh history. The full snapshot, initialization and
 retention pipeline is documented in [Recording and history](docs/recording.md).
 
@@ -406,8 +428,7 @@ Projects are listed in one column, newest change first. The filter above the lis
 name, path, branch or state. The **Active only** toggle keeps projects with uncommitted changes,
 upstream differences, or at least one linked worktree besides the main checkout. The service stores
 the choice as `ui.activeOnly` and applies it before the status payload is sent, so inactive projects
-never reach the project list. The activity list is not filtered and keeps every worktree. Inside a
-project the **project header is the main worktree**: it carries the main branch, snapshot age,
+never reach the project list. Inside a project the **project header is the main worktree**: it carries the main branch, snapshot age,
 timeline button and recorder state.
 Only the linked worktrees follow as rows, alphabetically by directory name. The dot at the left edge
 marks a dirty source worktree (uncommitted changes against `HEAD`). The dot at the end of every

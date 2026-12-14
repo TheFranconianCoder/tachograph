@@ -54,16 +54,6 @@ export interface ChangeStats {
     deleted: number;
 }
 
-export interface Activity {
-    id?: string;
-    time: string;
-    kind: string;
-    path?: string;
-    message?: string;
-    hash?: string;
-    stats?: ChangeStats;
-}
-
 export interface LifecycleCopyRule {
     path: string;
     optional?: boolean;
@@ -108,7 +98,6 @@ export interface Status {
     git?: GitSettings;
     projects: Project[];
     worktrees: WorktreeRef[];
-    activity: Activity[];
     operations?: GitOperation[];
     scanning: boolean;
     lastScan?: string;

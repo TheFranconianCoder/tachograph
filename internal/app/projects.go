@@ -97,8 +97,8 @@ func (a *App) projectsSnapshot() []ProjectStatus {
 		}
 	}
 
-	// Linked worktrees show the same +/- numbers as the activity table. The
-	// main checkout is the source tree and deliberately stays without stats.
+	// Linked worktrees show cumulative +/- numbers; the main checkout is the
+	// source tree and deliberately stays without stats.
 	stats := a.worktreeStats()
 	source := a.dirty.snapshot()
 	for i := range projects {
@@ -169,9 +169,8 @@ func filterActiveProjects(projects []ProjectStatus) []ProjectStatus {
 	return filtered
 }
 
-// worktreeRefs flattens all discovered worktrees for the activity table. It
-// uses the unfiltered project list so hidden projects can still label their
-// activity rows.
+// worktreeRefs flattens all discovered worktrees into the unfiltered index the
+// UI uses to resolve a timeline deep link for a hidden project.
 func worktreeRefs(projects []ProjectStatus) []WorktreeRef {
 	refs := make([]WorktreeRef, 0)
 	for _, project := range projects {
@@ -208,8 +207,7 @@ func activeProject(project ProjectStatus) bool {
 	return false
 }
 
-// worktreeStats returns the newest cumulative diffstats per worktree. The
-// activity map already holds exactly the values shown in the activity table.
+// worktreeStats returns the newest cumulative diffstats per worktree.
 func (a *App) worktreeStats() map[string]*history.ChangeStats {
 	a.activityMu.Lock()
 	defer a.activityMu.Unlock()

@@ -38,6 +38,9 @@ const scanInterval = 2 * time.Minute
 type Options struct {
 	Headless bool
 	NoOpen   bool
+	// Socket makes the app listen on a Unix domain socket instead of the
+	// configured loopback TCP port. It is the Portier mode.
+	Socket string
 }
 
 // App is the running desktop application.
@@ -71,7 +74,7 @@ type App struct {
 	scanError string
 
 	activityMu sync.Mutex
-	activity   map[string]Activity
+	activity   map[string]activityEntry
 
 	dirty *dirtyState
 
@@ -252,6 +255,10 @@ func resolveWatcher(cfg WatcherConfig) (string, string, error) {
 // Run starts the service and blocks until the process is asked to stop.
 func (a *App) Run(ctx context.Context) error {
 	a.started = time.Now()
+	if a.opts.Socket != "" {
+		a.opts.Headless = true
+		a.opts.NoOpen = true
+	}
 	if a.watchers != nil {
 		defer a.watchers.Close()
 	}
@@ -260,13 +267,37 @@ func (a *App) Run(ctx context.Context) error {
 	if err := WriteDefaultConfig(a.cfgPath, a.cfg); err != nil {
 		a.log.Warn("could not write default config", "err", err)
 	}
-	a.syncAutostart()
-
-	listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", a.cfg.Server.Port))
-	if err != nil {
-		return fmt.Errorf("listen on 127.0.0.1:%d: %w", a.cfg.Server.Port, err)
+	if a.opts.Socket == "" {
+		a.syncAutostart()
+	} else {
+		a.disableAutostartEntry()
 	}
-	a.addr = listener.Addr().String()
+
+	var (
+		listener net.Listener
+		err      error
+		url      string
+	)
+	if a.opts.Socket != "" {
+		_ = os.Remove(a.opts.Socket)
+		if mkErr := os.MkdirAll(filepath.Dir(a.opts.Socket), 0o700); mkErr != nil {
+			return fmt.Errorf("create socket directory: %w", mkErr)
+		}
+		listener, err = net.Listen("unix", a.opts.Socket)
+		if err != nil {
+			return fmt.Errorf("listen on %s: %w", a.opts.Socket, err)
+		}
+		_ = os.Chmod(a.opts.Socket, 0o600)
+		a.addr = "unix:" + a.opts.Socket
+		url = a.addr
+	} else {
+		listener, err = net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", a.cfg.Server.Port))
+		if err != nil {
+			return fmt.Errorf("listen on 127.0.0.1:%d: %w", a.cfg.Server.Port, err)
+		}
+		a.addr = listener.Addr().String()
+		url = a.uiURL()
+	}
 	a.server = &http.Server{
 		Handler:           a.handler(),
 		ReadHeaderTimeout: 5 * time.Second,
@@ -287,7 +318,7 @@ func (a *App) Run(ctx context.Context) error {
 	go a.flushActivityLoop(ctx)
 	go a.compactionLoop(ctx)
 
-	a.log.Info("tachograph is listening", "url", a.uiURL(), "version", version.String())
+	a.log.Info("tachograph is listening", "url", url, "version", version.String())
 
 	if !a.opts.NoOpen && a.cfg.UI.Open {
 		go a.openURL()
@@ -296,6 +327,7 @@ func (a *App) Run(ctx context.Context) error {
 	if a.opts.Headless {
 		select {
 		case <-ctx.Done():
+		case <-a.quit:
 		case err := <-serveErr:
 			return err
 		}

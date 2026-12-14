@@ -49,9 +49,9 @@ func TestProjectsSnapshotAddsStatsToLinkedWorktrees(t *testing.T) {
 				{Path: "/repo/no-stats", LastSnapshot: at},
 			},
 		}},
-		activity: map[string]Activity{
-			"/repo/main":    {Time: at, Kind: "snapshot", Path: "/repo/main", Stats: stats},
-			"/repo/feature": {Time: at, Kind: "snapshot", Path: "/repo/feature", Stats: stats},
+		activity: map[string]activityEntry{
+			"/repo/main":    {Time: at, Path: "/repo/main", Stats: stats},
+			"/repo/feature": {Time: at, Path: "/repo/feature", Stats: stats},
 		},
 		dirty: newDirtyState(),
 	}
@@ -205,9 +205,9 @@ func TestStatusAppliesActiveOnlyToProjectsOnly(t *testing.T) {
 				Worktrees:    []WorktreeStatus{{Path: "/linked"}, {Path: "/linked-feature"}},
 			},
 		},
-		activity: map[string]Activity{
-			"/quiet":  {Kind: "snapshot", Path: "/quiet"},
-			"/linked": {Kind: "snapshot", Path: "/linked"},
+		activity: map[string]activityEntry{
+			"/quiet":  {Path: "/quiet"},
+			"/linked": {Path: "/linked"},
 		},
 		dirty: newDirtyState(),
 	}
@@ -218,16 +218,6 @@ func TestStatusAppliesActiveOnlyToProjectsOnly(t *testing.T) {
 	}
 	if len(status.Projects) != 1 || status.Projects[0].Name != "linked" {
 		t.Errorf("status.Projects = %+v, want only linked", status.Projects)
-	}
-	if len(status.Activity) != 2 {
-		t.Fatalf("status.Activity = %+v, want every worktree", status.Activity)
-	}
-	paths := map[string]bool{}
-	for _, entry := range status.Activity {
-		paths[entry.Path] = true
-	}
-	if !paths["/quiet"] || !paths["/linked"] {
-		t.Errorf("status.Activity paths = %v, want /quiet and /linked", paths)
 	}
 	if len(status.Worktrees) != 3 {
 		t.Fatalf("status.Worktrees = %+v, want every worktree", status.Worktrees)

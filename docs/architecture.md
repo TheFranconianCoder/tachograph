@@ -51,7 +51,7 @@ either headless (`--headless`) or blocks in the platform tray loop.
 | `supervisor.Run` | event driven | Snapshot the worktrees whose scheduled poll is due, or that received a watcher trigger. |
 | `dirtyLoop` | every 10 seconds while an SSE client is connected | Run `git status` and read operation markers for the source checkout. |
 | `hibernateLoop` | every 15 seconds or faster | Stop watcher processes for projects that have been quiet longer than `watcher.hibernateAfterMs`. |
-| `flushActivityLoop` | every 15 seconds | Persist the last-active map and the newest activity entry per worktree. |
+| `flushActivityLoop` | every 15 seconds | Persist the last-active map and the newest cumulative diffstats per worktree. |
 | `compactionLoop` | at most one minute after startup, then every `history.compaction.interval` | Thin old snapshots and reclaim objects. |
 
 The tray loop is separate from the service. When the tray is unavailable, for example on a headless
@@ -88,8 +88,8 @@ worktrees whose main repository lives outside every root.
 
 The scan publishes the known stores first, then merges newly discovered projects. New worktrees are
 deduplicated by path; only paths that are not already known go through `Ensure` and lifecycle actions.
-A worktree whose directory has disappeared is removed from the store, its watcher and activity entry
-are dropped, and a stale `prunable` entry from `git worktree list` is ignored.
+A worktree whose directory has disappeared is removed from the store, its watcher, last-active
+timestamp and diffstats are dropped, and a stale `prunable` entry from `git worktree list` is ignored.
 
 Linked worktrees register themselves between root scans: the metadata watcher fingerprints the
 `worktrees/` directory of each project's common Git directory every two seconds. A change waits for a
@@ -110,15 +110,15 @@ the path is the identity.
 The project list can hide inactive projects. A project is active when at least one worktree is dirty,
 ahead, or behind, or when the project has a linked worktree besides the main checkout. The filter is
 applied in the API before the status payload is built. The unfiltered worktree index still travels
-with the status, so activity rows can label and open hidden projects.
+with the status, so a timeline deep link can resolve a project the filter hides.
 
 ---
 
 ## Status and the event stream
 
 `Status` in `internal/app/server.go` is the public, read-only view of the service. It contains the
-recorder state, watcher engine, diff tool, roots, patterns, projects, worktrees, activity, Git
-operations, scan state, and configuration summaries.
+recorder state, watcher engine, diff tool, roots, patterns, projects, worktrees, Git operations,
+scan state, and configuration summaries.
 
 The UI opens exactly one SSE connection to `GET /api/v1/events`:
 
@@ -139,10 +139,9 @@ button opens a modal that fetches the full captured output from
 hook that exceeded the detail limit is marked instead of silently cut
 ([ADR 0005](adr/0005-operation-output-preview-and-detail.md)).
 
-Activity is a separate, smaller view. The recorder keeps the newest event per worktree and merges it
-with the newest finished Git operation for that worktree. The result is persisted in
-`$XDG_STATE_HOME/tachograph/activity.json` and restored on startup, so the table is not empty after a
-restart.
+The newest cumulative diffstats per worktree are persisted in
+`$XDG_STATE_HOME/tachograph/activity.json` and restored on startup, so the project list shows the
+`+/-` numbers immediately after a restart.
 
 `dirtyLoop` refreshes the real checkout, not the snapshot store. It runs only while a UI is connected
 and uses `git status --porcelain=v2 --branch` plus the presence of `SQUASH_MSG`, `MERGE_HEAD`,
@@ -194,11 +193,10 @@ The UI lives in `web/` and is built into `internal/web/dist` with `go:embed`.
   existing window, and closes itself when the browser allows it.
 - The installed PWA uses the Window Controls Overlay; a browser tab keeps the normal topbar.
 
-The main views are the overview (status, roots, worktree setup, activity, projects), the timeline
-drawer, the Git drawer (Changes, History, Branches), and the branch comparison drawer. The Changes
-tab is the working surface for one worktree: it commits the index and offers the checked-out
-branch's pull, publish/push and forge pull-request actions without a detour through the Branches
-tab.
+The main views are the overview (status, roots, worktree setup, projects), the timeline drawer, the
+Git drawer (Changes, History, Branches), and the branch comparison drawer. The Changes tab is the
+working surface for one worktree: it commits the index and offers the checked-out branch's pull,
+publish/push and forge pull-request actions without a detour through the Branches tab.
 
 ---
 
@@ -211,7 +209,7 @@ tab.
 | `$XDG_DATA_HOME/tachograph/history/<project>/worktrees/<worktree>` | Linked-worktree placeholder; only `.git`. |
 | `$XDG_DATA_HOME/tachograph/history/<project>/labels.json` | Snapshot labels, keyed by full commit hash. |
 | `$XDG_DATA_HOME/tachograph/git/<project-id>-graph-v1.json` | Cached project commit graph. |
-| `$XDG_STATE_HOME/tachograph/activity.json` | Last-active timestamps and newest activity per worktree. |
+| `$XDG_STATE_HOME/tachograph/activity.json` | Last-active timestamps and cumulative diffstats per worktree. |
 
 `history.root` and `--data-dir` can move the history tree. The graph cache is optional and is rebuilt
 when missing or invalid.

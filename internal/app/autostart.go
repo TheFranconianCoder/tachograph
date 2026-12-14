@@ -32,6 +32,20 @@ func (a *App) autostartOptions() (autostart.Options, error) {
 
 // syncAutostart checks and refreshes the login entry on every start. Failures
 // are logged by the caller; autostart must never keep the app from running.
+// disableAutostartEntry removes a login entry left by a standalone run. In
+// socket mode Portier owns the lifecycle, so a second autostart would duplicate
+// the instance.
+func (a *App) disableAutostartEntry() {
+	options, err := a.autostartOptions()
+	if err != nil {
+		a.log.Warn("could not resolve the autostart command", "err", err)
+		return
+	}
+	if _, err := autostart.Sync(false, options); err != nil {
+		a.log.Warn("could not remove the autostart entry", "err", err)
+	}
+}
+
 func (a *App) syncAutostart() {
 	options, err := a.autostartOptions()
 	if err != nil {
@@ -51,6 +65,10 @@ func (a *App) syncAutostart() {
 }
 
 func (a *App) handleAutostart(w http.ResponseWriter, r *http.Request) {
+	if a.opts.Socket != "" {
+		writeError(w, http.StatusConflict, "autostart is managed by Portier in socket mode")
+		return
+	}
 	var request struct {
 		Enabled bool `json:"enabled"`
 	}

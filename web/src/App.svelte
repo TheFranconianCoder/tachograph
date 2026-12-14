@@ -1,6 +1,5 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import ActivityTable from './components/ActivityTable.svelte';
     import ProjectPanel from './components/ProjectPanel.svelte';
     import RecorderActionsCard from './components/RecorderActionsCard.svelte';
     import RootsCard from './components/RootsCard.svelte';
@@ -15,7 +14,6 @@
     import Icon from './components/ui/Icon.svelte';
     import TooltipLayer from './components/ui/TooltipLayer.svelte';
     import { EventStream } from './lib/events/event-stream';
-    import { relativeTime } from './lib/format';
     import { fetchRemote } from './lib/git';
     import { currentRoute, navigate, startRouter, timelineURL, gitURL, compareURL } from './lib/router';
     import { withMinimumSpin } from './lib/spin';
@@ -175,10 +173,9 @@
 
     const roots = $derived(status?.roots ?? []);
     const projects = $derived(status?.projects ?? []);
-    // The worktree index also covers projects hidden by Active only, so
-    // activity rows keep their project and branch labels.
+    // The worktree index also covers projects hidden by Active only, so a
+    // timeline deep link can still resolve them.
     const worktrees = $derived(status?.worktrees ?? []);
-    const activities = $derived(status?.activity ?? []);
     const activeOnly = $derived(status?.activeOnly ?? false);
     const worktreeCount = $derived(projects.reduce((sum, project) => sum + project.worktrees.length, 0));
     const totalSnapshots = $derived(
@@ -210,8 +207,8 @@
                 }
             }
         }
-        // Active only may hide the project from the list, but its activity
-        // rows still open the timeline through the unfiltered worktree index.
+        // Active only may hide the project from the list, but a deep link still
+        // opens the timeline through the unfiltered worktree index.
         const ref = worktrees.find(worktree => worktree.id === worktreeID);
         if (!ref) return null;
         return {
@@ -229,38 +226,9 @@
     const timelineWorktree = $derived(timelineTarget?.worktree ?? null);
     const timelineProject = $derived(timelineTarget?.project?.name ?? '');
 
-    const worktreeIDs = $derived.by(() => {
-        const ids = new Map<string, string>();
-        for (const worktree of worktrees) {
-            if (worktree.id) ids.set(worktree.path, worktree.id);
-        }
-        return ids;
-    });
-
-    const worktreeProjects = $derived.by(() => {
-        const names = new Map<string, string>();
-        for (const worktree of worktrees) {
-            names.set(worktree.path, worktree.project);
-        }
-        return names;
-    });
-
-    const worktreeBranches = $derived.by(() => {
-        const branches = new Map<string, string>();
-        for (const worktree of worktrees) {
-            branches.set(worktree.path, worktree.branch);
-        }
-        return branches;
-    });
-
     function openTimeline(worktree: Worktree): void {
         if (!worktree.id) return;
         navigate(timelineURL(worktree.id));
-    }
-
-    function openActivityTimeline(path: string): void {
-        const id = worktreeIDs.get(path);
-        if (id) navigate(timelineURL(id));
     }
 
     function selectSnapshot(hash: string | null): void {
@@ -823,29 +791,6 @@
             </section>
 
         <section class="section">
-            <div class="section-head">
-                <h2>Activity</h2>
-                <span class="count">{activities.length} worktrees</span>
-            </div>
-            {#if activities.length === 0}
-                <EmptyState
-                    icon="clock"
-                    title="No new recorder events since start."
-                    text="Existing snapshots are shown in the project cards; new snapshots and errors appear here."
-                />
-            {:else}
-                <ActivityTable
-                    {activities}
-                    {now}
-                    {worktreeIDs}
-                    {worktreeProjects}
-                    {worktreeBranches}
-                    onOpenTimeline={openActivityTimeline}
-                />
-            {/if}
-        </section>
-
-        <section class="section">
             <div class="list-head">
                 <div class="head-row">
                     <h2>Projects</h2>
@@ -948,7 +893,7 @@
 
     <footer class="footer">
         <span>Local-first</span>
-        <span>127.0.0.1 only</span>
+        <span>Loopback only</span>
         <span>No telemetry</span>
     </footer>
 

@@ -18,8 +18,8 @@ import (
 	"github.com/TheFranconianCoder/tachograph/internal/web"
 )
 
-// WorktreeRef is the compact worktree metadata the UI needs to label activity
-// rows and open their timelines.
+// WorktreeRef is the compact worktree metadata the UI uses to resolve a
+// timeline deep link, including for projects the Active only filter hides.
 type WorktreeRef struct {
 	ID        string `json:"id,omitempty"`
 	Path      string `json:"path"`
@@ -30,6 +30,7 @@ type WorktreeRef struct {
 
 // Status is the public, read-only view of the app.
 type Status struct {
+	Lifecycle        string              `json:"lifecycle"`
 	Name             string              `json:"name"`
 	Version          string              `json:"version"`
 	UptimeSeconds    int64               `json:"uptimeSeconds"`
@@ -45,10 +46,9 @@ type Status struct {
 	Git              GitConfig           `json:"git"`
 	Projects         []ProjectStatus     `json:"projects"`
 	// Worktrees covers every discovered worktree, including projects the Active
-	// only filter hides from Projects, so the activity table can still resolve
-	// project, branch and timeline links.
+	// only filter hides from Projects, so a timeline deep link can still resolve
+	// project, branch and worktree ID.
 	Worktrees []WorktreeRef `json:"worktrees"`
-	Activity  []Activity    `json:"activity"`
 	// Operations are the newest Git operations, oldest first. The Git drawer
 	// watches them over SSE; a CLI commit waits on the same list.
 	Operations []gitflow.Operation `json:"operations,omitempty"`
@@ -89,9 +89,9 @@ func (a *App) status() Status {
 	if activeOnly {
 		projects = filterActiveProjects(allProjects)
 	}
-	activity := a.recentActivity()
 
 	return Status{
+		Lifecycle:        "ready",
 		Name:             "Tachograph",
 		Version:          version.String(),
 		UptimeSeconds:    int64(time.Since(a.started).Seconds()),
@@ -107,7 +107,6 @@ func (a *App) status() Status {
 		Git:              gitConfig,
 		Projects:         projects,
 		Worktrees:        worktreeRefs(allProjects),
-		Activity:         activity,
 		Operations:       a.operationsSnapshot(),
 		Scanning:         scanning,
 		LastScan:         lastScan,
@@ -119,10 +118,10 @@ func (a *App) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", a.handleHealth)
 	mux.HandleFunc("GET /api/v1/status", a.handleStatus)
+	mux.HandleFunc("POST /api/v1/quit", a.handleQuit)
 	mux.HandleFunc("GET /api/v1/events", a.handleEvents)
 	mux.HandleFunc("GET /api/v1/projects", a.handleProjects)
 	mux.HandleFunc("PUT /api/v1/projects/active-only", a.handleActiveOnly)
-	mux.HandleFunc("GET /api/v1/activity", a.handleActivity)
 	mux.HandleFunc("GET /api/v1/timeline", a.handleTimeline)
 	mux.HandleFunc("GET /api/v1/snapshot", a.handleSnapshot)
 	mux.HandleFunc("GET /api/v1/range", a.handleRange)
@@ -188,7 +187,16 @@ func (a *App) handler() http.Handler {
 }
 
 func (a *App) handleHealth(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	writeJSON(w, http.StatusOK, map[string]string{
+		"status":    "ok",
+		"lifecycle": "ready",
+		"version":   version.String(),
+	})
+}
+
+func (a *App) handleQuit(w http.ResponseWriter, _ *http.Request) {
+	a.requestQuit()
+	writeJSON(w, http.StatusAccepted, map[string]string{"status": "quitting"})
 }
 
 func (a *App) handleStatus(w http.ResponseWriter, _ *http.Request) {
@@ -226,10 +234,6 @@ func (a *App) handleActiveOnly(w http.ResponseWriter, r *http.Request) {
 	a.dirty.wakeUp()
 	a.notifyStatus()
 	writeJSON(w, http.StatusOK, map[string]bool{"activeOnly": request.Enabled})
-}
-
-func (a *App) handleActivity(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, a.recentActivity())
 }
 
 func (a *App) handleRootsList(w http.ResponseWriter, _ *http.Request) {

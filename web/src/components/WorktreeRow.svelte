@@ -138,10 +138,10 @@
     <span class="worktree-row__meta mono faint" use:tooltip={progressTitle(worktree)}>
         {#if worktree.stats}
             <span class="worktree-row__stats" use:tooltip={changeTitle(worktree.stats)}>
-                <span class="activity-added">+{formatCount(worktree.stats.added)}</span>
-                <span class="activity-deleted">-{formatCount(worktree.stats.deleted)}</span>
+                <span class="diff-added">+{formatCount(worktree.stats.added)}</span>
+                <span class="diff-deleted">-{formatCount(worktree.stats.deleted)}</span>
             </span>
-            <span class="activity-sep">·</span>
+            <span class="diff-sep">·</span>
         {/if}
         {snaps} {snaps === 1 ? 'snap' : 'snaps'}
         {#if worktree.lastSnapshot}

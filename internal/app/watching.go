@@ -7,10 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strings"
 	"time"
 
-	"github.com/TheFranconianCoder/tachograph/internal/gitflow"
 	"github.com/TheFranconianCoder/tachograph/internal/history"
 	"github.com/TheFranconianCoder/tachograph/internal/recorder"
 )
@@ -23,15 +21,13 @@ const (
 	activityStateVersion  = 4
 )
 
-// Activity is one recent recorder or Git event shown in the UI.
-type Activity struct {
-	ID      string               `json:"id,omitempty"`
-	Time    string               `json:"time"`
-	Kind    string               `json:"kind"`
-	Path    string               `json:"path,omitempty"`
-	Message string               `json:"message,omitempty"`
-	Hash    string               `json:"hash,omitempty"`
-	Stats   *history.ChangeStats `json:"stats,omitempty"`
+// activityEntry is the newest recorder event of one worktree. Only the time
+// and the cumulative diffstats survive; the app no longer shows an activity
+// log.
+type activityEntry struct {
+	Time  string               `json:"time"`
+	Path  string               `json:"path"`
+	Stats *history.ChangeStats `json:"stats,omitempty"`
 }
 
 // watchGroup is the watcher state of one project. All worktrees of a project
@@ -49,19 +45,15 @@ type watchGroup struct {
 // recordRecorderEvent stores the newest event per worktree and wakes a
 // hibernated watcher when a snapshot was written.
 func (a *App) recordRecorderEvent(event recorder.Event) {
-	entry := Activity{
-		ID:      event.Kind + ":" + event.Path + ":" + event.Time.UTC().Format(time.RFC3339Nano),
-		Time:    event.Time.UTC().Format(time.RFC3339),
-		Kind:    event.Kind,
-		Path:    event.Path,
-		Message: event.Message,
-		Hash:    event.Hash,
-		Stats:   event.Stats,
+	entry := activityEntry{
+		Time:  event.Time.UTC().Format(time.RFC3339),
+		Path:  event.Path,
+		Stats: event.Stats,
 	}
 
 	a.activityMu.Lock()
 	if a.activity == nil {
-		a.activity = make(map[string]Activity)
+		a.activity = make(map[string]activityEntry)
 	}
 	a.activity[event.Path] = entry
 	a.activityMu.Unlock()
@@ -77,148 +69,6 @@ func (a *App) recordRecorderEvent(event recorder.Event) {
 	a.markActive(event.Path, event.Time)
 	a.wakeWatcher(event.Path)
 	a.notifyStatus()
-}
-
-// activitySnapshot returns the newest event per worktree, newest first.
-func (a *App) activitySnapshot() []Activity {
-	a.activityMu.Lock()
-	activity := make([]Activity, 0, len(a.activity))
-	for _, entry := range a.activity {
-		activity = append(activity, entry)
-	}
-	a.activityMu.Unlock()
-
-	mainWorktrees := a.mainWorktreePaths()
-	for i := range activity {
-		for _, main := range mainWorktrees {
-			if samePath(main, activity[i].Path) {
-				// Diffstats describe a worktree change. The main checkout is
-				// the source tree, so its activity stays without numbers.
-				activity[i].Stats = nil
-				break
-			}
-		}
-	}
-
-	sort.Slice(activity, func(left, right int) bool {
-		return activity[left].Time > activity[right].Time
-	})
-	if len(activity) > maxActivity {
-		activity = activity[:maxActivity]
-	}
-	return activity
-}
-
-// recentActivity merges the newest snapshot event of every worktree with the
-// newest finished Git operation of that worktree. The per-worktree snapshot
-// map is left untouched, so adding operations never replaces recorder history.
-func (a *App) recentActivity() []Activity {
-	activities := a.activitySnapshot()
-	if a.operations == nil {
-		return activities
-	}
-
-	latest := make(map[string]gitflow.Operation)
-	for _, operation := range a.operations.Snapshot() {
-		if operation.Worktree == "" || !terminalOperationState(operation.State) {
-			continue
-		}
-		existing, ok := latest[operation.Worktree]
-		if !ok || operationTimestamp(operation) > operationTimestamp(existing) {
-			latest[operation.Worktree] = operation
-		}
-	}
-	for _, operation := range latest {
-		activities = append(activities, operationActivity(operation))
-	}
-
-	sort.SliceStable(activities, func(left, right int) bool {
-		if activities[left].Time != activities[right].Time {
-			return activities[left].Time > activities[right].Time
-		}
-		return activitySortKey(activities[left]) > activitySortKey(activities[right])
-	})
-	if len(activities) > maxActivity {
-		activities = activities[:maxActivity]
-	}
-	return activities
-}
-
-func terminalOperationState(state string) bool {
-	switch state {
-	case gitflow.OperationSucceeded, gitflow.OperationFailed, gitflow.OperationRejected,
-		gitflow.OperationConflicted, gitflow.OperationCancelled:
-		return true
-	default:
-		return false
-	}
-}
-
-func operationTimestamp(operation gitflow.Operation) string {
-	if operation.FinishedAt != "" {
-		return operation.FinishedAt
-	}
-	return operation.StartedAt
-}
-
-func operationActivity(operation gitflow.Operation) Activity {
-	return Activity{
-		ID:      operation.ID,
-		Time:    operationTimestamp(operation),
-		Kind:    operation.Kind,
-		Path:    operation.Worktree,
-		Message: operationActivityMessage(operation),
-		Hash:    operation.Commit,
-	}
-}
-
-func operationActivityMessage(operation gitflow.Operation) string {
-	if operation.State != gitflow.OperationSucceeded {
-		if operation.Error != "" {
-			return activityFirstLine(operation.Error)
-		}
-		if operation.Output != "" {
-			return activityFirstLine(operation.Output)
-		}
-		return operation.State
-	}
-	if operation.Output != "" {
-		if line := activityFirstLine(operation.Output); line != "" {
-			return line
-		}
-	}
-	if operation.Message != "" {
-		return operation.Message
-	}
-	return operation.State
-}
-
-func activityFirstLine(value string) string {
-	value = strings.TrimSpace(value)
-	if index := strings.IndexByte(value, '\n'); index >= 0 {
-		value = value[:index]
-	}
-	return value
-}
-
-func activitySortKey(entry Activity) string {
-	if entry.ID != "" {
-		return entry.ID
-	}
-	return entry.Time + ":" + entry.Path + ":" + entry.Kind
-}
-
-// mainWorktreePaths returns the main checkout of every known project.
-func (a *App) mainWorktreePaths() []string {
-	a.mu.RLock()
-	defer a.mu.RUnlock()
-	paths := make([]string, 0, len(a.projects))
-	for _, project := range a.projects {
-		if project.MainWorktree != "" {
-			paths = append(paths, project.MainWorktree)
-		}
-	}
-	return paths
 }
 
 // observeLastSnapshot seeds the activity map from the history store. It lets
@@ -513,9 +363,9 @@ func (a *App) flushActivityLoop(ctx context.Context) {
 type activityState struct {
 	Version   int               `json:"version"`
 	Worktrees map[string]string `json:"worktrees"`
-	// Activity is the newest event per worktree. It is intentionally the same
-	// shape the UI receives, so restoring it needs no second model.
-	Activity []Activity `json:"activity,omitempty"`
+	// Activity is the newest cumulative diffstats per worktree. It is
+	// intentionally the same shape the project list uses.
+	Activity []activityEntry `json:"activity,omitempty"`
 }
 
 // activityStatePath returns the per-user state file. It lives under
@@ -532,10 +382,10 @@ func activityStatePath() string {
 }
 
 // loadActivityState restores both the last-active timestamps (hibernation) and
-// the newest activity entry per worktree (the UI table).
-func loadActivityState(log *slog.Logger) (map[string]time.Time, []Activity) {
+// the newest cumulative diffstats per worktree (the project list).
+func loadActivityState(log *slog.Logger) (map[string]time.Time, []activityEntry) {
 	state := make(map[string]time.Time)
-	activity := []Activity{}
+	activity := []activityEntry{}
 	path := activityStatePath()
 	if path == "" {
 		return state, activity
@@ -573,7 +423,7 @@ func loadActivityState(log *slog.Logger) (map[string]time.Time, []Activity) {
 		state[worktree] = parsed
 	}
 
-	byPath := make(map[string]Activity)
+	byPath := make(map[string]activityEntry)
 	for _, entry := range stored.Activity {
 		parsed, err := time.Parse(time.RFC3339, entry.Time)
 		if entry.Path == "" || err != nil || parsed.Before(cutoff) {
@@ -583,7 +433,7 @@ func loadActivityState(log *slog.Logger) (map[string]time.Time, []Activity) {
 			byPath[entry.Path] = entry
 		}
 	}
-	activity = make([]Activity, 0, len(byPath))
+	activity = make([]activityEntry, 0, len(byPath))
 	for _, entry := range byPath {
 		activity = append(activity, entry)
 	}
@@ -598,8 +448,8 @@ func loadActivityState(log *slog.Logger) (map[string]time.Time, []Activity) {
 
 // activityMap turns the persisted list back into the per-worktree map the
 // recorder events update.
-func activityMap(entries []Activity) map[string]Activity {
-	activity := make(map[string]Activity, len(entries))
+func activityMap(entries []activityEntry) map[string]activityEntry {
+	activity := make(map[string]activityEntry, len(entries))
 	for _, entry := range entries {
 		if entry.Path != "" {
 			activity[entry.Path] = entry
@@ -630,7 +480,7 @@ func (a *App) saveActivityState() {
 	a.watchMu.Unlock()
 
 	a.activityMu.Lock()
-	activity := make([]Activity, 0, len(a.activity))
+	activity := make([]activityEntry, 0, len(a.activity))
 	for _, entry := range a.activity {
 		parsed, err := time.Parse(time.RFC3339, entry.Time)
 		if err != nil || parsed.Before(cutoff) {

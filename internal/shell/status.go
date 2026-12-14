@@ -45,7 +45,13 @@ type Worktree struct {
 
 // Fetch reads the status of the running app from the configured port.
 func Fetch(ctx context.Context, port int) (Status, error) {
-	url := fmt.Sprintf("http://127.0.0.1:%d/api/v1/status", port)
+	return FetchURL(ctx, fmt.Sprintf("http://127.0.0.1:%d", port))
+}
+
+// FetchURL reads the status from a base URL, so a Portier-managed instance can
+// be queried on its public origin instead of its local port.
+func FetchURL(ctx context.Context, base string) (Status, error) {
+	url := strings.TrimRight(base, "/") + "/api/v1/status"
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return Status{}, fmt.Errorf("create status request: %w", err)
@@ -56,7 +62,7 @@ func Fetch(ctx context.Context, port int) (Status, error) {
 	if err != nil {
 		return Status{}, fmt.Errorf("tachograph is not running: %w", err)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 
 	if response.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(io.LimitReader(response.Body, 4096))

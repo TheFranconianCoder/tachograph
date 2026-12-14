@@ -25,7 +25,24 @@ import (
 func currentProject(port int) (shell.Candidate, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	status, err := shell.Fetch(ctx, port)
+	var (
+		status shell.Status
+		err    error
+	)
+	if activeConfigPath != "" {
+		var base string
+		base, _, err = serviceBase(activeConfigPath)
+		if err != nil {
+			return shell.Candidate{}, fmt.Errorf("portier status: %w", err)
+		}
+		if base != "" {
+			status, err = shell.FetchURL(ctx, base)
+		} else {
+			status, err = shell.Fetch(ctx, port)
+		}
+	} else {
+		status, err = shell.Fetch(ctx, port)
+	}
 	if err != nil {
 		return shell.Candidate{}, err
 	}

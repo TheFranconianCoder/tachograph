@@ -358,7 +358,7 @@ resynchronized after a rewrite; the tip tree is unchanged, so the next snapshot 
 
 ---
 
-## Activity and recorder state
+## Recorder state
 
 The supervisor reports one of these states per worktree:
 
@@ -369,9 +369,9 @@ The supervisor reports one of these states per worktree:
 - `error` — the last snapshot failed.
 
 The tray folds these into one icon state: watching wins over polling, polling over idle, and a paused
-recorder shows idle. The activity table keeps the newest event per worktree. A new snapshot or error
-replaces the previous entry for that worktree. The main worktree stays without cumulative `+/-`
-statistics because it is the source tree.
+recorder shows idle. The newest cumulative diffstats per worktree are persisted in `activity.json`
+and restored on startup. The main worktree stays without `+/-` statistics because it is the source
+tree.
 
 ---
 
@@ -379,7 +379,7 @@ statistics because it is the source tree.
 
 When the real directory is gone, the next scan:
 
-1. Stops the worktree's supervisor entry and drops its activity.
+1. Stops the worktree's supervisor entry and drops its last-active timestamp and diffstats.
 2. Removes the placeholder and prunes the history repository's worktrees.
 3. Deletes the snapshot branch and the initialization baseline ref.
 4. Removes the whole project store when no `wt/` branch is left; otherwise expires the reflog and

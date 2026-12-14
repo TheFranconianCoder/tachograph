@@ -22,6 +22,7 @@ import (
 
 	"github.com/TheFranconianCoder/tachograph/internal/app"
 	"github.com/TheFranconianCoder/tachograph/internal/history"
+	"github.com/TheFranconianCoder/tachograph/internal/portier"
 	"github.com/TheFranconianCoder/tachograph/internal/shell"
 	"github.com/TheFranconianCoder/tachograph/internal/tui"
 	"github.com/TheFranconianCoder/tachograph/internal/version"
@@ -38,6 +39,8 @@ func main() {
 	}
 }
 
+var activeConfigPath string
+
 func run(args []string) error {
 	if len(args) == 0 {
 		return withConfigPath(func(path string) error { return cmdApp(nil, path) })
@@ -50,6 +53,12 @@ func run(args []string) error {
 		return withConfigPath(func(path string) error { return cmdOpen(args[1:], path) })
 	case "status":
 		return withConfigPath(func(path string) error { return cmdStatus(args[1:], path) })
+	case "install":
+		return withConfigPath(func(path string) error { return cmdInstall(args[1:], path) })
+	case "uninstall":
+		return withConfigPath(func(path string) error { return cmdUninstall(args[1:], path) })
+	case "restart":
+		return withConfigPath(func(path string) error { return cmdRestart(args[1:], path) })
 	case "apply":
 		return withConfigPath(func(path string) error { return cmdApply(args[1:], path) })
 	case "history":
@@ -99,6 +108,7 @@ func withConfigPath(run func(path string) error) error {
 	if err != nil {
 		return err
 	}
+	activeConfigPath = path
 	return run(path)
 }
 
@@ -106,9 +116,12 @@ func usage() {
 	fmt.Fprint(os.Stderr, `tachograph — the local history recorder for every worktree
 
 Usage:
-  tachograph [app] [--headless] [--no-open] [--debug] [--config PATH] [--port N]   start the desktop app
+  tachograph [app] [--headless] [--no-open] [--debug] [--config PATH] [--port N] [--socket PATH]   start the desktop app
   tachograph open [--config PATH] [--port N]                                    open the running UI
   tachograph status [--config PATH] [--port N]                                  print the status report
+  tachograph install [flags]                                                    register with Portier (requires portier)
+  tachograph uninstall [flags]                                                  remove the Portier registration
+  tachograph restart [flags]                                                    restart the Portier-managed instance
   tachograph apply [--config PATH] [--port N]                                   distribute copy rules from the root to its child worktrees
   tachograph shell [--config PATH] [--port N] [WORKTREE]                        open a shell in a child worktree
   tachograph graph [--limit N] [--json] [--config PATH] [--port N]              print the project commit graph (all refs)
@@ -143,6 +156,8 @@ a branch; without it, an interactive picker opens. The shell exports
 TACHOGRAPH_* markers and prints a short context block before it starts.
 
 The app listens on 127.0.0.1 only. The default address is http://127.0.0.1:9211/.
+--socket PATH listens on a Unix socket (Portier mode; implies --headless).
+Portier commands are optional and require the portier CLI on PATH.
 `)
 }
 
@@ -159,11 +174,136 @@ $XDG_DATA_HOME/tachograph/history (or ~/.local/share/tachograph/history).
 `)
 }
 
+func cmdInstall(args []string, defaultConfig string) error {
+	flags := flag.NewFlagSet("install", flag.ContinueOnError)
+	flags.SetOutput(os.Stderr)
+	configPath := flags.String("config", defaultConfig, "config file")
+	name := flags.String("name", "tachograph", "portier registration name")
+	mode := flags.String("mode", portier.DefaultMode, "lazy or eager")
+	mise := flags.Bool("mise", false, "run through mise exec")
+	miseTool := flags.String("mise-tool", "", "mise tool/executable name")
+	miseDir := flags.String("mise-dir", "", "mise config directory")
+	miseBin := flags.String("mise-bin", "", "mise binary")
+	noOpen := flags.Bool("no-open", false, "do not open the URL after registration")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if *mode != "lazy" && *mode != "eager" {
+		return errors.New("mode must be lazy or eager")
+	}
+	cfg, err := app.LoadConfig(*configPath)
+	if err != nil {
+		return err
+	}
+	if cfg.Autostart {
+		fmt.Fprintln(os.Stderr, "warning: tachograph autostart is enabled; disable it so Portier is the only login instance")
+	}
+	if standaloneRunning(cfg) {
+		return errors.New("tachograph is running standalone; stop it first, then install again")
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	if !*mise && portier.IsVersionedPath(exe) {
+		fmt.Fprintln(os.Stderr, "warning: this binary lives in a versioned mise path; use --mise so updates follow")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	status, state, err := portier.Register(ctx, portier.RegisterConfig{
+		Config:   *configPath,
+		Name:     *name,
+		Mode:     *mode,
+		Exe:      exe,
+		Mise:     *mise,
+		MiseTool: *miseTool,
+		MiseDir:  *miseDir,
+		MiseBin:  *miseBin,
+		Open:     !*noOpen,
+	})
+	if err != nil {
+		if state.Origin != "" {
+			fmt.Printf("tachograph registered as %q, but it is not ready\n  origin: %s\n  open:   http://%s/\n  error:  %v\n", state.Name, state.Origin, state.Origin, err)
+			fmt.Println("  (the browser shows the failure; check `portier logs`, then reinstall)")
+		}
+		return err
+	}
+	fmt.Printf("tachograph registered as %q\n  origin: %s\n  state:  %s\n", state.Name, state.Origin, status.State)
+	if status.Runner == "mise" {
+		fmt.Printf("  runner: mise (%s)\n", status.MiseTool)
+	}
+	fmt.Printf("  open:   http://%s/\n", state.Origin)
+	fmt.Println("  (the standalone 127.0.0.1:9211 URL and its installed PWA are a different origin)")
+	return nil
+}
+
+func cmdUninstall(args []string, defaultConfig string) error {
+	flags := flag.NewFlagSet("uninstall", flag.ContinueOnError)
+	flags.SetOutput(os.Stderr)
+	configPath := flags.String("config", defaultConfig, "config file")
+	name := flags.String("name", "", "portier registration name (default: stored or tachograph)")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	registered := *name
+	if state, err := portier.ReadState(*configPath); err == nil && registered == "" {
+		registered = state.Name
+	}
+	if registered == "" {
+		registered = "tachograph"
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := portier.Unregister(ctx, registered); err != nil {
+		return err
+	}
+	if err := portier.RemoveState(*configPath); err != nil {
+		return err
+	}
+	fmt.Printf("tachograph unregistered as %q\n", registered)
+	return nil
+}
+
+func cmdRestart(args []string, defaultConfig string) error {
+	flags := flag.NewFlagSet("restart", flag.ContinueOnError)
+	flags.SetOutput(os.Stderr)
+	configPath := flags.String("config", defaultConfig, "config file")
+	name := flags.String("name", "", "portier registration name (default: stored or tachograph)")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	registered := *name
+	if state, err := portier.ReadState(*configPath); err == nil && registered == "" {
+		registered = state.Name
+	}
+	if registered == "" {
+		registered = "tachograph"
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := portier.Restart(ctx, registered); err != nil {
+		return err
+	}
+	fmt.Printf("tachograph restarted as %q\n", registered)
+	return nil
+}
+
+func standaloneRunning(cfg app.Config) bool {
+	client := &http.Client{Timeout: time.Second}
+	response, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/api/v1/health", cfg.Server.Port))
+	if err != nil {
+		return false
+	}
+	defer func() { _ = response.Body.Close() }()
+	return response.StatusCode == http.StatusOK
+}
+
 func cmdApp(args []string, defaultConfig string) error {
 	flags := flag.NewFlagSet("app", flag.ContinueOnError)
 	configPath := flags.String("config", defaultConfig, "config file")
 	headless := flags.Bool("headless", false, "run without a tray icon")
 	noOpen := flags.Bool("no-open", false, "do not open the UI")
+	socket := flags.String("socket", "", "listen on a Unix socket (Portier mode)")
 	debug := flags.Bool("debug", false, "log writing git commands and verbose diagnostics")
 	port := flags.Int("port", 0, "override the configured port")
 	if err := flags.Parse(args); err != nil {
@@ -185,7 +325,16 @@ func cmdApp(args []string, defaultConfig string) error {
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
 	slog.SetDefault(logger)
 
-	instance, err := app.New(cfg, *configPath, app.Options{Headless: *headless, NoOpen: *noOpen}, logger)
+	socketPath := strings.TrimSpace(*socket)
+	if socketPath != "" {
+		*headless = true
+		*noOpen = true
+	}
+	instance, err := app.New(cfg, *configPath, app.Options{
+		Headless: *headless,
+		NoOpen:   *noOpen,
+		Socket:   socketPath,
+	}, logger)
 	if err != nil {
 		return err
 	}
@@ -197,21 +346,35 @@ func cmdApp(args []string, defaultConfig string) error {
 }
 
 func cmdOpen(args []string, defaultConfig string) error {
-	cfg, err := loadConfig(args, defaultConfig)
+	cfg, configPath, err := loadConfigPath(args, defaultConfig)
 	if err != nil {
 		return err
 	}
-	return app.OpenUI(fmt.Sprintf("http://127.0.0.1:%d/", cfg.Server.Port))
+	base, _, err := serviceURL(configPath, cfg)
+	if err != nil {
+		return fmt.Errorf("portier status: %w", err)
+	}
+	return app.OpenUI(strings.TrimRight(base, "/") + "/")
 }
 
 func cmdStatus(args []string, defaultConfig string) error {
-	cfg, err := loadConfig(args, defaultConfig)
+	cfg, configPath, err := loadConfigPath(args, defaultConfig)
 	if err != nil {
 		return err
 	}
+	base, registration, err := serviceURL(configPath, cfg)
+	if err != nil {
+		return fmt.Errorf("portier status: %w", err)
+	}
+	if registration != nil {
+		fmt.Fprintf(os.Stderr, "portier origin: %s (%s)\n", registration.Origin, registration.State)
+	}
+	if registration != nil && registration.State != "ready" {
+		return fmt.Errorf("tachograph is %s behind portier at %s; open the PWA or run tachograph restart", registration.State, registration.Origin)
+	}
 
 	client := &http.Client{Timeout: 3 * time.Second}
-	response, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/api/v1/status", cfg.Server.Port))
+	response, err := client.Get(strings.TrimRight(base, "/") + "/api/v1/status")
 	if err != nil {
 		return fmt.Errorf("tachograph is not running: %w", err)
 	}
@@ -239,22 +402,48 @@ func cmdStatus(args []string, defaultConfig string) error {
 	return nil
 }
 
-func loadConfig(args []string, defaultConfig string) (app.Config, error) {
+func loadConfigPath(args []string, defaultConfig string) (app.Config, string, error) {
 	flags := flag.NewFlagSet("config", flag.ContinueOnError)
 	configPath := flags.String("config", defaultConfig, "config file")
 	port := flags.Int("port", 0, "override the configured port")
 	if err := flags.Parse(args); err != nil {
-		return app.Config{}, err
+		return app.Config{}, "", err
 	}
 
+	activeConfigPath = *configPath
 	cfg, err := app.LoadConfig(*configPath)
 	if err != nil {
-		return app.Config{}, err
+		return app.Config{}, "", err
 	}
 	if *port != 0 {
 		cfg.Server.Port = *port
 	}
-	return cfg, nil
+	return cfg, *configPath, nil
+}
+
+func serviceBase(configPath string) (string, *portier.AppStatus, error) {
+	state, err := portier.ReadState(configPath)
+	if err != nil {
+		return "", nil, nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	status, err := portier.Status(ctx, state.Name)
+	if err != nil {
+		return "", nil, err
+	}
+	return "http://" + status.Origin, &status, nil
+}
+
+func serviceURL(configPath string, cfg app.Config) (string, *portier.AppStatus, error) {
+	base, registration, err := serviceBase(configPath)
+	if err != nil {
+		return "", nil, err
+	}
+	if base != "" {
+		return base, registration, nil
+	}
+	return fmt.Sprintf("http://127.0.0.1:%d", cfg.Server.Port), nil, nil
 }
 
 func cmdHistory(args []string, configPath string) error {
@@ -371,7 +560,14 @@ func cmdApply(args []string, defaultConfig string) error {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	url := fmt.Sprintf("http://127.0.0.1:%d/api/v1/lifecycle/apply", cfg.Server.Port)
+	base, registration, err := serviceURL(*configPath, cfg)
+	if err != nil {
+		return fmt.Errorf("portier status: %w", err)
+	}
+	if registration != nil && registration.State != "ready" {
+		return fmt.Errorf("tachograph is %s behind portier at %s; open the PWA or run tachograph restart", registration.State, registration.Origin)
+	}
+	url := strings.TrimRight(base, "/") + "/api/v1/lifecycle/apply"
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))
 	if err != nil {
 		return err
@@ -440,7 +636,14 @@ func cmdShell(args []string, defaultConfig string) error {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	status, err := shell.Fetch(ctx, cfg.Server.Port)
+	base, registration, err := serviceURL(*configPath, cfg)
+	if err != nil {
+		return fmt.Errorf("portier status: %w", err)
+	}
+	if registration != nil && registration.State != "ready" {
+		return fmt.Errorf("tachograph is %s behind portier at %s; open the PWA or run tachograph restart", registration.State, registration.Origin)
+	}
+	status, err := shell.FetchURL(ctx, base)
 	if err != nil {
 		return err
 	}
