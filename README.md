@@ -727,9 +727,9 @@ config or `--data-dir DIR` to keep the history somewhere else.
 
 ### Icons
 
-The app icon is a **squircle** — a superellipse, not a rounded rectangle. It is generated from
-`web/icons/pictogram.svg` (a copy of `studio-page/design/pictograms/tachograph.svg`) by
-`web/scripts/render-icons.mjs`:
+The app icon is a **squircle** — a quartic superellipse (`x⁴ + y⁴ = r⁴`), not a rounded
+rectangle. It is generated from `web/icons/pictogram.svg` (a copy of
+`studio-page/design/pictograms/tachograph.svg`) by `web/scripts/render-icons.mjs`:
 
 ```bash
 task icons   # regenerate the PWA icons and the tray icon
