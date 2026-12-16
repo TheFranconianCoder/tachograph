@@ -8,7 +8,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"log/slog"
@@ -25,11 +24,12 @@ import (
 	"github.com/TheFranconianCoder/tachograph/internal/portier"
 	"github.com/TheFranconianCoder/tachograph/internal/shell"
 	"github.com/TheFranconianCoder/tachograph/internal/tui"
-	"github.com/TheFranconianCoder/tachograph/internal/version"
 )
 
 func main() {
-	if err := run(os.Args[1:]); err != nil {
+	root := newRootCmd()
+	root.SetArgs(normalizeFlags(os.Args[1:]))
+	if err := root.Execute(); err != nil {
 		var exit *shell.ExitError
 		if errors.As(err, &exit) {
 			os.Exit(exit.Code)
@@ -41,157 +41,26 @@ func main() {
 
 var activeConfigPath string
 
-func run(args []string) error {
-	if len(args) == 0 {
-		return withConfigPath(func(path string) error { return cmdApp(nil, path) })
+func loadCLIConfig(cfgPath string, port int) (app.Config, error) {
+	if err := requireConfigPath(); err != nil {
+		return app.Config{}, err
 	}
-
-	switch args[0] {
-	case "app", "serve":
-		return withConfigPath(func(path string) error { return cmdApp(args[1:], path) })
-	case "open":
-		return withConfigPath(func(path string) error { return cmdOpen(args[1:], path) })
-	case "status":
-		return withConfigPath(func(path string) error { return cmdStatus(args[1:], path) })
-	case "install":
-		return withConfigPath(func(path string) error { return cmdInstall(args[1:], path) })
-	case "uninstall":
-		return withConfigPath(func(path string) error { return cmdUninstall(args[1:], path) })
-	case "restart":
-		return withConfigPath(func(path string) error { return cmdRestart(args[1:], path) })
-	case "apply":
-		return withConfigPath(func(path string) error { return cmdApply(args[1:], path) })
-	case "history":
-		return withConfigPath(func(path string) error { return cmdHistory(args[1:], path) })
-	case "shell":
-		return withConfigPath(func(path string) error { return cmdShell(args[1:], path) })
-	case "graph":
-		return withConfigPath(func(path string) error { return cmdGraph(args[1:], path) })
-	case "compare":
-		return withConfigPath(func(path string) error { return cmdCompare(args[1:], path) })
-	case "changes":
-		return withConfigPath(func(path string) error { return cmdChanges(args[1:], path) })
-	case "stage":
-		return withConfigPath(func(path string) error { return cmdStage(args[1:], path) })
-	case "unstage":
-		return withConfigPath(func(path string) error { return cmdUnstage(args[1:], path) })
-	case "commit":
-		return withConfigPath(func(path string) error { return cmdCommit(args[1:], path) })
-	case "squash":
-		return withConfigPath(func(path string) error { return cmdSquash(args[1:], path) })
-	case "merge":
-		return withConfigPath(func(path string) error { return cmdMerge(args[1:], path) })
-	case "tag":
-		return withConfigPath(func(path string) error { return cmdTag(args[1:], path) })
-	case "combine":
-		return withConfigPath(func(path string) error { return cmdCombine(args[1:], path) })
-	case "fetch":
-		return withConfigPath(func(path string) error { return cmdFetch(args[1:], path) })
-	case "pull":
-		return withConfigPath(func(path string) error { return cmdPull(args[1:], path) })
-	case "push":
-		return withConfigPath(func(path string) error { return cmdPush(args[1:], path) })
-	case "version", "-version", "--version":
-		fmt.Println(version.Full())
-		return nil
-	case "help", "-h", "--help":
-		usage()
-		return nil
-	default:
-		usage()
-		return fmt.Errorf("unknown command %q", args[0])
-	}
-}
-
-func withConfigPath(run func(path string) error) error {
-	path, err := app.ConfigPath()
+	activeConfigPath = cfgPath
+	cfg, err := app.LoadConfig(cfgPath)
 	if err != nil {
-		return err
+		return app.Config{}, err
 	}
-	activeConfigPath = path
-	return run(path)
-}
-
-func usage() {
-	fmt.Fprint(os.Stderr, `tachograph — the local history recorder for every worktree
-
-Usage:
-  tachograph [app] [--headless] [--no-open] [--debug] [--config PATH] [--port N] [--socket PATH]   start the desktop app
-  tachograph open [--config PATH] [--port N]                                    open the running UI
-  tachograph status [--config PATH] [--port N]                                  print the status report
-  tachograph install [flags]                                                    register with Portier (requires portier)
-  tachograph uninstall [flags]                                                  remove the Portier registration
-  tachograph restart [flags]                                                    restart the Portier-managed instance
-  tachograph apply [--config PATH] [--port N]                                   distribute copy rules from the root to its child worktrees
-  tachograph shell [--config PATH] [--port N] [WORKTREE]                        open a shell in a child worktree
-  tachograph graph [--limit N] [--json] [--config PATH] [--port N]              print the project commit graph (all refs)
-  tachograph compare BASE [HEAD] [--file PATH] [--mode feature|both] [--json]   compare two refs in the current project
-  tachograph changes [PATH] [--json]                                            list staged, unstaged and untracked files
-  tachograph stage PATH... [--all]                                              stage files in the current worktree
-  tachograph unstage PATH... [--all]                                            unstage files in the current worktree
-  tachograph commit -m MESSAGE [--amend [--allow-published]] [--json]           commit or amend the staged changes
-  tachograph merge SOURCE -m MESSAGE [--mode squash|merge|ff-only] [--into PATH] merge a source branch into the target
-  tachograph tag NAME [REF] [-m MESSAGE] [--annotated] [--push] [--remote NAME]          create a tag, optionally push it
-  tachograph tag push NAME [--remote NAME]                                             push an existing tag
-  tachograph squash SOURCE -m MESSAGE [--into PATH] [--allow-unrelated]          squash a source branch into the target
-  tachograph squash SOURCE --preview [--json]                                   show the commits a squash would combine
-  tachograph squash --abort [--into PATH]                                       abort a pending squash
-  tachograph combine HASH... -m MESSAGE [--allow-published] [--json]              combine tip commits into one
-  tachograph combine HASH... --preview [--json]                                 show the combined commit plan
-  tachograph fetch [--json]                                                     fetch every remote and prune stale refs
-  tachograph pull [--json]                                                      fast-forward the current branch from its upstream
-  tachograph push [--set-upstream] [--remote NAME] [--json]                     push (or publish) the current branch
-  tachograph history init [--debug] [--data-dir DIR] [PATH]                       create/reuse a worktree's history store
-  tachograph history snapshot [--debug] [--data-dir DIR] [PATH]                   snapshot a worktree
-  tachograph version                                                            print the version
-
-Run apply from the root worktree. It copies the global and repository-local rules
-into every linked worktree of that project; from a linked worktree it exits with
-the root path.
-
-Run shell from the root worktree. It offers the linked worktrees of that project
-and exits with the root path when started from a linked worktree. WORKTREE
-matches a path (including a subdirectory), project/worktree, a directory name or
-a branch; without it, an interactive picker opens. The shell exports
-TACHOGRAPH_* markers and prints a short context block before it starts.
-
-The app listens on 127.0.0.1 only. The default address is http://127.0.0.1:9211/.
---socket PATH listens on a Unix socket (Portier mode; implies --headless).
-Portier commands are optional and require the portier CLI on PATH.
-`)
-}
-
-func historyUsage() {
-	fmt.Fprint(os.Stderr, `tachograph history — the recorder core
-
-Usage:
-  tachograph history init [--debug] [--data-dir DIR] [PATH]       create/reuse the history store for a worktree
-  tachograph history snapshot [--debug] [--data-dir DIR] [PATH]    snapshot the worktree
-
-PATH defaults to the current directory. The history root comes from history.root
-in the config, unless --data-dir is set; otherwise it falls back to
-$XDG_DATA_HOME/tachograph/history (or ~/.local/share/tachograph/history).
-`)
-}
-
-func cmdInstall(args []string, defaultConfig string) error {
-	flags := flag.NewFlagSet("install", flag.ContinueOnError)
-	flags.SetOutput(os.Stderr)
-	configPath := flags.String("config", defaultConfig, "config file")
-	name := flags.String("name", "tachograph", "portier registration name")
-	mode := flags.String("mode", portier.DefaultMode, "lazy or eager")
-	mise := flags.Bool("mise", false, "run through mise exec")
-	miseTool := flags.String("mise-tool", "", "mise tool/executable name")
-	miseDir := flags.String("mise-dir", "", "mise config directory")
-	miseBin := flags.String("mise-bin", "", "mise binary")
-	noOpen := flags.Bool("no-open", false, "do not open the URL after registration")
-	if err := flags.Parse(args); err != nil {
-		return err
+	if port != 0 {
+		cfg.Server.Port = port
 	}
-	if *mode != "lazy" && *mode != "eager" {
+	return cfg, nil
+}
+
+func runInstall(opts installOptions, defaultConfig string) error {
+	if opts.mode != "lazy" && opts.mode != "eager" {
 		return errors.New("mode must be lazy or eager")
 	}
-	cfg, err := app.LoadConfig(*configPath)
+	cfg, err := app.LoadConfig(defaultConfig)
 	if err != nil {
 		return err
 	}
@@ -205,21 +74,21 @@ func cmdInstall(args []string, defaultConfig string) error {
 	if err != nil {
 		return err
 	}
-	if !*mise && portier.IsVersionedPath(exe) {
+	if !opts.mise && portier.IsVersionedPath(exe) {
 		fmt.Fprintln(os.Stderr, "warning: this binary lives in a versioned mise path; use --mise so updates follow")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	status, state, err := portier.Register(ctx, portier.RegisterConfig{
-		Config:   *configPath,
-		Name:     *name,
-		Mode:     *mode,
+		Config:   defaultConfig,
+		Name:     opts.name,
+		Mode:     opts.mode,
 		Exe:      exe,
-		Mise:     *mise,
-		MiseTool: *miseTool,
-		MiseDir:  *miseDir,
-		MiseBin:  *miseBin,
-		Open:     !*noOpen,
+		Mise:     opts.mise,
+		MiseTool: opts.miseTool,
+		MiseDir:  opts.miseDir,
+		MiseBin:  opts.miseBin,
+		Open:     !opts.noOpen,
 	})
 	if err != nil {
 		if state.Origin != "" {
@@ -237,16 +106,9 @@ func cmdInstall(args []string, defaultConfig string) error {
 	return nil
 }
 
-func cmdUninstall(args []string, defaultConfig string) error {
-	flags := flag.NewFlagSet("uninstall", flag.ContinueOnError)
-	flags.SetOutput(os.Stderr)
-	configPath := flags.String("config", defaultConfig, "config file")
-	name := flags.String("name", "", "portier registration name (default: stored or tachograph)")
-	if err := flags.Parse(args); err != nil {
-		return err
-	}
-	registered := *name
-	if state, err := portier.ReadState(*configPath); err == nil && registered == "" {
+func runUninstall(name, configPath string) error {
+	registered := name
+	if state, err := portier.ReadState(configPath); err == nil && registered == "" {
 		registered = state.Name
 	}
 	if registered == "" {
@@ -257,23 +119,16 @@ func cmdUninstall(args []string, defaultConfig string) error {
 	if err := portier.Unregister(ctx, registered); err != nil {
 		return err
 	}
-	if err := portier.RemoveState(*configPath); err != nil {
+	if err := portier.RemoveState(configPath); err != nil {
 		return err
 	}
 	fmt.Printf("tachograph unregistered as %q\n", registered)
 	return nil
 }
 
-func cmdRestart(args []string, defaultConfig string) error {
-	flags := flag.NewFlagSet("restart", flag.ContinueOnError)
-	flags.SetOutput(os.Stderr)
-	configPath := flags.String("config", defaultConfig, "config file")
-	name := flags.String("name", "", "portier registration name (default: stored or tachograph)")
-	if err := flags.Parse(args); err != nil {
-		return err
-	}
-	registered := *name
-	if state, err := portier.ReadState(*configPath); err == nil && registered == "" {
+func runRestart(name, configPath string) error {
+	registered := name
+	if state, err := portier.ReadState(configPath); err == nil && registered == "" {
 		registered = state.Name
 	}
 	if registered == "" {
@@ -298,41 +153,29 @@ func standaloneRunning(cfg app.Config) bool {
 	return response.StatusCode == http.StatusOK
 }
 
-func cmdApp(args []string, defaultConfig string) error {
-	flags := flag.NewFlagSet("app", flag.ContinueOnError)
-	configPath := flags.String("config", defaultConfig, "config file")
-	headless := flags.Bool("headless", false, "run without a tray icon")
-	noOpen := flags.Bool("no-open", false, "do not open the UI")
-	socket := flags.String("socket", "", "listen on a Unix socket (Portier mode)")
-	debug := flags.Bool("debug", false, "log writing git commands and verbose diagnostics")
-	port := flags.Int("port", 0, "override the configured port")
-	if err := flags.Parse(args); err != nil {
-		return err
-	}
-
-	cfg, err := app.LoadConfig(*configPath)
+func runApp(opts appOptions, defaultConfig string) error {
+	cfg, err := loadCLIConfig(defaultConfig, opts.port)
 	if err != nil {
 		return err
 	}
-	if *port != 0 {
-		cfg.Server.Port = *port
-	}
 
 	level := slog.LevelInfo
-	if *debug {
+	if opts.debug {
 		level = slog.LevelDebug
 	}
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
 	slog.SetDefault(logger)
 
-	socketPath := strings.TrimSpace(*socket)
+	socketPath := strings.TrimSpace(opts.socket)
+	headless := opts.headless
+	noOpen := opts.noOpen
 	if socketPath != "" {
-		*headless = true
-		*noOpen = true
+		headless = true
+		noOpen = true
 	}
-	instance, err := app.New(cfg, *configPath, app.Options{
-		Headless: *headless,
-		NoOpen:   *noOpen,
+	instance, err := app.New(cfg, defaultConfig, app.Options{
+		Headless: headless,
+		NoOpen:   noOpen,
 		Socket:   socketPath,
 	}, logger)
 	if err != nil {
@@ -345,23 +188,24 @@ func cmdApp(args []string, defaultConfig string) error {
 	return instance.Run(ctx)
 }
 
-func cmdOpen(args []string, defaultConfig string) error {
-	cfg, configPath, err := loadConfigPath(args, defaultConfig)
+func runOpen(defaultConfig string, port int) error {
+	cfg, err := loadCLIConfig(defaultConfig, port)
 	if err != nil {
 		return err
 	}
-	base, _, err := serviceURL(configPath, cfg)
+	base, _, err := serviceURL(defaultConfig, cfg)
 	if err != nil {
 		return fmt.Errorf("portier status: %w", err)
 	}
 	return app.OpenUI(strings.TrimRight(base, "/") + "/")
 }
 
-func cmdStatus(args []string, defaultConfig string) error {
-	cfg, configPath, err := loadConfigPath(args, defaultConfig)
+func runStatus(defaultConfig string, port int) error {
+	cfg, err := loadCLIConfig(defaultConfig, port)
 	if err != nil {
 		return err
 	}
+	configPath := defaultConfig
 	base, registration, err := serviceURL(configPath, cfg)
 	if err != nil {
 		return fmt.Errorf("portier status: %w", err)
@@ -402,25 +246,6 @@ func cmdStatus(args []string, defaultConfig string) error {
 	return nil
 }
 
-func loadConfigPath(args []string, defaultConfig string) (app.Config, string, error) {
-	flags := flag.NewFlagSet("config", flag.ContinueOnError)
-	configPath := flags.String("config", defaultConfig, "config file")
-	port := flags.Int("port", 0, "override the configured port")
-	if err := flags.Parse(args); err != nil {
-		return app.Config{}, "", err
-	}
-
-	activeConfigPath = *configPath
-	cfg, err := app.LoadConfig(*configPath)
-	if err != nil {
-		return app.Config{}, "", err
-	}
-	if *port != 0 {
-		cfg.Server.Port = *port
-	}
-	return cfg, *configPath, nil
-}
-
 func serviceBase(configPath string) (string, *portier.AppStatus, error) {
 	state, err := portier.ReadState(configPath)
 	if err != nil {
@@ -446,45 +271,18 @@ func serviceURL(configPath string, cfg app.Config) (string, *portier.AppStatus, 
 	return fmt.Sprintf("http://127.0.0.1:%d", cfg.Server.Port), nil, nil
 }
 
-func cmdHistory(args []string, configPath string) error {
-	if len(args) == 0 {
-		historyUsage()
-		return fmt.Errorf("history requires a subcommand")
-	}
-
-	subcommand := args[0]
-	switch subcommand {
-	case "init", "snapshot":
-		return cmdHistoryCommand(subcommand, args[1:], configPath)
-	case "help", "-h", "--help":
-		historyUsage()
-		return nil
-	default:
-		historyUsage()
-		return fmt.Errorf("unknown history command %q", subcommand)
-	}
-}
-
-func cmdHistoryCommand(subcommand string, args []string, configPath string) error {
-	flags := flag.NewFlagSet("history "+subcommand, flag.ContinueOnError)
-	dataDir := flags.String("data-dir", "", "history root (default: from config or XDG data directory)")
-	debug := flags.Bool("debug", false, "log writing git commands")
-	if err := flags.Parse(args); err != nil {
+func runHistory(subcommand string, opts historyOptions, path, configPath string) error {
+	if err := requireConfigPath(); err != nil {
 		return err
 	}
 
 	level := slog.LevelInfo
-	if *debug {
+	if opts.debug {
 		level = slog.LevelDebug
 	}
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level})))
 
-	path := flags.Arg(0)
-	if path == "" {
-		path = "."
-	}
-
-	root := *dataDir
+	root := opts.dataDir
 	if root == "" {
 		cfg, err := app.LoadConfig(configPath)
 		if err != nil {
@@ -533,20 +331,10 @@ func cmdHistoryCommand(subcommand string, args []string, configPath string) erro
 	}
 }
 
-func cmdApply(args []string, defaultConfig string) error {
-	flags := flag.NewFlagSet("apply", flag.ContinueOnError)
-	configPath := flags.String("config", defaultConfig, "config file")
-	port := flags.Int("port", 0, "override the configured port")
-	if err := flags.Parse(args); err != nil {
-		return err
-	}
-
-	cfg, err := app.LoadConfig(*configPath)
+func runApply(defaultConfig string, port int) error {
+	cfg, err := loadCLIConfig(defaultConfig, port)
 	if err != nil {
 		return err
-	}
-	if *port != 0 {
-		cfg.Server.Port = *port
 	}
 
 	cwd, err := os.Getwd()
@@ -560,7 +348,7 @@ func cmdApply(args []string, defaultConfig string) error {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	base, registration, err := serviceURL(*configPath, cfg)
+	base, registration, err := serviceURL(defaultConfig, cfg)
 	if err != nil {
 		return fmt.Errorf("portier status: %w", err)
 	}
@@ -618,25 +406,15 @@ func cmdApply(args []string, defaultConfig string) error {
 	return nil
 }
 
-func cmdShell(args []string, defaultConfig string) error {
-	flags := flag.NewFlagSet("shell", flag.ContinueOnError)
-	configPath := flags.String("config", defaultConfig, "config file")
-	port := flags.Int("port", 0, "override the configured port")
-	if err := flags.Parse(args); err != nil {
-		return err
-	}
-
-	cfg, err := app.LoadConfig(*configPath)
+func runShell(defaultConfig string, port int, args []string) error {
+	cfg, err := loadCLIConfig(defaultConfig, port)
 	if err != nil {
 		return err
-	}
-	if *port != 0 {
-		cfg.Server.Port = *port
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	base, registration, err := serviceURL(*configPath, cfg)
+	base, registration, err := serviceURL(defaultConfig, cfg)
 	if err != nil {
 		return fmt.Errorf("portier status: %w", err)
 	}
@@ -676,7 +454,7 @@ func cmdShell(args []string, defaultConfig string) error {
 		return fmt.Errorf("project %q has no child worktrees; create one with git worktree add", current.Project)
 	}
 
-	query := strings.TrimSpace(strings.Join(flags.Args(), " "))
+	query := strings.TrimSpace(strings.Join(args, " "))
 	if query == "" {
 		if !interactive() {
 			return fmt.Errorf("child worktree is required when stdin is not a terminal; try one of:\n%s", candidateList(children))

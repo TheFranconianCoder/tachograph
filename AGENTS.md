@@ -109,7 +109,7 @@ Tests are Go only; the PWA is type-checked (`web:check`) and has no Vitest suite
 | HTTP | `net/http` (loopback, embedded) | small surface, no framework |
 | UI | Svelte 5 + Vite + TypeScript → `internal/web/dist` → `go:embed` | one binary, no CORS |
 | Desktop shell | `github.com/gogpu/systray` (pure Go, zero CGO) | tray on Win/macOS/Linux |
-| CLI and TUI | subcommands in the same binary; `bubbletea` for the worktree picker | one binary, no second language |
+| CLI and TUI | Cobra subcommands in the same binary; `bubbletea` for the worktree picker | one binary, no second language |
 | Config | YAML (`~/.config/tachograph/config.yaml`) + `config.example.yaml` | visible, editable, documented |
 | Snapshot store | a separate Git repository per project, one linked worktree per recorded worktree | Git does the storage; no new format |
 | Change detection | `watchexec` (primary) + adaptive polling (fallback) | event-driven, with a safe floor |

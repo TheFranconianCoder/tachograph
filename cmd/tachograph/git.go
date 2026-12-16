@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"net/http"
@@ -15,7 +14,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TheFranconianCoder/tachograph/internal/app"
 	"github.com/TheFranconianCoder/tachograph/internal/gitflow"
 	"github.com/TheFranconianCoder/tachograph/internal/shell"
 )
@@ -103,57 +101,16 @@ func printJSON(value any) error {
 	return nil
 }
 
-// splitInterspersed lets the git verbs accept flags before or after their
-// positional refs, matching the documented `compare main feature --json` shape.
-// Go's flag package stops at the first positional argument.
-func splitInterspersed(args []string, valueFlags map[string]bool) (flagArgs, positional []string) {
-	for index := 0; index < len(args); index++ {
-		arg := args[index]
-		if arg == "--" {
-			positional = append(positional, args[index+1:]...)
-			break
-		}
-		if !strings.HasPrefix(arg, "-") || arg == "-" {
-			positional = append(positional, arg)
-			continue
-		}
-		flagArgs = append(flagArgs, arg)
-		name := arg
-		if equals := strings.Index(arg, "="); equals >= 0 {
-			name = arg[:equals]
-		}
-		if !strings.Contains(arg, "=") && valueFlags[name] && index+1 < len(args) {
-			index++
-			flagArgs = append(flagArgs, args[index])
-		}
-	}
-	return flagArgs, positional
-}
-
-func cmdGraph(args []string, defaultConfig string) error {
-	flags := flag.NewFlagSet("graph", flag.ContinueOnError)
-	configPath := flags.String("config", defaultConfig, "config file")
-	port := flags.Int("port", 0, "override the configured port")
-	limit := flags.Int("limit", 0, "commit window; defaults to git.graphLimit")
-	asJSON := flags.Bool("json", false, "print the structured graph")
-	flagArgs, _ := splitInterspersed(args, map[string]bool{
-		"--config": true, "--port": true, "--limit": true,
-	})
-	if err := flags.Parse(flagArgs); err != nil {
-		return err
-	}
-	cfg, err := app.LoadConfig(*configPath)
+func runGraph(opts graphOptions) error {
+	cfg, err := loadCLIConfig(configPath, opts.port)
 	if err != nil {
 		return err
 	}
-	if *port != 0 {
-		cfg.Server.Port = *port
+	if opts.limit <= 0 {
+		opts.limit = cfg.Git.GraphLimit
 	}
-	if *limit <= 0 {
-		*limit = cfg.Git.GraphLimit
-	}
-	if *limit <= 0 {
-		*limit = gitflow.DefaultGraphLimit
+	if opts.limit <= 0 {
+		opts.limit = gitflow.DefaultGraphLimit
 	}
 
 	current, err := currentProject(cfg.Server.Port)
@@ -163,12 +120,12 @@ func cmdGraph(args []string, defaultConfig string) error {
 	var graph gitflow.Graph
 	query := url.Values{
 		"project": {current.ProjectID},
-		"limit":   {fmt.Sprint(*limit)},
+		"limit":   {fmt.Sprint(opts.limit)},
 	}
 	if err := gitGet(cfg.Server.Port, "/api/v1/git/graph", query, &graph); err != nil {
 		return err
 	}
-	if *asJSON {
+	if opts.asJSON {
 		return printJSON(graph)
 	}
 
@@ -183,17 +140,9 @@ func cmdGraph(args []string, defaultConfig string) error {
 	return nil
 }
 
-func cmdCompare(args []string, defaultConfig string) error {
-	flags := flag.NewFlagSet("compare", flag.ContinueOnError)
-	configPath := flags.String("config", defaultConfig, "config file")
-	port := flags.Int("port", 0, "override the configured port")
-	file := flags.String("file", "", "limit the patch to one path")
-	mode := flags.String("mode", "feature", "feature (merge base) or both")
-	asJSON := flags.Bool("json", false, "print the structured comparison")
-	flagArgs, positional := splitInterspersed(args, map[string]bool{
-		"--config": true, "--port": true, "--file": true, "--mode": true,
-	})
-	if err := flags.Parse(flagArgs); err != nil {
+func runCompare(opts compareOptions, positional []string) error {
+	cfg, err := loadCLIConfig(configPath, opts.port)
+	if err != nil {
 		return err
 	}
 	if len(positional) < 1 || len(positional) > 2 {
@@ -203,13 +152,6 @@ func cmdCompare(args []string, defaultConfig string) error {
 	head := ""
 	if len(positional) == 2 {
 		head = positional[1]
-	}
-	cfg, err := app.LoadConfig(*configPath)
-	if err != nil {
-		return err
-	}
-	if *port != 0 {
-		cfg.Server.Port = *port
 	}
 
 	current, err := currentProject(cfg.Server.Port)
@@ -231,15 +173,15 @@ func cmdCompare(args []string, defaultConfig string) error {
 		"project": {current.ProjectID},
 		"base":    {base},
 		"head":    {head},
-		"mode":    {*mode},
+		"mode":    {opts.mode},
 	}
-	if *file != "" {
-		query.Set("file", *file)
+	if opts.file != "" {
+		query.Set("file", opts.file)
 	}
 	if err := gitGet(cfg.Server.Port, "/api/v1/git/compare", query, &compare); err != nil {
 		return err
 	}
-	if *asJSON {
+	if opts.asJSON {
 		return printJSON(compare)
 	}
 
@@ -287,24 +229,13 @@ func cmdCompare(args []string, defaultConfig string) error {
 	return nil
 }
 
-func cmdChanges(args []string, defaultConfig string) error {
-	flags := flag.NewFlagSet("changes", flag.ContinueOnError)
-	configPath := flags.String("config", defaultConfig, "config file")
-	port := flags.Int("port", 0, "override the configured port")
-	asJSON := flags.Bool("json", false, "print the structured change list")
-	flagArgs, positional := splitInterspersed(args, map[string]bool{"--config": true, "--port": true})
-	if err := flags.Parse(flagArgs); err != nil {
+func runChanges(opts changesOptions, positional []string) error {
+	cfg, err := loadCLIConfig(configPath, opts.port)
+	if err != nil {
 		return err
 	}
 	if len(positional) > 1 {
 		return errors.New("changes accepts at most one worktree path")
-	}
-	cfg, err := app.LoadConfig(*configPath)
-	if err != nil {
-		return err
-	}
-	if *port != 0 {
-		cfg.Server.Port = *port
 	}
 	current, err := currentProject(cfg.Server.Port)
 	if err != nil {
@@ -323,7 +254,7 @@ func cmdChanges(args []string, defaultConfig string) error {
 	if err := gitGet(cfg.Server.Port, "/api/v1/git/changes", url.Values{"path": {path}}, &changes); err != nil {
 		return err
 	}
-	if *asJSON {
+	if opts.asJSON {
 		return printJSON(changes)
 	}
 	printChanges(changes)
@@ -368,35 +299,16 @@ func printChangeSection(title string, changes []gitflow.ChangeFile) {
 	}
 }
 
-func cmdStage(args []string, defaultConfig string) error {
-	return runChangeOperation("stage", args, defaultConfig)
-}
-
-func cmdUnstage(args []string, defaultConfig string) error {
-	return runChangeOperation("unstage", args, defaultConfig)
-}
-
-func runChangeOperation(kind string, args []string, defaultConfig string) error {
-	flags := flag.NewFlagSet(kind, flag.ContinueOnError)
-	configPath := flags.String("config", defaultConfig, "config file")
-	port := flags.Int("port", 0, "override the configured port")
-	all := flags.Bool("all", false, "apply to every matching file")
-	flagArgs, files := splitInterspersed(args, map[string]bool{"--config": true, "--port": true})
-	if err := flags.Parse(flagArgs); err != nil {
-		return err
-	}
-	if *all && len(files) > 0 {
+func runChangeOperation(kind string, opts changeOptions, files []string) error {
+	if opts.all && len(files) > 0 {
 		return fmt.Errorf("%s accepts paths or --all, not both", kind)
 	}
-	if !*all && len(files) == 0 {
+	if !opts.all && len(files) == 0 {
 		return fmt.Errorf("%s requires paths or --all", kind)
 	}
-	cfg, err := app.LoadConfig(*configPath)
+	cfg, err := loadCLIConfig(configPath, opts.port)
 	if err != nil {
 		return err
-	}
-	if *port != 0 {
-		cfg.Server.Port = *port
 	}
 	current, err := currentProject(cfg.Server.Port)
 	if err != nil {
@@ -405,7 +317,7 @@ func runChangeOperation(kind string, args []string, defaultConfig string) error 
 	operation, err := startGitOperation(cfg.Server.Port, "/api/v1/git/"+kind, map[string]any{
 		"path":  current.Path,
 		"files": files,
-		"all":   *all,
+		"all":   opts.all,
 	})
 	if err != nil {
 		return err
@@ -418,37 +330,13 @@ func runChangeOperation(kind string, args []string, defaultConfig string) error 
 	return nil
 }
 
-func cmdCommit(args []string, defaultConfig string) error {
-	flags := flag.NewFlagSet("commit", flag.ContinueOnError)
-	configPath := flags.String("config", defaultConfig, "config file")
-	port := flags.Int("port", 0, "override the configured port")
-	message := flags.String("m", "", "commit message")
-	longMessage := flags.String("message", "", "commit message")
-	amend := flags.Bool("amend", false, "rewrite the last commit")
-	allowPublished := flags.Bool("allow-published", false, "allow amending a published commit")
-	sign := flags.Bool("sign", false, "sign the amended commit even when commit.gpgSign is false")
-	asJSON := flags.Bool("json", false, "print the finished operation")
-	flagArgs, positional := splitInterspersed(args, map[string]bool{
-		"--config": true, "--port": true, "-m": true, "--message": true,
-	})
-	if err := flags.Parse(flagArgs); err != nil {
-		return err
-	}
-	if len(positional) > 0 {
-		return errors.New("commit accepts no positional arguments")
-	}
-	if *message == "" {
-		*message = *longMessage
-	}
-	if strings.TrimSpace(*message) == "" {
+func runCommit(opts commitOptions) error {
+	if strings.TrimSpace(opts.message) == "" {
 		return errors.New("commit requires -m MESSAGE")
 	}
-	cfg, err := app.LoadConfig(*configPath)
+	cfg, err := loadCLIConfig(configPath, opts.port)
 	if err != nil {
 		return err
-	}
-	if *port != 0 {
-		cfg.Server.Port = *port
 	}
 	current, err := currentProject(cfg.Server.Port)
 	if err != nil {
@@ -457,12 +345,12 @@ func cmdCommit(args []string, defaultConfig string) error {
 	endpoint := "/api/v1/git/commit"
 	body := map[string]any{
 		"path":    current.Path,
-		"message": *message,
+		"message": opts.message,
 	}
-	if *amend {
+	if opts.amend {
 		endpoint = "/api/v1/git/amend"
-		body["allowPublished"] = *allowPublished
-		body["sign"] = *sign
+		body["allowPublished"] = opts.allowPublished
+		body["sign"] = opts.sign
 	}
 	operation, err := startGitOperation(cfg.Server.Port, endpoint, body)
 	if err != nil {
@@ -472,7 +360,7 @@ func cmdCommit(args []string, defaultConfig string) error {
 	if err != nil {
 		return err
 	}
-	if *asJSON {
+	if opts.asJSON {
 		return printJSON(finished)
 	}
 	if finished.Commit != "" {
@@ -481,7 +369,7 @@ func cmdCommit(args []string, defaultConfig string) error {
 			subject = firstLine(finished.Output)
 		}
 		verb := "committed"
-		if *amend {
+		if opts.amend {
 			verb = "amended"
 		}
 		fmt.Printf("%s %s %s\n", verb, shortHash(finished.Commit), subject)
@@ -585,45 +473,23 @@ func firstLine(value string) string {
 	return value
 }
 
-func cmdSquash(args []string, defaultConfig string) error {
-	flags := flag.NewFlagSet("squash", flag.ContinueOnError)
-	configPath := flags.String("config", defaultConfig, "config file")
-	port := flags.Int("port", 0, "override the configured port")
-	message := flags.String("m", "", "squash commit message")
-	longMessage := flags.String("message", "", "squash commit message")
-	into := flags.String("into", "", "target worktree path")
-	previewOnly := flags.Bool("preview", false, "show the squash plan without changing anything")
-	abort := flags.Bool("abort", false, "abort a pending squash")
-	allowUnrelated := flags.Bool("allow-unrelated", false, "allow unrelated histories")
-	asJSON := flags.Bool("json", false, "print the structured result")
-	flagArgs, positional := splitInterspersed(args, map[string]bool{
-		"--config": true, "--port": true, "-m": true, "--message": true, "--into": true,
-	})
-	if err := flags.Parse(flagArgs); err != nil {
-		return err
-	}
-	if *message == "" {
-		*message = *longMessage
-	}
-	if *abort && len(positional) > 0 {
+func runSquash(opts squashOptions, positional []string) error {
+	if opts.abort && len(positional) > 0 {
 		return errors.New("squash --abort accepts no source")
 	}
-	if !*abort && len(positional) != 1 {
+	if !opts.abort && len(positional) != 1 {
 		return errors.New("squash requires exactly one SOURCE branch")
 	}
-	if *previewOnly && *abort {
+	if opts.preview && opts.abort {
 		return errors.New("squash --preview and --abort cannot be combined")
 	}
-	if !*previewOnly && !*abort && strings.TrimSpace(*message) == "" {
+	if !opts.preview && !opts.abort && strings.TrimSpace(opts.message) == "" {
 		return errors.New("squash requires -m MESSAGE")
 	}
 
-	cfg, err := app.LoadConfig(*configPath)
+	cfg, err := loadCLIConfig(configPath, opts.port)
 	if err != nil {
 		return err
-	}
-	if *port != 0 {
-		cfg.Server.Port = *port
 	}
 	current, err := currentProject(cfg.Server.Port)
 	if err != nil {
@@ -633,15 +499,15 @@ func cmdSquash(args []string, defaultConfig string) error {
 	if target == "" {
 		target = current.Path
 	}
-	if strings.TrimSpace(*into) != "" {
-		absolute, err := filepath.Abs(*into)
+	if strings.TrimSpace(opts.into) != "" {
+		absolute, err := filepath.Abs(opts.into)
 		if err != nil {
 			return err
 		}
 		target = absolute
 	}
 
-	if *abort {
+	if opts.abort {
 		operation, err := startGitOperation(cfg.Server.Port, "/api/v1/git/squash/abort", map[string]any{"path": target})
 		if err != nil {
 			return err
@@ -650,7 +516,7 @@ func cmdSquash(args []string, defaultConfig string) error {
 		if err != nil {
 			return err
 		}
-		if *asJSON {
+		if opts.asJSON {
 			return printJSON(finished)
 		}
 		fmt.Println(firstLine(finished.Output))
@@ -658,12 +524,12 @@ func cmdSquash(args []string, defaultConfig string) error {
 	}
 
 	source := positional[0]
-	if *previewOnly {
+	if opts.preview {
 		var preview gitflow.SquashPreview
 		if err := gitGet(cfg.Server.Port, "/api/v1/git/squash", url.Values{"path": {target}, "source": {source}}, &preview); err != nil {
 			return err
 		}
-		if *asJSON {
+		if opts.asJSON {
 			return printJSON(preview)
 		}
 		printSquashPreview(preview)
@@ -673,8 +539,8 @@ func cmdSquash(args []string, defaultConfig string) error {
 	operation, err := startGitOperation(cfg.Server.Port, "/api/v1/git/squash", map[string]any{
 		"path":           target,
 		"source":         source,
-		"message":        *message,
-		"allowUnrelated": *allowUnrelated,
+		"message":        opts.message,
+		"allowUnrelated": opts.allowUnrelated,
 	})
 	if err != nil {
 		return err
@@ -683,7 +549,7 @@ func cmdSquash(args []string, defaultConfig string) error {
 	if err != nil {
 		return err
 	}
-	if *asJSON {
+	if opts.asJSON {
 		return printJSON(finished)
 	}
 	if finished.Commit != "" {
@@ -697,40 +563,16 @@ func cmdSquash(args []string, defaultConfig string) error {
 	return nil
 }
 
-func cmdTag(args []string, defaultConfig string) error {
-	if len(args) > 0 && args[0] == "push" {
-		return cmdTagPush(args[1:], defaultConfig)
-	}
-	flags := flag.NewFlagSet("tag", flag.ContinueOnError)
-	configPath := flags.String("config", defaultConfig, "config file")
-	port := flags.Int("port", 0, "override the configured port")
-	message := flags.String("m", "", "tag message")
-	longMessage := flags.String("message", "", "tag message")
-	annotated := flags.Bool("annotated", false, "create an annotated tag (requires -m)")
-	push := flags.Bool("push", false, "push the tag after creating it")
-	remote := flags.String("remote", "", "remote name for --push")
-	asJSON := flags.Bool("json", false, "print the finished operation")
-	flagArgs, positional := splitInterspersed(args, map[string]bool{
-		"--config": true, "--port": true, "-m": true, "--message": true, "--remote": true,
-	})
-	if err := flags.Parse(flagArgs); err != nil {
-		return err
-	}
-	if *message == "" {
-		*message = *longMessage
-	}
+func runTag(opts tagOptions, positional []string) error {
 	if len(positional) < 1 || len(positional) > 2 {
 		return errors.New("tag requires NAME [REF]")
 	}
-	if *annotated && strings.TrimSpace(*message) == "" {
+	if opts.annotated && strings.TrimSpace(opts.message) == "" {
 		return errors.New("an annotated tag requires -m MESSAGE")
 	}
-	cfg, err := app.LoadConfig(*configPath)
+	cfg, err := loadCLIConfig(configPath, opts.port)
 	if err != nil {
 		return err
-	}
-	if *port != 0 {
-		cfg.Server.Port = *port
 	}
 	current, err := currentProject(cfg.Server.Port)
 	if err != nil {
@@ -744,10 +586,10 @@ func cmdTag(args []string, defaultConfig string) error {
 		"path":      current.Path,
 		"name":      positional[0],
 		"ref":       ref,
-		"message":   *message,
-		"annotated": *annotated,
-		"push":      *push,
-		"remote":    *remote,
+		"message":   opts.message,
+		"annotated": opts.annotated,
+		"push":      opts.push,
+		"remote":    opts.remote,
 	})
 	if err != nil {
 		return err
@@ -756,34 +598,20 @@ func cmdTag(args []string, defaultConfig string) error {
 	if err != nil {
 		return err
 	}
-	if *asJSON {
+	if opts.asJSON {
 		return printJSON(finished)
 	}
 	fmt.Println(strings.TrimSpace(finished.Output))
 	return nil
 }
 
-func cmdTagPush(args []string, defaultConfig string) error {
-	flags := flag.NewFlagSet("tag push", flag.ContinueOnError)
-	configPath := flags.String("config", defaultConfig, "config file")
-	port := flags.Int("port", 0, "override the configured port")
-	remote := flags.String("remote", "", "remote name")
-	asJSON := flags.Bool("json", false, "print the finished operation")
-	flagArgs, positional := splitInterspersed(args, map[string]bool{
-		"--config": true, "--port": true, "--remote": true,
-	})
-	if err := flags.Parse(flagArgs); err != nil {
-		return err
-	}
+func runTagPush(opts tagPushOptions, positional []string) error {
 	if len(positional) != 1 {
 		return errors.New("tag push requires exactly one tag name")
 	}
-	cfg, err := app.LoadConfig(*configPath)
+	cfg, err := loadCLIConfig(configPath, opts.port)
 	if err != nil {
 		return err
-	}
-	if *port != 0 {
-		cfg.Server.Port = *port
 	}
 	current, err := currentProject(cfg.Server.Port)
 	if err != nil {
@@ -792,7 +620,7 @@ func cmdTagPush(args []string, defaultConfig string) error {
 	operation, err := startGitOperation(cfg.Server.Port, "/api/v1/git/tag/push", map[string]any{
 		"path":   current.Path,
 		"name":   positional[0],
-		"remote": *remote,
+		"remote": opts.remote,
 	})
 	if err != nil {
 		return err
@@ -801,59 +629,35 @@ func cmdTagPush(args []string, defaultConfig string) error {
 	if err != nil {
 		return err
 	}
-	if *asJSON {
+	if opts.asJSON {
 		return printJSON(finished)
 	}
 	fmt.Println(strings.TrimSpace(finished.Output))
 	return nil
 }
 
-func cmdMerge(args []string, defaultConfig string) error {
-	flags := flag.NewFlagSet("merge", flag.ContinueOnError)
-	configPath := flags.String("config", defaultConfig, "config file")
-	port := flags.Int("port", 0, "override the configured port")
-	message := flags.String("m", "", "merge commit message")
-	longMessage := flags.String("message", "", "merge commit message")
-	into := flags.String("into", "", "target worktree path")
-	mode := flags.String("mode", gitflow.MergeModeSquash, "squash, merge or ff-only")
-	previewOnly := flags.Bool("preview", false, "show the merge plan without changing anything")
-	abort := flags.Bool("abort", false, "abort a pending merge or squash")
-	allowUnrelated := flags.Bool("allow-unrelated", false, "allow unrelated histories")
-	asJSON := flags.Bool("json", false, "print the structured result")
-	flagArgs, positional := splitInterspersed(args, map[string]bool{
-		"--config": true, "--port": true, "-m": true, "--message": true,
-		"--into": true, "--mode": true,
-	})
-	if err := flags.Parse(flagArgs); err != nil {
-		return err
-	}
-	if *message == "" {
-		*message = *longMessage
-	}
-	if *abort && len(positional) > 0 {
+func runMerge(opts mergeOptions, positional []string) error {
+	if opts.abort && len(positional) > 0 {
 		return errors.New("merge --abort accepts no source")
 	}
-	if !*abort && len(positional) != 1 {
+	if !opts.abort && len(positional) != 1 {
 		return errors.New("merge requires exactly one SOURCE branch")
 	}
-	if *previewOnly && *abort {
+	if opts.preview && opts.abort {
 		return errors.New("merge --preview and --abort cannot be combined")
 	}
-	switch *mode {
+	switch opts.mode {
 	case gitflow.MergeModeSquash, gitflow.MergeModeCommit, gitflow.MergeModeFastForward:
 	default:
 		return errors.New("merge --mode must be squash, merge or ff-only")
 	}
-	if !*previewOnly && !*abort && *mode != gitflow.MergeModeFastForward && strings.TrimSpace(*message) == "" {
+	if !opts.preview && !opts.abort && opts.mode != gitflow.MergeModeFastForward && strings.TrimSpace(opts.message) == "" {
 		return errors.New("merge requires -m MESSAGE unless --mode ff-only")
 	}
 
-	cfg, err := app.LoadConfig(*configPath)
+	cfg, err := loadCLIConfig(configPath, opts.port)
 	if err != nil {
 		return err
-	}
-	if *port != 0 {
-		cfg.Server.Port = *port
 	}
 	current, err := currentProject(cfg.Server.Port)
 	if err != nil {
@@ -863,15 +667,15 @@ func cmdMerge(args []string, defaultConfig string) error {
 	if target == "" {
 		target = current.Path
 	}
-	if strings.TrimSpace(*into) != "" {
-		absolute, err := filepath.Abs(*into)
+	if strings.TrimSpace(opts.into) != "" {
+		absolute, err := filepath.Abs(opts.into)
 		if err != nil {
 			return err
 		}
 		target = absolute
 	}
 
-	if *abort {
+	if opts.abort {
 		operation, err := startGitOperation(cfg.Server.Port, "/api/v1/git/merge/abort", map[string]any{"path": target})
 		if err != nil {
 			return err
@@ -880,7 +684,7 @@ func cmdMerge(args []string, defaultConfig string) error {
 		if err != nil {
 			return err
 		}
-		if *asJSON {
+		if opts.asJSON {
 			return printJSON(finished)
 		}
 		fmt.Println(firstLine(finished.Output))
@@ -888,12 +692,12 @@ func cmdMerge(args []string, defaultConfig string) error {
 	}
 
 	source := positional[0]
-	if *previewOnly {
+	if opts.preview {
 		var preview gitflow.SquashPreview
 		if err := gitGet(cfg.Server.Port, "/api/v1/git/merge", url.Values{"path": {target}, "source": {source}}, &preview); err != nil {
 			return err
 		}
-		if *asJSON {
+		if opts.asJSON {
 			return printJSON(preview)
 		}
 		printSquashPreview(preview)
@@ -903,9 +707,9 @@ func cmdMerge(args []string, defaultConfig string) error {
 	operation, err := startGitOperation(cfg.Server.Port, "/api/v1/git/merge", map[string]any{
 		"path":           target,
 		"source":         source,
-		"mode":           *mode,
-		"message":        *message,
-		"allowUnrelated": *allowUnrelated,
+		"mode":           opts.mode,
+		"message":        opts.message,
+		"allowUnrelated": opts.allowUnrelated,
 	})
 	if err != nil {
 		return err
@@ -914,12 +718,12 @@ func cmdMerge(args []string, defaultConfig string) error {
 	if err != nil {
 		return err
 	}
-	if *asJSON {
+	if opts.asJSON {
 		return printJSON(finished)
 	}
 	if finished.Commit != "" {
 		verb := "merged"
-		switch *mode {
+		switch opts.mode {
 		case gitflow.MergeModeSquash:
 			verb = "squashed"
 		case gitflow.MergeModeFastForward:
@@ -958,50 +762,30 @@ func printSquashPreview(preview gitflow.SquashPreview) {
 	}
 }
 
-func cmdCombine(args []string, defaultConfig string) error {
-	flags := flag.NewFlagSet("combine", flag.ContinueOnError)
-	configPath := flags.String("config", defaultConfig, "config file")
-	port := flags.Int("port", 0, "override the configured port")
-	message := flags.String("m", "", "combined commit message")
-	longMessage := flags.String("message", "", "combined commit message")
-	previewOnly := flags.Bool("preview", false, "show the rewrite plan without changing anything")
-	allowPublished := flags.Bool("allow-published", false, "rewrite commits that exist upstream")
-	asJSON := flags.Bool("json", false, "print the structured result")
-	flagArgs, hashes := splitInterspersed(args, map[string]bool{
-		"--config": true, "--port": true, "-m": true, "--message": true,
-	})
-	if err := flags.Parse(flagArgs); err != nil {
-		return err
-	}
-	if *message == "" {
-		*message = *longMessage
-	}
+func runCombine(opts combineOptions, hashes []string) error {
 	if len(hashes) < 2 {
 		return errors.New("combine requires at least two commit hashes")
 	}
-	if !*previewOnly && strings.TrimSpace(*message) == "" {
+	if !opts.preview && strings.TrimSpace(opts.message) == "" {
 		return errors.New("combine requires -m MESSAGE")
 	}
 
-	cfg, err := app.LoadConfig(*configPath)
+	cfg, err := loadCLIConfig(configPath, opts.port)
 	if err != nil {
 		return err
-	}
-	if *port != 0 {
-		cfg.Server.Port = *port
 	}
 	current, err := currentProject(cfg.Server.Port)
 	if err != nil {
 		return err
 	}
 
-	if *previewOnly {
+	if opts.preview {
 		query := url.Values{"path": {current.Path}, "commit": hashes}
 		var preview gitflow.CombinePreview
 		if err := gitGet(cfg.Server.Port, "/api/v1/git/combine", query, &preview); err != nil {
 			return err
 		}
-		if *asJSON {
+		if opts.asJSON {
 			return printJSON(preview)
 		}
 		printCombinePreview(preview)
@@ -1011,8 +795,8 @@ func cmdCombine(args []string, defaultConfig string) error {
 	operation, err := startGitOperation(cfg.Server.Port, "/api/v1/git/combine", map[string]any{
 		"path":           current.Path,
 		"commits":        hashes,
-		"message":        *message,
-		"allowPublished": *allowPublished,
+		"message":        opts.message,
+		"allowPublished": opts.allowPublished,
 	})
 	if err != nil {
 		return err
@@ -1021,7 +805,7 @@ func cmdCombine(args []string, defaultConfig string) error {
 	if err != nil {
 		return err
 	}
-	if *asJSON {
+	if opts.asJSON {
 		return printJSON(finished)
 	}
 	if finished.Commit != "" {
@@ -1052,24 +836,10 @@ func printCombinePreview(preview gitflow.CombinePreview) {
 	}
 }
 
-func cmdFetch(args []string, defaultConfig string) error {
-	flags := flag.NewFlagSet("fetch", flag.ContinueOnError)
-	configPath := flags.String("config", defaultConfig, "config file")
-	port := flags.Int("port", 0, "override the configured port")
-	asJSON := flags.Bool("json", false, "print the finished operation")
-	flagArgs, positional := splitInterspersed(args, map[string]bool{"--config": true, "--port": true})
-	if err := flags.Parse(flagArgs); err != nil {
-		return err
-	}
-	if len(positional) > 0 {
-		return errors.New("fetch accepts no positional arguments")
-	}
-	cfg, err := app.LoadConfig(*configPath)
+func runFetch(opts syncOptions) error {
+	cfg, err := loadCLIConfig(configPath, opts.port)
 	if err != nil {
 		return err
-	}
-	if *port != 0 {
-		cfg.Server.Port = *port
 	}
 	current, err := currentProject(cfg.Server.Port)
 	if err != nil {
@@ -1085,7 +855,7 @@ func cmdFetch(args []string, defaultConfig string) error {
 	if err != nil {
 		return err
 	}
-	if *asJSON {
+	if opts.asJSON {
 		return printJSON(finished)
 	}
 	fmt.Println(firstLine(finished.Output))
@@ -1093,24 +863,10 @@ func cmdFetch(args []string, defaultConfig string) error {
 	return nil
 }
 
-func cmdPull(args []string, defaultConfig string) error {
-	flags := flag.NewFlagSet("pull", flag.ContinueOnError)
-	configPath := flags.String("config", defaultConfig, "config file")
-	port := flags.Int("port", 0, "override the configured port")
-	asJSON := flags.Bool("json", false, "print the finished operation")
-	flagArgs, positional := splitInterspersed(args, map[string]bool{"--config": true, "--port": true})
-	if err := flags.Parse(flagArgs); err != nil {
-		return err
-	}
-	if len(positional) > 0 {
-		return errors.New("pull accepts no positional arguments")
-	}
-	cfg, err := app.LoadConfig(*configPath)
+func runPull(opts syncOptions) error {
+	cfg, err := loadCLIConfig(configPath, opts.port)
 	if err != nil {
 		return err
-	}
-	if *port != 0 {
-		cfg.Server.Port = *port
 	}
 	current, err := currentProject(cfg.Server.Port)
 	if err != nil {
@@ -1127,7 +883,7 @@ func cmdPull(args []string, defaultConfig string) error {
 	if err != nil {
 		return err
 	}
-	if *asJSON {
+	if opts.asJSON {
 		return printJSON(finished)
 	}
 	fmt.Println(firstLine(finished.Output))
@@ -1135,28 +891,10 @@ func cmdPull(args []string, defaultConfig string) error {
 	return nil
 }
 
-func cmdPush(args []string, defaultConfig string) error {
-	flags := flag.NewFlagSet("push", flag.ContinueOnError)
-	configPath := flags.String("config", defaultConfig, "config file")
-	port := flags.Int("port", 0, "override the configured port")
-	publish := flags.Bool("set-upstream", false, "publish the branch and set its upstream")
-	remote := flags.String("remote", "", "remote name; defaults to the branch upstream")
-	asJSON := flags.Bool("json", false, "print the finished operation")
-	flagArgs, positional := splitInterspersed(args, map[string]bool{
-		"--config": true, "--port": true, "--remote": true,
-	})
-	if err := flags.Parse(flagArgs); err != nil {
-		return err
-	}
-	if len(positional) > 0 {
-		return errors.New("push accepts no positional arguments")
-	}
-	cfg, err := app.LoadConfig(*configPath)
+func runPush(opts pushOptions) error {
+	cfg, err := loadCLIConfig(configPath, opts.port)
 	if err != nil {
 		return err
-	}
-	if *port != 0 {
-		cfg.Server.Port = *port
 	}
 	current, err := currentProject(cfg.Server.Port)
 	if err != nil {
@@ -1164,8 +902,8 @@ func cmdPush(args []string, defaultConfig string) error {
 	}
 	operation, err := startGitOperation(cfg.Server.Port, "/api/v1/git/push", map[string]any{
 		"path":    current.Path,
-		"publish": *publish,
-		"remote":  *remote,
+		"publish": opts.setUpstream,
+		"remote":  opts.remote,
 	})
 	if err != nil {
 		return err
@@ -1174,7 +912,7 @@ func cmdPush(args []string, defaultConfig string) error {
 	if err != nil {
 		return err
 	}
-	if *asJSON {
+	if opts.asJSON {
 		return printJSON(finished)
 	}
 	fmt.Println(firstLine(finished.Output))
