@@ -136,6 +136,10 @@ snapshot when the state file does not exist yet.
 A revert is treated like a change even though it bypasses the watcher: it wakes a hibernated watcher
 and triggers a snapshot immediately.
 
+An idle worktree's play button in the project list (and `POST /api/v1/worktrees/activate` with the
+worktree path) wakes the project's watcher and triggers a snapshot attempt for every worktree in the
+project. Worktrees without changes record nothing.
+
 ### Scheduling and workers
 
 `recorder.Supervisor` owns a heap-free schedule of the next poll per worktree and a pool of four

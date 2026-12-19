@@ -279,6 +279,8 @@ Quiet projects hibernate: after `watcher.hibernateAfterMs` (default `300000`, `0
 snapshot, the watcher process stops and the project stays on the max poll. The next poll that finds a
 change writes the snapshot and starts the watcher again. A revert is handled like that change even
 though it bypasses the watcher: it triggers the snapshot and wakes a hibernated watcher immediately.
+An idle worktree row also has a small play button that wakes the project's watcher and triggers an
+immediate snapshot attempt for every worktree in the project; unchanged worktrees record nothing.
 At app start only projects with recent activity get a watcher immediately; the last activity comes from
 `$XDG_STATE_HOME/tachograph/activity.json`, or from the newest snapshot in the history store when the
 state file does not exist yet. A startup grace of the same length keeps those watchers open for up to
@@ -357,8 +359,10 @@ with the snapshots newest first, a relative file filter and pagination. Selectin
 the changed files in a collapsible column left of the patch; `base:` and `archive:` roots are
 labelled. The patch fills the remaining height and scrolls on its own. **Select all** combines
 every visible snapshot into one worktree diff and keeps following new snapshots while the drawer is
-open. The newest page refreshes when SSE reports a new snapshot. The drawer title shows the project,
-a branch chip that opens that worktree's Changes view, and the worktree path after a separator.
+open. The newest page refreshes in place when SSE reports a new snapshot; the diff keeps its scroll
+position while the selection stays the same, and only a different snapshot or file selection scrolls
+back to the top. The drawer title shows the project, a branch chip that opens that worktree's Changes
+view, and the worktree path after a separator.
 
 A new linked worktree starts with a hidden initialization window. While the checkout or setup is
 still settling, snapshots that only add files stay part of the hidden source copy; the recorder
@@ -445,6 +449,7 @@ Two copy buttons keep the paths reachable:
 curl -X POST http://127.0.0.1:9211/api/v1/recording/pause
 curl -X POST http://127.0.0.1:9211/api/v1/recording/resume
 curl -X POST http://127.0.0.1:9211/api/v1/recording/poll
+curl -X POST http://127.0.0.1:9211/api/v1/worktrees/activate -H 'Content-Type: application/json' -d '{"path":"/path/to/worktree"}'
 ```
 
 `watchexec` is auto-detected (PATH, then a mise installation). Force it with `watcher.engine:
@@ -500,7 +505,9 @@ and commit and offers only **Abort squash**; conflict resolution belongs to the 
 
 Every Git view refreshes on demand. **Refresh** in Changes reloads the file list and the branch
 state; in History it reloads the graph, the open commit and the branches; in Branches it reloads
-branches, worktrees and tags; in Compare it reloads the refs and the open commit. **Fetch** stays a
+branches, worktrees and tags; in Compare it reloads the refs and the open commit. Refreshes and
+fetches replace the graph, lists and diffs in place: the rendered content stays visible and keeps its
+scroll position until the new payload arrives. **Fetch** stays a
 separate, explicit action in Changes, History and Branches, because it is the only operation that
 reconciles remote-tracking refs. The top bar's refresh re-reads the complete status document from
 the local service. The Projects section's **Refresh** does the same and then starts one fetch per

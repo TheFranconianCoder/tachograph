@@ -22,6 +22,8 @@
         now: number;
         copiedPath: string | null;
         copyPath: (path: string) => void;
+        activating: boolean;
+        onActivateWorktree: () => void;
         onOpenTimeline: (worktree: Worktree) => void;
         onOpenChanges: (worktree: Worktree) => void;
         onOpenSync: () => void;
@@ -35,6 +37,8 @@
         now,
         copiedPath,
         copyPath,
+        activating,
+        onActivateWorktree,
         onOpenTimeline,
         onOpenChanges,
         onOpenSync,
@@ -161,8 +165,23 @@
 
     <Lamp state={lifecycle} title={lifecycleTitle(worktree)} />
 
-    <span class={`worktree-state worktree-state--${state}`} use:tooltip={watcherTitle(worktree)}>
-        <span class="worktree-state__dot"></span>
-        {state}
+    <span class={`worktree-state worktree-state--${state}`}>
+        <span class="worktree-state__label" use:tooltip={watcherTitle(worktree)}>
+            <span class="worktree-state__dot"></span>
+            {state}
+        </span>
+        {#if state === 'idle'}
+            <button
+                type="button"
+                class="icon-btn icon-btn--inline worktree-state__play"
+                use:tooltip={'Start watching this project and record changes immediately'}
+                aria-label="Start watching this project"
+                disabled={activating}
+                aria-busy={activating}
+                onclick={onActivateWorktree}
+            >
+                <Icon name="play" size={10} class={activating ? 'spin' : ''} />
+            </button>
+        {/if}
     </span>
 </li>

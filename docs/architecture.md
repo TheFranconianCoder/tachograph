@@ -159,7 +159,7 @@ and uses `git status --porcelain=v2 --branch` plus the presence of `SQUASH_MSG`,
 | Discovery | `/projects`, `/roots`, `/patterns`, `/scan`, `/lifecycle` |
 | Timeline | `/timeline`, `/snapshot`, `/range`, `/worktree-diff`, `/snapshot/label`, `/revert` |
 | Git | `/git`, `/git/graph`, `/git/compare`, `/git/commit`, `/git/changes`, `/git/stage`, `/git/revert`, `/git/ignore`, `/git/push`, `/git/merge`, `/git/squash`, `/git/combine`, `/git/operations/cancel`, `/git/operations/output` |
-| Recording | `/recording/pause`, `/recording/resume`, `/recording/poll` |
+| Recording | `/recording/pause`, `/recording/resume`, `/recording/poll`, `/worktrees/activate` |
 
 All mutating requests go through `guardRequests`:
 
@@ -186,6 +186,9 @@ The UI lives in `web/` and is built into `internal/web/dist` with `go:embed`.
 - The router maps URLs to views. Timeline selections, file filters, Git tabs, commit comparisons,
   focused branches, and combine selections are all URL state, so reload, back/forward, and shared
   links work.
+- Background reloads (refresh, fetch completion, a new timeline snapshot) keep the rendered content
+  and scroll position until the replacement arrives. Loading placeholders appear only when a view
+  has no content yet; a changed selection may reset the diff scroll to the top.
 - Commit message drafts are kept in `localStorage`, keyed by worktree and branch, so leaving the
   Changes tab for another view or worktree, or reloading the PWA, does not discard a message.
   A successful commit, or clearing the text, removes the draft.

@@ -151,6 +151,7 @@
     let deletingHash = $state('');
     let graphSequence = 0;
     let inventorySequence = 0;
+    let graphProject = '';
     let branchList = $state<HTMLDivElement>();
     // Worktree paths deleted by a merge cleanup, mapped to the worktree that
     // received the merge. loadInventory uses the target as the replacement
@@ -314,7 +315,12 @@
         if (reset) {
             loading = true;
             error = null;
-            graph = null;
+            // A refresh keeps the rendered graph in place until the new
+            // window arrives; only a project switch starts without one.
+            if (graphProject !== projectID) {
+                graph = null;
+                graphProject = projectID;
+            }
         } else {
             loadingMore = true;
         }

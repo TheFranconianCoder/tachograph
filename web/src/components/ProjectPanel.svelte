@@ -14,6 +14,8 @@
         now: number;
         copiedPath: string | null;
         copyPath: (path: string) => void;
+        activating: Record<string, boolean>;
+        onActivateWorktree: (worktree: Worktree) => void;
         onOpenTimeline: (worktree: Worktree) => void;
         onOpenGit: (project: Project) => void;
         onOpenSync: (project: Project, worktree: Worktree) => void;
@@ -26,6 +28,8 @@
         now,
         copiedPath,
         copyPath,
+        activating,
+        onActivateWorktree,
         onOpenTimeline,
         onOpenGit,
         onOpenSync,
@@ -161,9 +165,24 @@
 
             <Lamp state={lifecycle} title={lifecycleTitle(main)} />
 
-            <span class={`worktree-state worktree-state--${state}`} use:tooltip={watcherTitle(main)}>
-                <span class="worktree-state__dot"></span>
-                {state}
+            <span class={`worktree-state worktree-state--${state}`}>
+                <span class="worktree-state__label" use:tooltip={watcherTitle(main)}>
+                    <span class="worktree-state__dot"></span>
+                    {state}
+                </span>
+                {#if main && state === 'idle'}
+                    <button
+                        type="button"
+                        class="icon-btn icon-btn--inline worktree-state__play"
+                        use:tooltip={'Start watching this project and record changes immediately'}
+                        aria-label="Start watching this project"
+                        disabled={Boolean(activating[main.path])}
+                        aria-busy={Boolean(activating[main.path])}
+                        onclick={() => onActivateWorktree(main)}
+                    >
+                        <Icon name="play" size={10} class={activating[main.path] ? 'spin' : ''} />
+                    </button>
+                {/if}
             </span>
         {:else}
             <span class="project-head__meta mono faint">no worktrees</span>
@@ -178,6 +197,8 @@
                     {now}
                     {copiedPath}
                     {copyPath}
+                    activating={Boolean(activating[worktree.path])}
+                    onActivateWorktree={() => onActivateWorktree(worktree)}
                     {onOpenTimeline}
                     onOpenChanges={(target: Worktree) => onOpenChanges(project, target)}
                     onOpenSync={() => onOpenSync(project, worktree)}

@@ -501,7 +501,9 @@
                 <p class="notice notice--error">{error}</p>
             {/if}
 
-            {#if entries.length === 0 && !loading}
+            {#if entries.length === 0 && loading}
+                <p class="muted timeline-empty">Loading…</p>
+            {:else if entries.length === 0}
                 <p class="muted timeline-empty">
                     No changes{fileFilter ? ' touch this file' : ' since initialization'} yet.
                 </p>
@@ -552,9 +554,6 @@
                 </ul>
             {/if}
 
-            {#if loading}
-                <p class="muted timeline-empty">Loading…</p>
-            {/if}
             {#if hasMore}
                 <button
                     type="button"
@@ -815,16 +814,12 @@
                                 </button>
                             </div>
                         {/if}
-                        {#if detailLoading && detail}
-                            <p class="muted diff-note">Updating diff…</p>
-                        {/if}
-
                         {#if detail.diff}
                             <DiffView
                                 diff={detail.diff}
                                 diffTool={detail.diffTool}
                                 loading={detailLoading}
-                                resetKey={`${detail.hash}:${selectedFiles.join(',')}`}
+                                resetKey={`${all ? 'all' : ''}|${selectedFrom ?? ''}|${selectedHash ?? ''}|${selectedFiles.join(',')}`}
                             />
                         {:else if selectedFiles.length > 0}
                             <p class="muted diff-note">No textual diff for the selected files.</p>

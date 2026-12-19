@@ -265,6 +265,49 @@ func (a *App) activateWorktree(path string) {
 	}
 }
 
+// projectWorktreePaths returns every worktree path of the project that owns
+// path. It reports false when no discovered project has that worktree.
+func (a *App) projectWorktreePaths(path string) ([]string, bool) {
+	target := filepath.Clean(path)
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	for _, project := range a.projects {
+		paths := make([]string, 0, len(project.Worktrees))
+		found := false
+		for _, worktree := range project.Worktrees {
+			if worktree.Path == "" {
+				continue
+			}
+			paths = append(paths, worktree.Path)
+			if filepath.Clean(worktree.Path) == target {
+				found = true
+			}
+		}
+		if found {
+			return paths, true
+		}
+	}
+	return nil, false
+}
+
+// activateProject wakes a hibernated project watcher and triggers a snapshot
+// attempt for every worktree in the project. A worktree without changes is a
+// no-op, so the trigger records a snapshot only where something changed.
+func (a *App) activateProject(path string, paths []string) {
+	now := time.Now()
+	for _, candidate := range paths {
+		a.markActive(candidate, now)
+	}
+	if a.watchers != nil {
+		a.wakeWatcher(path)
+	}
+	if a.supervisor != nil {
+		for _, candidate := range paths {
+			a.supervisor.Trigger(candidate)
+		}
+	}
+}
+
 // watchStateChanged maps a watcher process start/exit to the recorder state of
 // every worktree in the project.
 func (a *App) watchStateChanged(key string, running bool) {

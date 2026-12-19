@@ -21,14 +21,15 @@
     }: Props = $props();
 
     let pane: HTMLPreElement | undefined = $state();
+    let lastResetKey: string | undefined;
 
-    // A new selection always starts at the top, even when two selections
-    // happen to render the same patch text.
+    // A new selection starts at the top, even when two selections happen to
+    // render the same patch. A refresh of the same selection keeps the scroll
+    // position.
     $effect(() => {
         const key = resetKey;
-        const text = diff;
-        void key;
-        void text;
+        if (key === lastResetKey) return;
+        lastResetKey = key;
         if (pane) pane.scrollTop = 0;
     });
 
@@ -60,7 +61,7 @@
 </script>
 
 {#if diff}
-    <pre class="diff" class:stale={loading} bind:this={pane}>{#each diffRows as row, index (index)}<span class={row.kind}>{#each row.tokens as token}<span class={token.className} style={token.style}>{token.text}</span>{/each}</span>{/each}</pre>
+    <pre class="diff" aria-busy={loading} bind:this={pane}>{#each diffRows as row, index (index)}<span class={row.kind}>{#each row.tokens as token}<span class={token.className} style={token.style}>{token.text}</span>{/each}</span>{/each}</pre>
 {:else}
     <p class="muted diff-note">{emptyText}</p>
 {/if}
@@ -80,10 +81,6 @@
         font-family: var(--font-mono);
         font-size: 12px;
         line-height: 1.5;
-    }
-
-    .diff.stale {
-        opacity: 0.55;
     }
 
     .diff > span {

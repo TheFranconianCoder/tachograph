@@ -37,6 +37,7 @@
     let refreshingStatus = $state(false);
     let refreshingProjects = $state(false);
     let projectsError = $state<string | null>(null);
+    let activating = $state<Record<string, boolean>>({});
 
     const stream = new EventStream({
         url: '/api/v1/events',
@@ -143,6 +144,28 @@
             );
         } finally {
             refreshingProjects = false;
+        }
+    }
+
+    // Manually waking a project's watcher also triggers an immediate snapshot
+    // attempt for every worktree in it; unchanged worktrees are a no-op.
+    async function activateProject(worktree: Worktree): Promise<void> {
+        const path = worktree.path;
+        if (!path || activating[path]) return;
+        activating = { ...activating, [path]: true };
+        projectsError = null;
+        try {
+            await request('/api/v1/worktrees/activate', {
+                method: 'POST',
+                body: JSON.stringify({ path }),
+            });
+        } catch (cause) {
+            const message = cause instanceof Error ? cause.message : 'could not start watching';
+            projectsError = `${worktree.path}: ${message}`;
+        } finally {
+            const next = { ...activating };
+            delete next[path];
+            activating = next;
         }
     }
 
@@ -878,6 +901,8 @@
                             {now}
                             {copiedPath}
                             {copyPath}
+                            {activating}
+                            onActivateWorktree={activateProject}
                             onOpenTimeline={openTimeline}
                             onOpenGit={openGit}
                             onOpenSync={openGitSync}

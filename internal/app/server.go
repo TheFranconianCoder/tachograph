@@ -182,6 +182,7 @@ func (a *App) handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/recording/pause", a.handlePause)
 	mux.HandleFunc("POST /api/v1/recording/resume", a.handleResume)
 	mux.HandleFunc("POST /api/v1/recording/poll", a.handlePoll)
+	mux.HandleFunc("POST /api/v1/worktrees/activate", a.handleActivateWorktree)
 	mux.Handle("/", web.Handler())
 	return guardRequests(mux)
 }
@@ -345,6 +346,39 @@ func (a *App) handleResume(w http.ResponseWriter, _ *http.Request) {
 func (a *App) handlePoll(w http.ResponseWriter, _ *http.Request) {
 	go a.supervisor.Poll(context.Background())
 	writeJSON(w, http.StatusAccepted, map[string]string{"status": "polling"})
+}
+
+type activateWorktreeRequest struct {
+	Path string `json:"path"`
+}
+
+func (a *App) handleActivateWorktree(w http.ResponseWriter, r *http.Request) {
+	var request activateWorktreeRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	path := strings.TrimSpace(request.Path)
+	if path == "" {
+		writeError(w, http.StatusBadRequest, "path is required")
+		return
+	}
+	paths, ok := a.projectWorktreePaths(path)
+	if !ok {
+		writeError(w, http.StatusNotFound, "unknown worktree")
+		return
+	}
+	if a.supervisor == nil {
+		writeError(w, http.StatusServiceUnavailable, "recording is unavailable")
+		return
+	}
+	if a.supervisor.Paused() {
+		writeError(w, http.StatusConflict, "recording is paused")
+		return
+	}
+	a.activateProject(path, paths)
+	a.notifyStatus()
+	writeJSON(w, http.StatusAccepted, map[string]string{"status": "activating"})
 }
 
 func (a *App) handleTimeline(w http.ResponseWriter, r *http.Request) {

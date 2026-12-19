@@ -1057,12 +1057,30 @@ details[open] > summary .panel-caret {
     white-space: nowrap;
 }
 
+.worktree-state__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
 .worktree-state__dot {
     width: 5px;
     height: 5px;
     flex: none;
     border-radius: 50%;
     background: currentColor;
+}
+
+.worktree-state__play {
+    width: 18px;
+    height: 18px;
+    margin-left: -1px;
+    color: inherit;
+}
+
+.worktree-state__play:hover {
+    color: var(--accent);
+    background: var(--accent-soft);
 }
 
 .worktree-state--watching {
