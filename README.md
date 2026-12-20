@@ -737,15 +737,16 @@ config or `--data-dir DIR` to keep the history somewhere else.
 
 ### Icons
 
-The app icon is a **squircle** — a quartic superellipse (`x⁴ + y⁴ = r⁴`), not a rounded
-rectangle. It is generated from `web/icons/pictogram.svg` (a copy of
-`studio-page/design/pictograms/tachograph.svg`) by `web/scripts/render-icons.mjs`:
+The app icon is the studio pictogram on its quartic-squircle tile (`x⁴ + y⁴ = r⁴`), generated from
+`web/icons/pictogram.svg` (a copy of `studio-page/design/pictograms/tachograph.svg`) by
+`web/scripts/render-icons.mjs`:
 
 ```bash
 task icons   # regenerate the PWA icons and the tray icon
 ```
 
-The studio pictogram in the Codebook stays square by design; only the app/tray icon is reframed.
+The studio pictogram in the Codebook keeps its own squircle tile for the card; the app/tray
+renderer derives the square, opaque variants and the tray state badges from the same artwork.
 
 The tray icon carries the aggregate recorder state as a colored badge: gray for **idle** (nothing
 is live or recording is paused), blue for **polling**, and green for **watching** (watchexec is
