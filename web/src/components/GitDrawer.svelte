@@ -1898,7 +1898,7 @@
         flex-wrap: wrap;
         gap: 12px;
         align-items: flex-end;
-        padding: 10px 16px;
+        padding: 12px 16px;
         border-bottom: 1px solid var(--line);
         background: var(--bg-elevated);
     }
@@ -1915,7 +1915,7 @@
         gap: 6px;
         align-items: center;
         min-width: 0;
-        padding-bottom: 5px;
+        padding-bottom: 8px;
         font-size: 10px;
     }
 

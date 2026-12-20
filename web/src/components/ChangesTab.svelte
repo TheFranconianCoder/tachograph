@@ -107,6 +107,7 @@
     const allStaged = $derived(changes.filter(file => file.staged));
     const allUnstaged = $derived(changes.filter(file => file.unstaged && !file.untracked));
     const allUntracked = $derived(changes.filter(file => file.untracked));
+    const hasUnstaged = $derived(changes.some(file => file.unstaged));
     const stagedFiles = $derived(allStaged.filter(file => matchesPathFilter(file, fileFilter)));
     const unstagedFiles = $derived(allUnstaged.filter(file => matchesPathFilter(file, fileFilter)));
     const untrackedFiles = $derived(allUntracked.filter(file => matchesPathFilter(file, fileFilter)));
@@ -308,7 +309,7 @@
     }
 
     function stageAll(): void {
-        if (busy || changes.length === 0) return;
+        if (busy || !hasUnstaged) return;
         void runOperation(stageFiles(worktree, [], true));
     }
 
@@ -476,16 +477,36 @@
         <section class="change-pane">
         <div class="pane-head">
             <span class="faint">{changes.length} changed · {stagedCount} staged</span>
-            <button
-                type="button"
-                class="btn btn--ghost btn--sm"
-                disabled={loading || refreshing || busy}
-                aria-busy={loading || refreshing}
-                onclick={() => void refresh()}
-            >
-                <Icon name="refresh" size={12} class={loading || refreshing ? 'spin' : ''} />
-                Refresh
-            </button>
+            <div class="pane-actions">
+                <button
+                    type="button"
+                    class="btn btn--ghost btn--sm"
+                    disabled={busy || !hasUnstaged}
+                    use:tooltip={'Stage every unstaged and untracked file'}
+                    onclick={stageAll}
+                >
+                    Stage all
+                </button>
+                <button
+                    type="button"
+                    class="btn btn--ghost btn--sm"
+                    disabled={busy || stagedCount === 0}
+                    use:tooltip={'Unstage every staged file'}
+                    onclick={unstageAll}
+                >
+                    Unstage all
+                </button>
+                <button
+                    type="button"
+                    class="btn btn--ghost btn--sm"
+                    disabled={loading || refreshing || busy}
+                    aria-busy={loading || refreshing}
+                    onclick={() => void refresh()}
+                >
+                    <Icon name="refresh" size={12} class={loading || refreshing ? 'spin' : ''} />
+                    Refresh
+                </button>
+            </div>
         </div>
 
         {#if changes.length > 0}
@@ -513,14 +534,6 @@
                     <div class="group-head">
                         <span>Staged</span>
                         <span class="faint">{stagedFiles.length}{#if fileFilter} of {allStaged.length}{/if}</span>
-                        <button
-                            type="button"
-                            class="btn btn--ghost btn--sm group-action"
-                            disabled={busy || stagedCount === 0}
-                            onclick={unstageAll}
-                        >
-                            Unstage all
-                        </button>
                     </div>
                     {#each stagedFiles as file (file.path)}
                         <div class="change-row" class:active={isSelected(file, true)}>
@@ -555,14 +568,6 @@
                     <div class="group-head">
                         <span>Unstaged</span>
                         <span class="faint">{unstagedFiles.length}{#if fileFilter} of {allUnstaged.length}{/if}</span>
-                        <button
-                            type="button"
-                            class="btn btn--ghost btn--sm group-action"
-                            disabled={busy || changes.length === 0}
-                            onclick={stageAll}
-                        >
-                            Stage all
-                        </button>
                     </div>
                     {#each unstagedFiles as file (file.path)}
                         <div class="change-row" class:active={isSelected(file, false)}>
@@ -915,7 +920,7 @@
         flex: none;
         gap: 10px;
         align-items: flex-start;
-        margin: 10px 16px 0;
+        margin: 12px 16px 0;
         padding: 9px 12px;
         color: var(--ink-2);
         background: var(--info-soft);
@@ -960,7 +965,7 @@
         flex: none;
         gap: 10px;
         align-items: flex-start;
-        margin: 10px 16px 0;
+        margin: 12px 16px 0;
         padding: 9px 12px;
         color: var(--ink-2);
         background: var(--warning-soft);
@@ -1059,23 +1064,34 @@
         gap: 8px;
         align-items: center;
         justify-content: space-between;
-        padding: 10px 12px 8px;
+        padding: 12px;
         font-size: 10.5px;
     }
 
+    .pane-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        align-items: center;
+    }
+
+    .change-pane :global(.path-filter) {
+        padding: 0 12px 12px;
+    }
+
     .pane-note {
-        padding: 10px 14px;
+        padding: 0;
     }
 
     .pane-notice {
         flex: none;
-        margin: 8px 12px 0;
+        margin: 12px 12px 0;
     }
 
     .change-scroll {
         flex: 1;
         min-height: 0;
-        padding: 0 8px 12px;
+        padding: 12px;
         overflow-y: auto;
         scrollbar-gutter: stable;
     }
@@ -1087,21 +1103,21 @@
         overflow: hidden;
     }
 
+    .group:last-child {
+        margin-bottom: 0;
+    }
+
     .group-head {
         display: flex;
         gap: 8px;
         align-items: center;
-        padding: 4px 8px;
+        padding: 6px 8px;
         border-bottom: 1px solid var(--line);
         background: var(--bg);
         font-size: 10px;
         font-weight: 650;
         text-transform: uppercase;
         letter-spacing: 0.04em;
-    }
-
-    .group-action {
-        margin-left: auto;
     }
 
     .group-empty {
@@ -1186,12 +1202,12 @@
         display: flex;
         gap: 6px;
         align-items: flex-start;
-        margin: 4px 0 0;
+        margin: 12px 0 0;
     }
 
     .commit-box {
         flex: none;
-        padding: 10px 12px 12px;
+        padding: 12px;
         border-top: 1px solid var(--line);
         background: var(--bg-elevated);
     }
@@ -1223,7 +1239,7 @@
         gap: 8px;
         align-items: center;
         justify-content: space-between;
-        margin-top: 8px;
+        margin-top: 12px;
         font-size: 10.5px;
     }
 
@@ -1234,7 +1250,7 @@
     }
 
     .commit-notice {
-        margin: 8px 0 0;
+        margin: 12px 0 0;
         white-space: pre-wrap;
     }
 
@@ -1242,7 +1258,7 @@
         display: flex;
         gap: 8px;
         align-items: flex-start;
-        margin-top: 8px;
+        margin-top: 12px;
     }
 
     .commit-result__text {
@@ -1270,7 +1286,7 @@
         flex-wrap: wrap;
         gap: 6px;
         align-items: center;
-        padding: 7px 12px;
+        padding: 12px;
         border-top: 1px solid var(--line);
         background: var(--bg);
         font-size: 10px;

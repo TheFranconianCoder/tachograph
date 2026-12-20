@@ -241,14 +241,21 @@ against snapshots; fetch and push only move refs and stay ungated.
 
 ```bash
 git -C <dir> add -- <paths>
+git -C <dir> add -A -- .
 git -C <dir> reset -q HEAD -- <paths>
+git -C <dir> reset -q HEAD -- .
 git -C <dir> rm --cached -q -- <paths>      # only when HEAD does not exist yet
+git -C <dir> rm --cached -q -r -- .         # only when HEAD does not exist yet
 git -C <dir> apply --cached --whitespace=nowarn -
 git -C <dir> restore --worktree -- <paths>  # discard unstaged changes
 git -C <dir> restore --source=HEAD --staged --worktree -- <paths>
 git -C <dir> commit -m "<message>"
 git -C <dir> commit --amend -m "<message>" [-S]
 ```
+
+Whole-worktree **Stage all** and **Unstage all** use one repository-wide command without building
+a path list, so staged renames and deletions never leave stale source paths in the argument vector.
+Explicit file actions keep the validated path list.
 
 Partial staging sends the generated patch on **stdin**, never as a command-line argument. A patch
 fingerprint rejects a selection made against an older diff. Whole-file selections fall back to

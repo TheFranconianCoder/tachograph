@@ -97,8 +97,9 @@ func (e *Engine) Diff(ctx context.Context, worktreePath, file string, staged boo
 	return Diff{Patch: rendered.Patch, DiffTool: rendered.Tool, Truncated: rendered.Truncated}, nil
 }
 
-// Stage adds explicit paths to the index. all expands to the current change
-// list, including untracked files; ignored files are never included.
+// Stage adds explicit paths to the index. all stages the whole worktree with
+// one repository-wide add, including deletions, renames and untracked files;
+// ignored files are never included.
 func (e *Engine) Stage(ctx context.Context, worktreePath string, files []string, all bool) (Result, error) {
 	dir, err := e.worktreeDir(ctx, worktreePath)
 	if err != nil {
@@ -111,7 +112,22 @@ func (e *Engine) Stage(ctx context.Context, worktreePath string, files []string,
 	if err != nil {
 		return Result{}, err
 	}
-	selected, err := selectChanges(changes, files, all, false)
+	if all {
+		count := 0
+		for _, change := range changes {
+			if change.Unstaged {
+				count++
+			}
+		}
+		if count == 0 {
+			return Result{}, ErrNothingToStage
+		}
+		if _, err := e.run(ctx, dir, "add", "-A", "--", "."); err != nil {
+			return Result{}, fmt.Errorf("stage files: %w", err)
+		}
+		return Result{State: "succeeded", Output: fmt.Sprintf("staged %d %s", count, plural(count, "file", "files"))}, nil
+	}
+	selected, err := selectChanges(changes, files, false)
 	if err != nil {
 		return Result{}, err
 	}
@@ -121,8 +137,9 @@ func (e *Engine) Stage(ctx context.Context, worktreePath string, files []string,
 	return Result{State: "succeeded", Output: fmt.Sprintf("staged %d %s", len(selected), plural(len(selected), "file", "files"))}, nil
 }
 
-// Unstage removes explicit paths from the index. A repository without HEAD
-// falls back to `git rm --cached`.
+// Unstage removes explicit paths from the index. all unstages the whole
+// worktree with one repository-wide reset. A repository without HEAD falls
+// back to `git rm --cached`.
 func (e *Engine) Unstage(ctx context.Context, worktreePath string, files []string, all bool) (Result, error) {
 	dir, err := e.worktreeDir(ctx, worktreePath)
 	if err != nil {
@@ -135,7 +152,32 @@ func (e *Engine) Unstage(ctx context.Context, worktreePath string, files []strin
 	if err != nil {
 		return Result{}, err
 	}
-	selected, err := selectChanges(changes, files, all, true)
+	if all {
+		count := 0
+		for _, change := range changes {
+			if change.Staged {
+				count++
+			}
+		}
+		if count == 0 {
+			return Result{}, ErrNothingToStage
+		}
+		hasHead := true
+		if _, code, err := e.runStatus(ctx, dir, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"); err != nil || code != 0 {
+			hasHead = false
+		}
+		var args []string
+		if hasHead {
+			args = []string{"reset", "-q", "HEAD", "--", "."}
+		} else {
+			args = []string{"rm", "--cached", "-q", "-r", "--", "."}
+		}
+		if _, err := e.run(ctx, dir, args...); err != nil {
+			return Result{}, fmt.Errorf("unstage files: %w", err)
+		}
+		return Result{State: "succeeded", Output: fmt.Sprintf("unstaged %d %s", count, plural(count, "file", "files"))}, nil
+	}
+	selected, err := selectChanges(changes, files, true)
 	if err != nil {
 		return Result{}, err
 	}
@@ -257,7 +299,7 @@ func applyXY(file *ChangeFile, xy string) {
 	}
 }
 
-func selectChanges(changes []ChangeFile, files []string, all, staged bool) ([]string, error) {
+func selectChanges(changes []ChangeFile, files []string, staged bool) ([]string, error) {
 	eligible := make(map[string]bool, len(changes))
 	for _, change := range changes {
 		if staged && !change.Staged {
@@ -268,28 +310,19 @@ func selectChanges(changes []ChangeFile, files []string, all, staged bool) ([]st
 
 	selected := []string{}
 	seen := make(map[string]bool)
-	if all {
-		for _, change := range changes {
-			if !eligible[change.Path] {
-				continue
-			}
-			selected = append(selected, change.Path)
+	for _, value := range files {
+		cleaned, ok := cleanFilePath(value)
+		if !ok {
+			return nil, fmt.Errorf("%w: file must be a relative path inside the worktree", ErrInvalidInput)
 		}
-	} else {
-		for _, value := range files {
-			cleaned, ok := cleanFilePath(value)
-			if !ok {
-				return nil, fmt.Errorf("%w: file must be a relative path inside the worktree", ErrInvalidInput)
-			}
-			if !eligible[cleaned] {
-				return nil, fmt.Errorf("%w: %s is not part of the change set", ErrInvalidInput, cleaned)
-			}
-			if seen[cleaned] {
-				continue
-			}
-			seen[cleaned] = true
-			selected = append(selected, cleaned)
+		if !eligible[cleaned] {
+			return nil, fmt.Errorf("%w: %s is not part of the change set", ErrInvalidInput, cleaned)
 		}
+		if seen[cleaned] {
+			continue
+		}
+		seen[cleaned] = true
+		selected = append(selected, cleaned)
 	}
 	if len(selected) == 0 {
 		return nil, ErrNothingToStage

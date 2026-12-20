@@ -128,12 +128,49 @@ func TestStageAndUnstage(t *testing.T) {
 			t.Errorf("%s is still staged after Unstage(all)", change.Path)
 		}
 	}
+	if _, err := fx.engine.Unstage(ctx, fx.feature, nil, true); !errors.Is(err, ErrNothingToStage) {
+		t.Errorf("Unstage(all) with nothing staged = %v, want ErrNothingToStage", err)
+	}
 
 	if _, err := fx.engine.Stage(ctx, fx.feature, []string{"../escape"}, false); !errors.Is(err, ErrInvalidInput) {
 		t.Errorf("invalid stage path error = %v, want ErrInvalidInput", err)
 	}
 	if _, err := fx.engine.Stage(ctx, fx.feature, []string{"nope.txt"}, false); !errors.Is(err, ErrInvalidInput) {
 		t.Errorf("unknown stage path error = %v, want ErrInvalidInput", err)
+	}
+}
+
+func TestStageAllStagesWorktreeChanges(t *testing.T) {
+	fx := newFixture(t)
+	ctx := t.Context()
+
+	git(t, fx.feature, "mv", "feature.txt", "renamed.txt")
+	if err := os.Remove(filepath.Join(fx.feature, "base.txt")); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(fx.feature, ".gitignore"), "ignored.txt\n")
+	write(t, filepath.Join(fx.feature, "ignored.txt"), "ignored\n")
+	write(t, filepath.Join(fx.feature, "untracked.txt"), "untracked\n")
+
+	if _, err := fx.engine.Stage(ctx, fx.feature, nil, true); err != nil {
+		t.Fatalf("Stage(all): %v", err)
+	}
+	changes, err := fx.engine.Changes(ctx, fx.feature)
+	if err != nil {
+		t.Fatalf("Changes: %v", err)
+	}
+	for _, path := range []string{".gitignore", "base.txt", "renamed.txt", "untracked.txt"} {
+		if !changeByPath(t, changes, path).Staged {
+			t.Errorf("%s is not staged after Stage(all)", path)
+		}
+	}
+	for _, change := range changes {
+		if change.Path == "ignored.txt" {
+			t.Errorf("ignored.txt entered the change list after Stage(all): %+v", change)
+		}
+	}
+	if _, err := fx.engine.Stage(ctx, fx.feature, nil, true); !errors.Is(err, ErrNothingToStage) {
+		t.Errorf("Stage(all) with nothing unstaged = %v, want ErrNothingToStage", err)
 	}
 }
 
@@ -161,6 +198,9 @@ func TestUnstageWithoutHead(t *testing.T) {
 		if change.Staged {
 			t.Errorf("%s is still staged", change.Path)
 		}
+	}
+	if _, err := engine.Unstage(t.Context(), repo, nil, true); !errors.Is(err, ErrNothingToStage) {
+		t.Errorf("Unstage(all) with nothing staged = %v, want ErrNothingToStage", err)
 	}
 }
 

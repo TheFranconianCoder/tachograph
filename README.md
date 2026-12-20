@@ -478,7 +478,10 @@ instead of hiding it in a tooltip: the Git and Compare drawers name the common G
 the Timeline drawer names the worktree path.
 
 **Changes** lists staged, unstaged and untracked files, renders a per-file diff through the same
-renderer as the timeline, and stages or unstages explicit files. Every tracked row also offers
+renderer as the timeline, and stages or unstages explicit files. The fixed list toolbar keeps
+**Stage all**, **Unstage all** and **Refresh** outside the scrolling file list. **Stage all** stages
+the whole worktree with one `git add -A -- .`, including untracked files and excluding ignored
+ones; **Unstage all** resets the whole index. Every tracked row also offers
 **Revert**: an unstaged revert restores the working tree from the index, while a staged revert
 restores the index and working tree from HEAD. Untracked rows offer **Ignore** instead; it opens a
 pattern picker with the anchored absolute path, the file name only, the directory only, and derived
