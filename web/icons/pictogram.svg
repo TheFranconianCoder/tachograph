@@ -60,6 +60,12 @@
       <stop offset="65%" stop-color="#f97316"/>
       <stop offset="100%" stop-color="#c24a06"/>
     </radialGradient>
+    <linearGradient id="radarBeam" gradientUnits="userSpaceOnUse" x1="280" y1="150" x2="365" y2="230">
+      <stop offset="0%" stop-color="#94a3b8" stop-opacity="0.03"/>
+      <stop offset="40%" stop-color="#cbd5e1" stop-opacity="0.22"/>
+      <stop offset="85%" stop-color="#e2e8f0" stop-opacity="0.56"/>
+      <stop offset="100%" stop-color="#f8fafc" stop-opacity="0.72"/>
+    </linearGradient>
     <linearGradient id="window" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#101823"/>
       <stop offset="55%" stop-color="#0a0f16"/>
@@ -95,16 +101,22 @@
     <use href="#tile-shape" fill="none" stroke="#ffffff" stroke-opacity="0.04" stroke-width="3"/>
   </g>
   <g filter="url(#lift)">
-    <g fill="none" stroke="#1b2634" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 8)"><path d="M176 92V420"/><path d="M176 256C256 256 256 192 336 192V420"/></g>
-    <g fill="none" stroke="url(#metal)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"><path d="M176 92V420"/><path d="M176 256C256 256 256 192 336 192V420"/></g>
-    <g fill="none" stroke="#ffffff" stroke-opacity="0.3" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" transform="translate(-1.5 -4)"><path d="M176 92V420"/><path d="M176 256C256 256 256 192 336 192V420"/></g>
+    <g fill="#080c12" stroke="#080c12" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 8)"><circle cx="256" cy="256" r="150"/></g>
+    <g fill="url(#window)" stroke="url(#metal)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"><circle cx="256" cy="256" r="150"/></g>
+    <g fill="none" stroke="#ffffff" stroke-opacity="0.3" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" transform="translate(-1.5 -4)"><circle cx="256" cy="256" r="150"/></g>
+  </g>
+  <g fill="none" stroke="#2e3a4e" stroke-opacity="0.9" stroke-width="5">
+    <circle cx="256" cy="256" r="104"/>
+    <circle cx="256" cy="256" r="56"/>
+    <path d="M256 106V146M406 256H366M256 406V366M106 256H146"/>
   </g>
   <g filter="url(#softLift)">
-    <g fill="#0b1118" transform="translate(0 6)"><circle cx="176" cy="128" r="20"/><circle cx="176" cy="256" r="20"/><circle cx="176" cy="384" r="20"/><circle cx="336" cy="384" r="18"/></g>
-    <g fill="url(#metalNode)"><circle cx="176" cy="128" r="20"/><circle cx="176" cy="256" r="20"/><circle cx="176" cy="384" r="20"/><circle cx="336" cy="384" r="18"/></g>
+    <g fill="none" stroke="#5b2406" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 7)"><path d="M142 304H198L212 250H240L252 206H284L298 276H322L334 228H360"/></g>
+    <g fill="none" stroke="url(#orange)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"><path d="M142 304H198L212 250H240L252 206H284L298 276H322L334 228H360"/></g>
+    <g fill="none" stroke="#fff3e6" stroke-opacity="0.5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" transform="translate(-1.5 -4)"><path d="M146 300H194L208 246H236L248 202H280L294 272H318L330 224H356"/></g>
   </g>
   <g filter="url(#softLift)">
-    <g fill="#5b2406" transform="translate(0 6)"><circle cx="336" cy="288" r="23"/></g>
-    <g fill="url(#orangeNode)"><circle cx="336" cy="288" r="23"/></g>
+    <g fill="#0b1118" transform="translate(0 4)"><circle cx="256" cy="256" r="17"/></g>
+    <g fill="url(#metalNode)"><circle cx="256" cy="256" r="17"/></g>
   </g>
 </svg>
