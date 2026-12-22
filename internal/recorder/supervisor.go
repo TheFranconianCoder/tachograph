@@ -333,8 +333,10 @@ func (s *Supervisor) snapshot(ctx context.Context, item *entry) {
 		item.lastError = err.Error()
 		item.backoffUntil = now.Add(errorBackoff)
 	default:
-		item.lastSnapshot = snapshot.CreatedAt
-		item.lastHash = snapshot.Hash
+		if snapshot.CreatedAt.After(item.lastSnapshot) {
+			item.lastSnapshot = snapshot.CreatedAt
+			item.lastHash = snapshot.Hash
+		}
 		item.snapshots++
 		item.lastError = ""
 		item.backoffUntil = time.Time{}

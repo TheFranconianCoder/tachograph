@@ -35,6 +35,28 @@ func TestRecordRecorderEventKeepsNewestEntryPerWorktree(t *testing.T) {
 	if a.activity["/b"].Path != "/b" {
 		t.Errorf("second entry = %+v, want /b", a.activity["/b"])
 	}
+
+	// A late event from an older snapshot must not roll the worktree back to
+	// the penultimate value.
+	latest := &history.ChangeStats{Files: 2, Added: 5, Deleted: 1}
+	a.recordRecorderEvent(recorder.Event{Time: base.Add(3 * time.Minute), Path: "/a", Kind: "snapshot", Stats: latest})
+	a.recordRecorderEvent(recorder.Event{Time: base.Add(3*time.Minute - time.Second), Path: "/a", Kind: "snapshot", Stats: stats})
+	got = a.activity["/a"]
+	if got.Time != base.Add(3*time.Minute).Format(time.RFC3339) || got.Stats != latest {
+		t.Errorf("activity after stale event = %+v, want the newest snapshot stats", got)
+	}
+
+	// Sub-second precision matters when checkpoints and the following snapshot
+	// share the same RFC3339 second.
+	first := base.Add(4 * time.Minute)
+	second := first.Add(200 * time.Millisecond)
+	a.recordRecorderEvent(recorder.Event{Time: first, Path: "/b", Kind: "snapshot", Stats: stats})
+	a.recordRecorderEvent(recorder.Event{Time: second, Path: "/b", Kind: "snapshot", Stats: latest})
+	stale := second.Add(-100 * time.Millisecond)
+	a.recordRecorderEvent(recorder.Event{Time: stale, Path: "/b", Kind: "snapshot", Stats: stats})
+	if a.activity["/b"].Stats != latest {
+		t.Errorf("same-second stale event replaced the newer entry: %+v", a.activity["/b"])
+	}
 }
 
 func TestActivityStateRoundTrip(t *testing.T) {

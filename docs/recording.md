@@ -374,8 +374,9 @@ The supervisor reports one of these states per worktree:
 
 The tray folds these into one icon state: watching wins over polling, polling over idle, and a paused
 recorder shows idle. The newest cumulative diffstats per worktree are persisted in `activity.json`
-and restored on startup. The main worktree stays without `+/-` statistics because it is the source
-tree.
+and restored on startup. A late snapshot event never replaces a newer timestamp, count or diffstats,
+so the project list always shows the current snapshot. The main worktree stays without `+/-`
+statistics because it is the source tree.
 
 ---
 

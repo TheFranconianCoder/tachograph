@@ -28,6 +28,9 @@ type activityEntry struct {
 	Time  string               `json:"time"`
 	Path  string               `json:"path"`
 	Stats *history.ChangeStats `json:"stats,omitempty"`
+	// at keeps the full event precision in memory. The persisted RFC3339
+	// string loses sub-second ordering when two snapshots land in one second.
+	at time.Time
 }
 
 // watchGroup is the watcher state of one project. All worktrees of a project
@@ -49,11 +52,22 @@ func (a *App) recordRecorderEvent(event recorder.Event) {
 		Time:  event.Time.UTC().Format(time.RFC3339),
 		Path:  event.Path,
 		Stats: event.Stats,
+		at:    event.Time.UTC(),
 	}
 
 	a.activityMu.Lock()
 	if a.activity == nil {
 		a.activity = make(map[string]activityEntry)
+	}
+	if existing, ok := a.activity[event.Path]; ok {
+		at := existing.at
+		if at.IsZero() {
+			at, _ = time.Parse(time.RFC3339, existing.Time)
+		}
+		if !at.IsZero() && !event.Time.After(at) {
+			a.activityMu.Unlock()
+			return
+		}
 	}
 	a.activity[event.Path] = entry
 	a.activityMu.Unlock()
@@ -472,7 +486,8 @@ func loadActivityState(log *slog.Logger) (map[string]time.Time, []activityEntry)
 		if entry.Path == "" || err != nil || parsed.Before(cutoff) {
 			continue
 		}
-		if existing, ok := byPath[entry.Path]; !ok || entry.Time > existing.Time {
+		entry.at = parsed.UTC()
+		if existing, ok := byPath[entry.Path]; !ok || entry.at.After(existing.at) {
 			byPath[entry.Path] = entry
 		}
 	}

@@ -324,12 +324,36 @@ func TestRecordSnapshotUpdatesStatusAndEmitsEvent(t *testing.T) {
 	}
 }
 
+func TestOlderSnapshotResultDoesNotReplaceNewerCheckpoint(t *testing.T) {
+	supervisor := New(Options{Interval: time.Hour, Workers: 1, Log: discardLogger()})
+	older := time.Now().Add(-time.Minute).Truncate(time.Second)
+	newer := older.Add(30 * time.Second)
+	supervisor.Set("/worktree", &fakeSnapshotter{hash: "older", at: older})
+
+	supervisor.RecordSnapshot("/worktree", history.Snapshot{Hash: "checkpoint", CreatedAt: newer})
+	supervisor.Poll(t.Context())
+
+	status, ok := supervisor.Status("/worktree")
+	if !ok {
+		t.Fatal("Status() = missing entry")
+	}
+	if status.LastHash != "checkpoint" || status.LastSnapshot != newer.Format(time.RFC3339) {
+		t.Errorf("status = %+v, want the newer checkpoint", status)
+	}
+	if status.Snapshots != 2 {
+		t.Errorf("snapshots = %d, want 2", status.Snapshots)
+	}
+}
+
 type fakeSnapshotter struct {
 	mu    sync.Mutex
 	calls int
 	block chan struct{}
 	// result is returned from every snapshot; nil means a successful snapshot.
 	result error
+	// hash and at override the fields of a successful snapshot.
+	hash string
+	at   time.Time
 	// initialCalls makes the first N successful snapshots report an open
 	// initialization window.
 	initialCalls int
@@ -360,7 +384,16 @@ func (f *fakeSnapshotter) Snapshot(ctx context.Context) (history.Snapshot, error
 	if f.result != nil {
 		return history.Snapshot{}, f.result
 	}
-	return history.Snapshot{Hash: "hash", CreatedAt: time.Now()}, nil
+	f.mu.Lock()
+	hash, at := f.hash, f.at
+	f.mu.Unlock()
+	if hash == "" {
+		hash = "hash"
+	}
+	if at.IsZero() {
+		at = time.Now()
+	}
+	return history.Snapshot{Hash: hash, CreatedAt: at}, nil
 }
 
 func (f *fakeSnapshotter) Calls() int {
