@@ -298,7 +298,8 @@ git -C <dir> commit -m "<message>"
 ```
 
 Squash and merge take a labeled checkpoint snapshot before touching the target. Pull and combine do
-the same. Fast-forward is unavailable when the target has commits the source does not have. A
+the same. Checkpoint snapshots update the live worktree counters and status broadcast so the project
+list stays aligned with the timeline. Fast-forward is unavailable when the target has commits the source does not have. A
 conflict is listed; the only in-app action is abort. After a successful merge or squash, the UI may
 delete the source branch through the branch or worktree removal path below; it is a separate
 operation, requires an explicit choice, and never touches a remote branch. When the cleanup deletes

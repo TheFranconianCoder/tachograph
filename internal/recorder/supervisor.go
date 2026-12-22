@@ -501,6 +501,35 @@ func (s *Supervisor) Seed(path string, snapshots int, last time.Time, hash strin
 	item.lastHash = hash
 }
 
+// RecordSnapshot registers a snapshot written outside the supervisor's schedule,
+// such as a Git-operation checkpoint. The commit already exists on the history
+// branch, so the live counters, status broadcast, and activity stats must catch
+// up with it.
+func (s *Supervisor) RecordSnapshot(path string, snapshot history.Snapshot) {
+	s.mu.RLock()
+	item, ok := s.entries[path]
+	s.mu.RUnlock()
+
+	if ok {
+		item.mu.Lock()
+		if snapshot.CreatedAt.After(item.lastSnapshot) {
+			item.lastSnapshot = snapshot.CreatedAt
+			item.lastHash = snapshot.Hash
+		}
+		item.snapshots++
+		item.lastError = ""
+		item.backoffUntil = time.Time{}
+		item.mu.Unlock()
+	}
+	s.emit(Event{
+		Time:  snapshot.CreatedAt,
+		Path:  path,
+		Kind:  "snapshot",
+		Hash:  snapshot.Hash,
+		Stats: snapshot.Stats,
+	})
+}
+
 // Resync replaces the visible counters after the history branch was rewritten.
 func (s *Supervisor) Resync(path string, snapshots int, last time.Time, hash string) {
 	s.mu.RLock()

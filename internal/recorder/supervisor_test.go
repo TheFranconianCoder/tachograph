@@ -280,6 +280,50 @@ func TestPauseStopsTheScheduler(t *testing.T) {
 	waitFor(t, 2*time.Second, func() bool { return fake.Calls() >= 1 })
 }
 
+func TestRecordSnapshotUpdatesStatusAndEmitsEvent(t *testing.T) {
+	var events []Event
+	supervisor := New(Options{
+		Interval: time.Hour,
+		Workers:  1,
+		Log:      discardLogger(),
+		OnEvent: func(event Event) {
+			events = append(events, event)
+		},
+	})
+	supervisor.Set("/worktree", &fakeSnapshotter{})
+	at := time.Now().Add(-time.Minute).Truncate(time.Second)
+	stats := &history.ChangeStats{Files: 1, Added: 2, Deleted: 1}
+
+	supervisor.RecordSnapshot("/worktree", history.Snapshot{
+		Hash:      "checkpoint",
+		CreatedAt: at,
+		Stats:     stats,
+	})
+
+	status, ok := supervisor.Status("/worktree")
+	if !ok {
+		t.Fatal("Status() = missing entry")
+	}
+	if status.Snapshots != 1 {
+		t.Errorf("snapshots = %d, want 1", status.Snapshots)
+	}
+	if status.LastHash != "checkpoint" {
+		t.Errorf("last hash = %q, want checkpoint", status.LastHash)
+	}
+	if status.LastSnapshot != at.Format(time.RFC3339) {
+		t.Errorf("last snapshot = %q, want %q", status.LastSnapshot, at.Format(time.RFC3339))
+	}
+	if len(events) != 1 {
+		t.Fatalf("events = %d, want 1", len(events))
+	}
+	if events[0].Path != "/worktree" || events[0].Kind != "snapshot" || events[0].Hash != "checkpoint" {
+		t.Errorf("event = %+v, want snapshot event for /worktree", events[0])
+	}
+	if events[0].Stats == nil || events[0].Stats != stats {
+		t.Errorf("event stats = %+v, want %+v", events[0].Stats, stats)
+	}
+}
+
 type fakeSnapshotter struct {
 	mu    sync.Mutex
 	calls int

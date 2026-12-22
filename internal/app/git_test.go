@@ -14,6 +14,7 @@ import (
 
 	"github.com/TheFranconianCoder/tachograph/internal/gitflow"
 	"github.com/TheFranconianCoder/tachograph/internal/history"
+	"github.com/TheFranconianCoder/tachograph/internal/recorder"
 	"github.com/TheFranconianCoder/tachograph/internal/snapshotgate"
 )
 
@@ -1076,10 +1077,17 @@ func TestGitPullCreatesCheckpoint(t *testing.T) {
 
 	commonDir := strings.TrimSpace(testGit(t, repo, "rev-parse", "--path-format=absolute", "--git-common-dir"))
 	id := gitflow.ProjectID(commonDir)
+	supervisor := recorder.New(recorder.Options{
+		Interval: time.Hour,
+		Workers:  1,
+		Log:      discardAppLogger(),
+	})
+	supervisor.Set(repo, historyRecorder)
 	a := &App{
 		log:          discardAppLogger(),
 		gitEngine:    gitflow.NewEngine(gitflow.Options{}),
 		historyStore: store,
+		supervisor:   supervisor,
 		dirty:        newDirtyState(),
 		gate:         snapshotgate.New(),
 		projects: []ProjectStatus{{
@@ -1133,6 +1141,30 @@ func TestGitPullCreatesCheckpoint(t *testing.T) {
 	}
 	if !labeled {
 		t.Errorf("checkpoint %s is not labelled pre-pull: %+v", finished.Checkpoint, page.Entries)
+	}
+
+	// The checkpoint bypasses the supervisor's poll loop, but the project list
+	// must still show it immediately, matching the timeline's newest entry.
+	status, ok := supervisor.Status(repo)
+	if !ok {
+		t.Fatal("supervisor status missing for the worktree")
+	}
+	if status.LastHash != finished.Checkpoint || status.Snapshots != 1 {
+		t.Errorf("supervisor status = %+v, want the checkpoint as the only snapshot", status)
+	}
+	if len(page.Entries) == 0 {
+		t.Fatal("timeline is empty after checkpoint")
+	}
+	snapshotAt, err := time.Parse(time.RFC3339, status.LastSnapshot)
+	if err != nil {
+		t.Fatalf("parse supervisor last snapshot: %v", err)
+	}
+	latestAt, err := time.Parse(time.RFC3339, page.Entries[0].Time)
+	if err != nil {
+		t.Fatalf("parse timeline time: %v", err)
+	}
+	if diff := snapshotAt.Sub(latestAt); diff < -time.Second || diff > time.Second {
+		t.Errorf("project list snapshot time %s differs from timeline %s by %s", status.LastSnapshot, page.Entries[0].Time, diff)
 	}
 }
 

@@ -1153,6 +1153,9 @@ func (a *App) checkpointWorktree(ctx context.Context, worktree, label string) (s
 	if _, err := recorder.SetLabel(ctx, snapshot.Hash, label); err != nil {
 		a.log.Warn("could not label the checkpoint", "path", worktree, "hash", snapshot.Hash, "err", err)
 	}
+	if a.supervisor != nil {
+		a.supervisor.RecordSnapshot(recorder.Worktree.Path, snapshot)
+	}
 	return snapshot.Hash, nil
 }
 
