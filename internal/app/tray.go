@@ -37,7 +37,10 @@ type trayIcon struct {
 // returns when the tray is removed or when the platform rejects it (for example
 // on a headless host).
 func (a *App) runTray(ctx context.Context) error {
-	tray := systray.New()
+	tray, err := systray.New(&systray.Options{ID: "tachograph"})
+	if err != nil {
+		return err
+	}
 
 	menu := systray.NewMenu()
 	menu.Add("Open Tachograph", a.openURL)

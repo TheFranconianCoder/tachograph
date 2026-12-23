@@ -43,6 +43,7 @@ tasks:
       - web/public/icon.svg
       - web/public/icon-192.png
       - web/public/icon-512.png
+      - web/public/icon-maskable-192.png
       - web/public/icon-maskable-512.png
       - web/public/apple-touch-icon.png
       - internal/app/icon.png
@@ -75,6 +76,7 @@ tasks:
       - web/public/icon.svg
       - web/public/icon-192.png
       - web/public/icon-512.png
+      - web/public/icon-maskable-192.png
       - web/public/icon-maskable-512.png
       - web/public/apple-touch-icon.png
       - internal/app/icon.png

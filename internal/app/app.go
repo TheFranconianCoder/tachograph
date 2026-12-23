@@ -252,12 +252,34 @@ func resolveWatcher(cfg WatcherConfig) (string, string, error) {
 	}
 }
 
+// socketAccepts reports whether a live listener answers on path. A stale
+// socket file from a crashed process is left for the new listener to replace.
+func socketAccepts(path string) bool {
+	conn, err := net.DialTimeout("unix", path, 250*time.Millisecond)
+	if err != nil {
+		return false
+	}
+	_ = conn.Close()
+	return true
+}
+
 // Run starts the service and blocks until the process is asked to stop.
 func (a *App) Run(ctx context.Context) error {
 	a.started = time.Now()
 	if a.opts.Socket != "" {
 		a.opts.Headless = true
 		a.opts.NoOpen = true
+		lock, err := acquireInstanceLock(a.opts.Socket + ".lock")
+		if err != nil {
+			if errors.Is(err, errInstanceLocked) {
+				return fmt.Errorf("socket %s is already in use: %w", a.opts.Socket, err)
+			}
+			return fmt.Errorf("lock socket %s: %w", a.opts.Socket, err)
+		}
+		defer lock.release()
+		if socketAccepts(a.opts.Socket) {
+			return fmt.Errorf("socket %s is already in use by another tachograph instance", a.opts.Socket)
+		}
 	}
 	if a.watchers != nil {
 		defer a.watchers.Close()

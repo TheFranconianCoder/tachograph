@@ -746,7 +746,9 @@ task icons   # regenerate the PWA icons and the tray icon
 ```
 
 The studio pictogram in the Codebook keeps its own squircle tile for the card; the app/tray
-renderer derives the square, opaque variants and the tray state badges from the same artwork.
+renderer derives the square, opaque variants and the tray state badges from the same artwork. The
+maskable icons are full-bleed without a drawn squircle and keep the glyph inside the central 80%
+safe-zone circle; their manifest URLs carry a `?v=N` cache-buster that is bumped with icon changes.
 
 The tray icon carries the aggregate recorder state as a colored badge: gray for **idle** (nothing
 is live or recording is paused), blue for **polling**, and green for **watching** (watchexec is

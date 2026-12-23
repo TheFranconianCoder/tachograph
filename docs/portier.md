@@ -73,7 +73,10 @@ tachograph app --config <config> --socket /run/user/…/tachograph.sock
 ```
 
 There is no tray and no browser opening in this mode. Portier holds the public
-origin, proxies HTTP and keeps the origin stable across restarts.
+origin, proxies HTTP and keeps the origin stable across restarts. Tachograph
+holds an exclusive lock next to the socket and refuses to start when a live
+listener already answers there, so a stale Portier supervisor or a manual
+start cannot silently take over the path.
 
 **The app does not listen on `127.0.0.1:9211` in Portier mode.** That URL and
 any PWA installed from it are a different origin and will not reach the managed
