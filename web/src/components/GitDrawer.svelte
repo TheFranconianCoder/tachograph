@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onMount, tick } from 'svelte';
+    import { Alert, Button, Chip, IconButton, Tooltip } from 'tool-roll';
     import AmendDialog from './AmendDialog.svelte';
     import BranchDeleteDialog from './BranchDeleteDialog.svelte';
     import DiffView from './DiffView.svelte';
@@ -37,7 +38,7 @@
     import { forgeCompareLink } from '../lib/forge';
     import type { GitTab } from '../lib/router';
     import { resolvedTheme } from '../lib/theme.svelte';
-    import { tooltip } from '../lib/tooltip.svelte';
+    import { tooltipAttachment } from '../lib/tooltip.svelte';
 
     interface Props {
         projectID: string;
@@ -763,84 +764,81 @@
                         ariaLabel="Compare head"
                     />
                 </div>
-                <button
-                    type="button"
-                    class="btn btn--primary btn--sm"
+                <Button
+                    variant="primary"
+                    size="sm"
                     disabled={!compareBase || !compareHead}
                     onclick={runCompare}
                 >
                     Compare
-                </button>
+                </Button>
             </div>
         {:else if tab === 'history'}
             <div class="header-compare">
                 {#if !commit}
                     <span class="faint">Open a commit, then Ctrl/Cmd-click another to compare</span>
                 {:else}
-                    <span class="chip mono">base {commit.slice(0, 8)}</span>
+                    <Chip mono>base {commit.slice(0, 8)}</Chip>
                     {#if headCommit}
-                        <span class="chip mono">head {headCommit.slice(0, 8)}</span>
+                        <Chip mono>head {headCommit.slice(0, 8)}</Chip>
                     {:else}
                         <span class="faint">Ctrl/Cmd-click another commit as head</span>
                     {/if}
-                    <button
-                        type="button"
-                        class="btn btn--primary btn--sm"
+                    <Button
+                        variant="primary"
+                        size="sm"
                         disabled={!headCommit}
                         onclick={compareSelected}
                     >
                         Compare
-                    </button>
+                    </Button>
                     {#if headCommit}
-                        <button type="button" class="btn btn--ghost btn--sm" onclick={clearHeadCommit}>
-                            Cancel
-                        </button>
+                        <Button variant="ghost" size="sm" onclick={clearHeadCommit}>Cancel</Button>
                     {/if}
                 {/if}
             </div>
         {/if}
         <div class="drawer-actions">
             <nav class="tabs" aria-label="Git views">
-                <button
-                    type="button"
-                    class="btn btn--ghost btn--sm"
-                    class:active={tab === 'changes'}
-                    aria-pressed={tab === 'changes'}
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    class={tab === 'changes' ? 'active' : ''}
                     disabled={!changesWorktree}
                     onclick={() => onTab('changes')}
                 >
                     Changes
-                </button>
-                <button
-                    type="button"
-                    class="btn btn--ghost btn--sm"
-                    class:active={tab === 'history'}
-                    aria-pressed={tab === 'history'}
+                </Button>
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    class={tab === 'history' ? 'active' : ''}
                     onclick={() => onTab('history')}
                 >
                     History
-                </button>
-                <button
-                    type="button"
-                    class="btn btn--ghost btn--sm"
-                    class:active={tab === 'branches'}
-                    aria-pressed={tab === 'branches'}
+                </Button>
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    class={tab === 'branches' ? 'active' : ''}
                     onclick={() => onTab('branches')}
                 >
                     Branches
-                </button>
+                </Button>
             </nav>
-            <button type="button" class="icon-btn" aria-label="Close Git" onclick={onClose}>
-                <Icon name="close" size={18} />
-            </button>
+            <IconButton icon="close" label="Close Git" onclick={onClose} />
         </div>
     </header>
 
     {#if error}
-        <p class="notice notice--error drawer-notice">{error}</p>
+        <div class="drawer-notice">
+            <Alert tone="danger">{error}</Alert>
+        </div>
     {/if}
     {#if syncError}
-        <p class="notice notice--error drawer-notice">{syncError}</p>
+        <div class="drawer-notice">
+            <Alert tone="danger">{syncError}</Alert>
+        </div>
     {/if}
 
     {#if tab === 'changes'}
@@ -860,7 +858,7 @@
                     {/if}
                 </div>
                 <div class="changes-meta">
-                    <span class="mono faint truncate" use:tooltip={changesWorktree}>{changesWorktree}</span>
+                    <span class="mono faint truncate" {@attach tooltipAttachment(() => (changesWorktree))}>{changesWorktree}</span>
                     {#each worktreeFlags(changesWorktree) as flag (flag)}
                         <span class={`ref flag ${flag === 'dirty' ? 'ref--tag' : 'ref--remote'}`}>{flag}</span>
                     {/each}
@@ -908,73 +906,76 @@
         {/if}
     {:else if tab === 'history'}
         <div
-            class="history-body"
-            class:history-body--selected={compactGraph}
+            class={["history-body", (compactGraph) && "history-body--selected"]}
             style={`--compact-graph-width:${compactGraphWidth}px`}
         >
-            <div class="graph-pane" class:graph-pane--compact={compactGraph}>
+            <div class={["graph-pane", (compactGraph) && "graph-pane--compact"]}>
                 <div class="pane-head">
                     <span class="faint">
                         {graph?.commits.length ?? 0}{#if !compactGraph}{' '}commits · all refs{/if}
                     </span>
                     {#if !compactGraph && graph?.compressed}
                         <span
-                            class="chip chip--warn"
-                            use:tooltip={'More branches are active than the rail can show; the extra lanes share the rightmost lane.'}
+                            class="chip-wrap"
+                            {@attach tooltipAttachment(() => ('More branches are active than the rail can show; the extra lanes share the rightmost lane.'))}
                         >
-                            lanes compressed
+                            <Chip tone="warning">lanes compressed</Chip>
                         </span>
                     {/if}
                     <div class="graph-tools">
-                        <button
-                            type="button"
-                            class="btn btn--ghost btn--sm"
-                            disabled={loading || refreshingHistory}
-                            aria-busy={loading || refreshingHistory}
-                            aria-label="Refresh the commit graph"
-                            use:tooltip={'Reload branches, refs and the commit graph'}
-                            onclick={() => void refreshHistory()}
-                        >
-                            <Icon
-                                name="refresh"
-                                size={12}
-                                class={loading || refreshingHistory ? 'spin' : ''}
-                            />
-                            {#if !compactGraph}Refresh{/if}
-                        </button>
-                        {#if !compactGraph && inventory?.remotes?.length}
-                            <button
-                                type="button"
-                                class="btn btn--ghost btn--sm"
-                                disabled={!fetchWorktree || Boolean(runningFetch)}
-                                use:tooltip={'Fetch every remote and reload the graph'}
-                                onclick={() => void startFetch()}
+                        <Tooltip text="Reload branches, refs and the commit graph">
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={loading || refreshingHistory}
+                                ariaLabel="Refresh the commit graph"
+                                onclick={() => void refreshHistory()}
                             >
-                                <Icon name="refresh" size={12} class={runningFetch ? 'spin' : ''} />
-                                Fetch
-                            </button>
+                                <Icon
+                                    name="refresh"
+                                    size={12}
+                                    class={loading || refreshingHistory ? 'spin' : ''}
+                                />
+                                {#if !compactGraph}Refresh{/if}
+                            </Button>
+                        </Tooltip>
+                        {#if !compactGraph && inventory?.remotes?.length}
+                            <Tooltip text="Fetch every remote and reload the graph">
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    disabled={!fetchWorktree || Boolean(runningFetch)}
+                                    onclick={() => void startFetch()}
+                                >
+                                    <Icon name="refresh" size={12} class={runningFetch ? 'spin' : ''} />
+                                    Fetch
+                                </Button>
+                            </Tooltip>
                         {/if}
                         {#if !compactGraph && graph && graph.commits.length >= 2}
                             {#if combineMode}
                                 <span class="faint">{combineSelection.length} selected</span>
-                                <button
-                                    type="button"
-                                    class="btn btn--primary btn--sm"
-                                    disabled={combineSelection.length < 2}
-                                    use:tooltip={combineSelection.length < 2
+                                <Tooltip
+                                    text={combineSelection.length < 2
                                         ? 'Select at least two commits'
                                         : 'Combine the selected commits'}
-                                    onclick={openCombine}
                                 >
-                                    Combine…
-                                </button>
-                                <button type="button" class="btn btn--ghost btn--sm" onclick={toggleCombineMode}>
+                                    <Button
+                                        variant="primary"
+                                        size="sm"
+                                        disabled={combineSelection.length < 2}
+                                        onclick={openCombine}
+                                    >
+                                        Combine…
+                                    </Button>
+                                </Tooltip>
+                                <Button variant="ghost" size="sm" onclick={toggleCombineMode}>
                                     Cancel
-                                </button>
+                                </Button>
                             {:else}
-                                <button type="button" class="btn btn--ghost btn--sm" onclick={toggleCombineMode}>
+                                <Button variant="ghost" size="sm" onclick={toggleCombineMode}>
                                     Combine commits
-                                </button>
+                                </Button>
                             {/if}
                         {/if}
                     </div>
@@ -1011,14 +1012,17 @@
                             onHeadToggle={toggleCompareCommit}
                         />
                         {#if graph.hasMore}
-                            <button
-                                type="button"
-                                class="btn btn--ghost btn--sm load-more"
-                                disabled={loadingMore}
-                                onclick={() => void loadGraph(false)}
-                            >
-                                {loadingMore ? 'Loading…' : compactGraph ? 'Older' : 'Load older commits'}
-                            </button>
+                            <div class="load-more">
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    fullWidth
+                                    disabled={loadingMore}
+                                    onclick={() => void loadGraph(false)}
+                                >
+                                    {loadingMore ? 'Loading…' : compactGraph ? 'Older' : 'Load older commits'}
+                                </Button>
+                            </div>
                         {/if}
                     {/if}
                 {:else}
@@ -1032,49 +1036,63 @@
                 {:else if detailLoading && !detail}
                     <p class="muted detail-placeholder">Loading commit…</p>
                 {:else if detailError}
-                    <p class="notice notice--error detail-placeholder">{detailError}</p>
+                    <div class="detail-placeholder">
+                        <Alert tone="danger">{detailError}</Alert>
+                    </div>
                 {:else if detail}
-                    {@const signature = signatureInfo(detail.signature, detail.signer, detail.signatureKey)}
-                    {@const detailHash = detail.hash}
-                    <div class="commit-view" class:commit-view--collapsed={!commitSidebarOpen}>
+                    {const signature = $derived(signatureInfo(detail.signature, detail.signer, detail.signatureKey))}
+                    {const detailHash = $derived(detail.hash)}
+                    <div class={["commit-view", (!commitSidebarOpen) && "commit-view--collapsed"]}>
                         {#if commitSidebarOpen}
                             <aside class="commit-side">
                                 <header class="detail-head">
                                     <div class="detail-head__row">
                                         <span class="kind">commit</span>
-                                        <span class="mono faint" use:tooltip={detail.hash}>{detail.hash.slice(0, 12)}</span>
-                                        <button
-                                            type="button"
-                                            class="icon-btn icon-btn--inline"
-                                            use:tooltip={copiedLink === detail.hash ? 'Link copied' : 'Copy link to this commit'}
-                                            aria-label="Copy link to this commit"
-                                            onclick={() => void copyCommitLink(detail?.hash ?? '')}
+                                        <span class="mono faint" {@attach tooltipAttachment(() => (detail?.hash ?? ''))}>{detail.hash.slice(0, 12)}</span>
+                                        <Tooltip
+                                            text={copiedLink === detail.hash
+                                                ? 'Link copied'
+                                                : 'Copy link to this commit'}
                                         >
-                                            <Icon name={copiedLink === detail.hash ? 'check' : 'copy'} size={12} />
-                                        </button>
-                                        <span class="faint" use:tooltip={absoluteTime(detail.time)}>
+                                            <IconButton
+                                                icon={copiedLink === detail.hash ? 'check' : 'copy'}
+                                                label="Copy link to this commit"
+                                                size="sm"
+                                                onclick={() => void copyCommitLink(detail?.hash ?? '')}
+                                            />
+                                        </Tooltip>
+                                        <span class="faint" {@attach tooltipAttachment(() => (detail ? absoluteTime(detail.time) : ''))}>
                                             {relativeTime(detail.time, now)}
                                         </span>
                                         {#if signature}
                                             <span
-                                                class={`sig-chip sig-chip--${signature.tone}`}
+                                                class="sig-chip"
                                                 role="img"
                                                 aria-label={signature.title}
-                                                use:tooltip={signature.title}
+                                                {@attach tooltipAttachment(() => (signature.title))}
                                             >
-                                                <Icon name="signature" size={12} />
-                                                {signature.label}
+                                                <Chip
+                                                    tone={signature.tone === 'ok'
+                                                        ? 'success'
+                                                        : signature.tone === 'warn'
+                                                          ? 'warning'
+                                                          : 'danger'}
+                                                >
+                                                    <Icon name="signature" size={12} />
+                                                    {signature.label}
+                                                </Chip>
                                             </span>
                                         {/if}
-                                        <button
-                                            type="button"
-                                            class="icon-btn icon-btn--inline detail-deselect"
-                                            use:tooltip={'Deselect the commit'}
-                                            aria-label="Deselect the commit"
-                                            onclick={clearCommit}
-                                        >
-                                            <Icon name="close" size={12} />
-                                        </button>
+                                        <span class="detail-deselect">
+                                            <Tooltip text="Deselect the commit">
+                                                <IconButton
+                                                    icon="close"
+                                                    label="Deselect the commit"
+                                                    size="sm"
+                                                    onclick={clearCommit}
+                                                />
+                                            </Tooltip>
+                                        </span>
                                     </div>
                                     <h3>{detail.subject}</h3>
                                     {#if detail.author || detail.parent}
@@ -1083,59 +1101,68 @@
                                         </p>
                                     {/if}
                                     {#if detail.body}
-                                        <pre class="commit-body">{detail.body}</pre>
+                                        <pre class="commit-body tr-selectable">{detail.body}</pre>
                                     {/if}
                                     <div class="compare-actions">
-                                        <button
-                                            type="button"
-                                            class="btn btn--ghost btn--sm"
-                                            use:tooltip={'Diff from this commit to the current branch, starting at their merge base'}
-                                            onclick={() => compareFrom(detailHash, 'base')}
+                                        <Tooltip
+                                            text="Diff from this commit to the current branch, starting at their merge base"
                                         >
-                                            Compare current branch from here
-                                        </button>
-                                        <button
-                                            type="button"
-                                            class="btn btn--ghost btn--sm"
-                                            use:tooltip={`Diff from ${mainBranch} to this commit`}
-                                            onclick={() => compareFrom(detailHash, 'head')}
-                                        >
-                                            Compare {mainBranch} → this commit
-                                        </button>
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                onclick={() => compareFrom(detailHash, 'base')}
+                                            >
+                                                Compare current branch from here
+                                            </Button>
+                                        </Tooltip>
+                                        <Tooltip text={`Diff from ${mainBranch} to this commit`}>
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                onclick={() => compareFrom(detailHash, 'head')}
+                                            >
+                                                Compare {mainBranch} → this commit
+                                            </Button>
+                                        </Tooltip>
                                         {#if canRewriteLast}
-                                            <button
-                                                type="button"
-                                                class="btn btn--ghost btn--sm"
-                                                use:tooltip={'Edit the message of the branch tip or add a signature'}
-                                                onclick={() => (rewriteHead = detailHash)}
-                                            >
-                                                <Icon name="edit" size={12} />
-                                                Rewrite last commit…
-                                            </button>
+                                            <Tooltip text="Edit the message of the branch tip or add a signature">
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    onclick={() => (rewriteHead = detailHash)}
+                                                >
+                                                    <Icon name="edit" size={12} />
+                                                    Rewrite last commit…
+                                                </Button>
+                                            </Tooltip>
                                         {/if}
-                                        <button
-                                            type="button"
-                                            class="btn btn--ghost btn--sm"
-                                            use:tooltip={'Create a tag at this commit'}
-                                            onclick={() => (tagCommit = detailHash)}
-                                        >
-                                            <Icon name="tag" size={12} />
-                                            Tag…
-                                        </button>
-                                        {#if selectedGraphCommit?.deletable}
-                                            <button
-                                                type="button"
-                                                class="btn btn--danger btn--sm"
-                                                disabled={!canDeleteCommit}
-                                                use:tooltip={'Remove the stash entry or jj keep ref that holds this commit'}
-                                                onclick={() => void requestDeleteCommit(detailHash)}
+                                        <Tooltip text="Create a tag at this commit">
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                onclick={() => (tagCommit = detailHash)}
                                             >
-                                                {deleteBusy ? 'Deleting…' : 'Delete orphaned commit'}
-                                            </button>
+                                                <Icon name="tag" size={12} />
+                                                Tag…
+                                            </Button>
+                                        </Tooltip>
+                                        {#if selectedGraphCommit?.deletable}
+                                            <Tooltip text="Remove the stash entry or jj keep ref that holds this commit">
+                                                <Button
+                                                    variant="danger"
+                                                    size="sm"
+                                                    disabled={!canDeleteCommit}
+                                                    onclick={() => void requestDeleteCommit(detailHash)}
+                                                >
+                                                    {deleteBusy ? 'Deleting…' : 'Delete orphaned commit'}
+                                                </Button>
+                                            </Tooltip>
                                         {/if}
                                     </div>
                                     {#if deleteError}
-                                        <p class="notice notice--error detail-delete-error">{deleteError}</p>
+                                        <div class="detail-delete-error">
+                                            <Alert tone="danger">{deleteError}</Alert>
+                                        </div>
                                     {/if}
                                 </header>
 
@@ -1144,12 +1171,12 @@
                                         {#each detail.tags as tag (tag)}
                                             <span class="tag-chip">
                                                 <Icon name="tag" size={11} />
-                                                <span class="truncate tag-chip__name" use:tooltip={tag}>{tag}</span>
+                                                <span class="truncate tag-chip__name" {@attach tooltipAttachment(() => (tag))}>{tag}</span>
                                                 <button
                                                     type="button"
                                                     class="tag-chip__delete"
                                                     aria-label={`Delete tag ${tag}`}
-                                                    use:tooltip={`Delete tag ${tag}`}
+                                                    {@attach tooltipAttachment(() => (`Delete tag ${tag}`))}
                                                     onclick={() => (tagDelete = tag)}
                                                 >
                                                     <Icon name="close" size={10} />
@@ -1173,8 +1200,7 @@
                                             {#each detailFiles as file (file.path)}
                                                 <button
                                                     type="button"
-                                                    class="detail-file"
-                                                    class:active={selectedFiles.includes(file.path)}
+                                                    class={["detail-file", (selectedFiles.includes(file.path)) && "active"]}
                                                     onclick={() => selectDetailFile(file.path)}
                                                 >
                                                     <span class={`file-status file-status--${file.status}`}>{file.status}</span>
@@ -1200,13 +1226,13 @@
                             <div class="diff-bar">
                                 <button
                                     type="button"
-                                    class="icon-btn icon-btn--inline"
+                                    class="icon-toggle"
                                     aria-expanded={commitSidebarOpen}
                                     aria-label={commitSidebarOpen ? 'Hide commit details' : 'Show commit details'}
-                                    use:tooltip={commitSidebarOpen ? 'Hide the commit sidebar' : 'Show the commit sidebar'}
+                                    {@attach tooltipAttachment(() => (commitSidebarOpen ? 'Hide the commit sidebar' : 'Show the commit sidebar'))}
                                     onclick={() => (commitSidebarOpen = !commitSidebarOpen)}
                                 >
-                                    <span class="chevron-toggle" class:chevron-toggle--open={commitSidebarOpen}>
+                                    <span class={["chevron-toggle", (commitSidebarOpen) && "chevron-toggle--open"]}>
                                         <Icon name="chevron" size={14} />
                                     </span>
                                 </button>
@@ -1216,32 +1242,36 @@
                                 {:else if selectedFiles.length > 0}
                                     <span class="faint">Diff</span>
                                     <span class="mono truncate">{selectedFiles[0]}</span>
-                                    <button type="button" class="btn btn--ghost btn--sm" onclick={() => onSelectDetailFile(null)}>
+                                    <Button variant="ghost" size="sm" onclick={() => onSelectDetailFile(null)}>
                                         All files
-                                    </button>
+                                    </Button>
                                 {:else}
                                     <span class="faint">{detail.files.length} {detail.files.length === 1 ? 'file' : 'files'}</span>
                                 {/if}
                                 {#if diffTruncated(detail.diff, detail.truncated)}
                                     <span
-                                        class="chip chip--warn diff-truncated"
-                                        use:tooltip={'The patch is cut off at the diff limit'}
+                                        class="diff-truncated"
+                                        {@attach tooltipAttachment(() => ('The patch is cut off at the diff limit'))}
                                     >
-                                        <Icon name="warning" size={11} />
-                                        Diff truncated
+                                        <Chip tone="warning" mono>
+                                            <Icon name="warning" size={11} />
+                                            Diff truncated
+                                        </Chip>
                                     </span>
                                 {/if}
                                 {#if detail.diffTool}
                                     <span class="diff-tool mono faint">{detail.diffTool}</span>
                                 {/if}
                             </div>
-                            <DiffView
-                                diff={detail.diff}
-                                diffTool={detail.diffTool}
-                                loading={detailLoading}
-                                emptyText={selectedFiles.length > 0 ? 'No textual diff for this file.' : 'No textual diff.'}
-                                resetKey={`${commit ?? ''}:${routeDetailFile ?? ''}`}
-                            />
+                            <div class="diff-selectable tr-selectable">
+                                <DiffView
+                                    diff={detail.diff}
+                                    diffTool={detail.diffTool}
+                                    loading={detailLoading}
+                                    emptyText={selectedFiles.length > 0 ? 'No textual diff for this file.' : 'No textual diff.'}
+                                    resetKey={`${commit ?? ''}:${routeDetailFile ?? ''}`}
+                                />
+                            </div>
                         </div>
                     </div>
                 {:else}
@@ -1259,68 +1289,78 @@
                         <span class="faint">{inventory?.branches.length ?? 0} branches</span>
                         {#if goneUpstreams.length > 0}
                             <span
-                                class="chip chip--warn branch-gone-summary"
-                                use:tooltip={`${goneUpstreams.length} local ${goneUpstreams.length === 1 ? 'branch tracks' : 'branches track'} a remote branch that no longer exists`}
+                                class="chip-wrap"
+                                {@attach tooltipAttachment(() => (`${goneUpstreams.length} local ${goneUpstreams.length === 1 ? 'branch tracks' : 'branches track'} a remote branch that no longer exists`))}
                             >
-                                {goneUpstreams.length} upstream{goneUpstreams.length === 1 ? '' : 's'} gone
+                                <Chip tone="warning">
+                                    {goneUpstreams.length} upstream{goneUpstreams.length === 1 ? '' : 's'} gone
+                                </Chip>
                             </span>
                         {/if}
                         {#if removedRemoteRefs.length > 0}
                             <span
-                                class="chip chip--warn"
-                                use:tooltip={`Remote branches removed by the last fetch:\n${removedRemoteRefs.join('\n')}`}
+                                class="chip-wrap"
+                                {@attach tooltipAttachment(() => (`Remote branches removed by the last fetch:\n${removedRemoteRefs.join('\n')}`))}
                             >
-                                {removedRemoteRefs.length} remote {removedRemoteRefs.length === 1 ? 'branch' : 'branches'} removed
+                                <Chip tone="warning">
+                                    {removedRemoteRefs.length} remote {removedRemoteRefs.length === 1 ? 'branch' : 'branches'} removed
+                                </Chip>
                             </span>
                         {/if}
                     </div>
                     <div class="graph-tools">
-                        <button
-                            type="button"
-                            class="btn btn--ghost btn--sm"
-                            disabled={!inventory || refreshingBranches}
-                            aria-busy={refreshingBranches}
-                            use:tooltip={'Reload branches, worktrees and tags'}
-                            onclick={() => void refreshBranches()}
-                        >
-                            <Icon
-                                name="refresh"
-                                size={12}
-                                class={refreshingBranches ? 'spin' : ''}
-                            />
-                            Refresh
-                        </button>
+                        <Tooltip text="Reload branches, worktrees and tags">
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={!inventory || refreshingBranches}
+                                onclick={() => void refreshBranches()}
+                            >
+                                <Icon
+                                    name="refresh"
+                                    size={12}
+                                    class={refreshingBranches ? 'spin' : ''}
+                                />
+                                Refresh
+                            </Button>
+                        </Tooltip>
                         {#if lastFetch}
-                            <span class="faint" use:tooltip={absoluteTime(lastFetch.finishedAt)}>
+                            <span class="faint" {@attach tooltipAttachment(() => (absoluteTime(lastFetch.finishedAt)))}>
                                 fetched {relativeTime(lastFetch.finishedAt, now)}
                             </span>
                         {/if}
                         {#if inventory?.remotes?.length}
                             <span class="faint">remotes: {inventory.remotes.join(', ')}</span>
                         {/if}
-                        <button
-                            type="button"
-                            class="btn btn--ghost btn--sm"
-                            disabled={!fetchWorktree || (inventory?.remotes?.length ?? 0) === 0}
-                            use:tooltip={(inventory?.remotes?.length ?? 0) === 0
+                        <Tooltip
+                            text={(inventory?.remotes?.length ?? 0) === 0
                                 ? 'This repository has no remote'
                                 : 'Push every selected clean worktree; never forced'}
-                            onclick={() => (pushAllOpen = true)}
                         >
-                            Push all clean
-                        </button>
-                        <button
-                            type="button"
-                            class="btn btn--ghost btn--sm"
-                            disabled={!fetchWorktree || Boolean(runningFetch) || (inventory?.remotes?.length ?? 0) === 0}
-                            use:tooltip={(inventory?.remotes?.length ?? 0) === 0
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={!fetchWorktree || (inventory?.remotes?.length ?? 0) === 0}
+                                onclick={() => (pushAllOpen = true)}
+                            >
+                                Push all clean
+                            </Button>
+                        </Tooltip>
+                        <Tooltip
+                            text={(inventory?.remotes?.length ?? 0) === 0
                                 ? 'This repository has no remote'
                                 : 'Fetch every remote and prune stale refs'}
-                            onclick={() => void startFetch()}
                         >
-                            <Icon name="refresh" size={12} class={runningFetch ? 'spin' : ''} />
-                            Fetch all
-                        </button>
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={!fetchWorktree || Boolean(runningFetch) || (inventory?.remotes?.length ?? 0) === 0}
+                                onclick={() => void startFetch()}
+                            >
+                                <Icon name="refresh" size={12} class={runningFetch ? 'spin' : ''} />
+                                Fetch all
+                            </Button>
+                        </Tooltip>
                     </div>
                 </div>
                 {#if !inventory}
@@ -1328,11 +1368,9 @@
                 {:else}
                     <div class="branch-list" bind:this={branchList}>
                         {#each inventory.branches as branch (branch.ref)}
-                            {@const prLink = branchForgeLink(branch)}
+                            {const prLink = $derived(branchForgeLink(branch))}
                             <div
-                                class="branch-row"
-                                class:active={branch.current}
-                                class:focused={focusBranch === branch.name}
+                                class={["branch-row", (branch.current) && "active", (focusBranch === branch.name) && "focused"]}
                                 data-branch-focus={focusBranch === branch.name ? 'true' : undefined}
                             >
                                 <div class="branch-row__main">
@@ -1340,24 +1378,23 @@
                                     {#if branch.main}<span class="ref ref--head">main</span>{/if}
                                     {#if branch.upstream}
                                         <span
-                                            class="mono faint branch-upstream"
-                                            class:branch-upstream--gone={branch.upstreamGone}
+                                            class={["mono faint branch-upstream", (branch.upstreamGone) && "branch-upstream--gone"]}
                                         >
                                             {branch.upstream}
                                         </span>
                                     {/if}
                                     {#if branch.upstreamGone}
                                         <span
-                                            class="chip chip--warn branch-gone"
-                                            use:tooltip={`The upstream ${branch.upstream} no longer exists. Push to recreate it, or delete this local branch.`}
+                                            class="chip-wrap branch-gone"
+                                            {@attach tooltipAttachment(() => (`The upstream ${branch.upstream} no longer exists. Push to recreate it, or delete this local branch.`))}
                                         >
-                                            upstream gone
+                                            <Chip tone="warning">upstream gone</Chip>
                                         </span>
                                     {/if}
                                     {#if branch.ahead || branch.behind}
-                                        <span class="mono branch-sync">
-                                            {#if branch.ahead}<span class="sync-ahead">↑{branch.ahead}</span>{/if}
-                                            {#if branch.behind}<span class="sync-behind">↓{branch.behind}</span>{/if}
+                                        <span class="branch-sync">
+                                            {#if branch.ahead}<Chip tone="warning" mono>↑{branch.ahead}</Chip>{/if}
+                                            {#if branch.behind}<Chip tone="info" mono>↓{branch.behind}</Chip>{/if}
                                         </span>
                                     {/if}
                                     <span class="branch-subject truncate faint">{branch.subject}</span>
@@ -1365,88 +1402,94 @@
                                 <div class="branch-row__actions">
                                     <span class="action-slot action-slot--changes">
                                         {#if branch.worktreePath}
-                                            <button
-                                                type="button"
-                                                class="btn btn--ghost btn--sm"
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
                                                 onclick={() => openChanges(branch.worktreePath)}
                                             >
                                                 changes
-                                            </button>
+                                            </Button>
                                         {/if}
                                     </span>
                                     <span class="action-slot action-slot--pull">
                                         {#if !branch.remote && branch.worktreePath}
-                                            <button
-                                                type="button"
-                                                class="btn btn--ghost btn--sm"
-                                                disabled={!branch.upstream || branch.upstreamGone || branchModified(branch)}
-                                                use:tooltip={!branch.upstream
+                                            <Tooltip
+                                                text={!branch.upstream
                                                     ? 'This branch has no upstream yet; publish it first'
                                                     : branch.upstreamGone
                                                       ? `The upstream ${branch.upstream} no longer exists; push to recreate it first`
                                                       : branchModified(branch)
                                                         ? 'Commit or stash the staged or unstaged changes before pulling'
                                                         : `Fast-forward ${branch.name} from ${branch.upstream}`}
-                                                onclick={() => openSync('pull', branch)}
                                             >
-                                                pull
-                                            </button>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    disabled={!branch.upstream || branch.upstreamGone || branchModified(branch)}
+                                                    onclick={() => openSync('pull', branch)}
+                                                >
+                                                    pull
+                                                </Button>
+                                            </Tooltip>
                                         {/if}
                                     </span>
                                     <span class="action-slot action-slot--push">
                                         {#if !branch.remote && branch.worktreePath}
-                                            <button
-                                                type="button"
-                                                class="btn btn--ghost btn--sm"
-                                                use:tooltip={branch.upstream
+                                            <Tooltip
+                                                text={branch.upstream
                                                     ? branch.upstreamGone
                                                         ? `The upstream ${branch.upstream} was deleted; pushing recreates it on ${branchRemote(branch)}`
                                                         : `Push ${branch.name} to ${branchRemote(branch)}`
                                                     : `Publish ${branch.name} to ${branchRemote(branch)}`}
-                                                onclick={() => openSync('push', branch)}
                                             >
-                                                {branch.upstream ? 'push' : 'publish'}
-                                            </button>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    onclick={() => openSync('push', branch)}
+                                                >
+                                                    {branch.upstream ? 'push' : 'publish'}
+                                                </Button>
+                                            </Tooltip>
                                         {/if}
                                     </span>
                                     <span class="action-slot action-slot--compare">
-                                        <button
-                                            type="button"
-                                            class="btn btn--ghost btn--sm"
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
                                             onclick={() => onSelectCompareRefs(mainBranch, branch.name)}
                                         >
                                             compare
-                                        </button>
+                                        </Button>
                                     </span>
                                     <span class="action-slot action-slot--base">
-                                        <button
-                                            type="button"
-                                            class="btn btn--ghost btn--sm"
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
                                             onclick={() => onSelectCompareRefs(branch.name, compareHead || branch.name)}
                                         >
                                             as base
-                                        </button>
+                                        </Button>
                                     </span>
                                     <span class="action-slot action-slot--merge">
                                         {#if !branch.remote && !branch.main}
-                                            <button
-                                                type="button"
-                                                class="btn btn--ghost btn--sm"
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
                                                 onclick={() => openSquash(branch.name)}
                                             >
                                                 merge
-                                            </button>
+                                            </Button>
                                         {/if}
                                     </span>
                                     <span class="action-slot action-slot--pr">
                                         {#if prLink}
                                             <a
-                                                class="icon-btn icon-btn--inline"
+                                                class="pr-link"
                                                 href={prLink.url}
                                                 target="_blank"
                                                 rel="noreferrer"
                                                 aria-label={`Open ${prLink.provider} ${prLink.shortLabel}`}
-                                                use:tooltip={`Open ${prLink.provider} ${prLink.shortLabel}`}
+                                                {@attach tooltipAttachment(() => (`Open ${prLink.provider} ${prLink.shortLabel}`))}
                                             >
                                                 <Icon name="pull-request" size={13} />
                                             </a>
@@ -1455,30 +1498,30 @@
                                     <span class="action-slot action-slot--delete">
                                         {#if !branch.remote && !branch.main}
                                             {#if branch.worktreePath}
-                                                <button
-                                                    type="button"
-                                                    class="icon-btn icon-btn--inline action-delete"
-                                                    aria-label={`Delete worktree and branch ${branch.name}`}
-                                                    use:tooltip={'Delete this worktree together with its local branch'}
-                                                    onclick={() => {
-                                                        worktreeDelete =
-                                                            inventory?.worktrees.find(
-                                                                item => item.path === branch.worktreePath
-                                                            ) ?? null;
-                                                    }}
-                                                >
-                                                    <Icon name="trash" size={13} />
-                                                </button>
+                                                <Tooltip text="Delete this worktree together with its local branch">
+                                                    <IconButton
+                                                        icon="trash"
+                                                        label={`Delete worktree and branch ${branch.name}`}
+                                                        variant="danger"
+                                                        size="sm"
+                                                        onclick={() => {
+                                                            worktreeDelete =
+                                                                inventory?.worktrees.find(
+                                                                    item => item.path === branch.worktreePath
+                                                                ) ?? null;
+                                                        }}
+                                                    />
+                                                </Tooltip>
                                             {:else}
-                                                <button
-                                                    type="button"
-                                                    class="icon-btn icon-btn--inline action-delete"
-                                                    aria-label={`Delete local branch ${branch.name}`}
-                                                    use:tooltip={'Delete this local branch'}
-                                                    onclick={() => (branchDelete = branch.name)}
-                                                >
-                                                    <Icon name="trash" size={13} />
-                                                </button>
+                                                <Tooltip text="Delete this local branch">
+                                                    <IconButton
+                                                        icon="trash"
+                                                        label={`Delete local branch ${branch.name}`}
+                                                        variant="danger"
+                                                        size="sm"
+                                                        onclick={() => (branchDelete = branch.name)}
+                                                    />
+                                                </Tooltip>
                                             {/if}
                                         {/if}
                                     </span>
@@ -1498,7 +1541,7 @@
                 {:else}
                     <div class="tag-cloud">
                         {#each inventory?.tags ?? [] as tag (tag)}
-                            <span class="tag-pill" use:tooltip={`Tag ${tag}`}>
+                            <span class="tag-pill" {@attach tooltipAttachment(() => (`Tag ${tag}`))}>
                                 <Icon name="tag" size={10} />
                                 <span class="mono tag-pill__name">{tag}</span>
                                 <button
@@ -1506,9 +1549,9 @@
                                     class="tag-push"
                                     disabled={!inventory?.remotes?.length}
                                     aria-label={`Push tag ${tag}`}
-                                    use:tooltip={(inventory?.remotes?.length ?? 0) === 0
+                                    {@attach tooltipAttachment(() => ((inventory?.remotes?.length ?? 0) === 0
                                         ? 'This repository has no remote'
-                                        : `Push ${tag} to the remote`}
+                                        : `Push ${tag} to the remote`))}
                                     onclick={() => void startTagPush(tag)}
                                 >
                                     <Icon name="push" size={11} />
@@ -1525,13 +1568,13 @@
                 </div>
                 <div class="worktree-list">
                     {#each inventory?.worktrees ?? [] as worktree (worktree.path)}
-                        {@const worktreeBranch = inventory?.branches.find(
+                        {const worktreeBranch = $derived(inventory?.branches.find(
                             branch => !branch.remote && branch.name === worktree.branch
-                        )}
-                        {@const worktreeMainAhead = worktreeBranch?.mainAhead ?? 0}
+                        ))}
+                        {const worktreeMainAhead = $derived(worktreeBranch?.mainAhead ?? 0)}
                         <div class="worktree-row">
                             <div class="worktree-row__main">
-                                <span class="mono truncate" use:tooltip={worktree.path}>{baseName(worktree.path)}</span>
+                                <span class="mono truncate" {@attach tooltipAttachment(() => (worktree.path))}>{baseName(worktree.path)}</span>
                                 <span class="mono faint truncate">{worktree.branch}</span>
                                 {#each worktreeFlags(worktree.path) as flag (flag)}
                                     <span class={`ref flag ${flag === 'dirty' ? 'ref--tag' : 'ref--remote'}`}>{flag}</span>
@@ -1539,13 +1582,13 @@
                             </div>
                             <div class="worktree-row__actions">
                                 <span class="action-slot action-slot--changes">
-                                    <button
-                                        type="button"
-                                        class="btn btn--ghost btn--sm"
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
                                         onclick={() => openChanges(worktree.path)}
                                     >
                                         changes
-                                    </button>
+                                    </Button>
                                 </span>
                                 <span class="action-slot action-slot--integrate">
                                     {#if hasMainBranch &&
@@ -1553,29 +1596,32 @@
                                         worktree.branch &&
                                         worktree.branch !== 'detached' &&
                                         worktree.branch !== mainBranch}
-                                        <button
-                                            type="button"
-                                            class="btn btn--ghost btn--sm"
-                                            disabled={worktreeMainAhead === 0}
-                                            aria-label={`Merge ${mainBranch} into ${worktree.branch}`}
-                                            use:tooltip={worktreeMainAhead === 0
+                                        <Tooltip
+                                            text={worktreeMainAhead === 0
                                                 ? `${mainBranch} has no new commits`
                                                 : `Merge ${mainBranch} into this worktree`}
-                                            onclick={() => openIntegrate(worktree.path)}
                                         >
-                                            from {mainBranch}
-                                        </button>
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                disabled={worktreeMainAhead === 0}
+                                                ariaLabel={`Merge ${mainBranch} into ${worktree.branch}`}
+                                                onclick={() => openIntegrate(worktree.path)}
+                                            >
+                                                from {mainBranch}
+                                            </Button>
+                                        </Tooltip>
                                     {/if}
                                 </span>
                                 <span class="action-slot action-slot--merge">
                                     {#if worktree.branch && worktree.branch !== 'detached' && worktree.path !== inventory?.project.mainWorktree}
-                                        <button
-                                            type="button"
-                                            class="btn btn--ghost btn--sm"
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
                                             onclick={() => openSquash(worktree.branch)}
                                         >
                                             merge
-                                        </button>
+                                        </Button>
                                     {/if}
                                 </span>
                             </div>
@@ -1774,10 +1820,10 @@
         max-width: none;
         margin: 0 auto;
         overflow: hidden;
-        background: var(--bg-elevated);
-        border: 1px solid var(--line);
-        border-radius: var(--radius);
-        box-shadow: var(--shadow-2);
+        background: var(--tr-bg-elevated);
+        border: 1px solid var(--tr-line);
+        border-radius: var(--tr-radius);
+        box-shadow: var(--tr-shadow-2);
     }
 
     .drawer-head {
@@ -1787,7 +1833,7 @@
         align-items: center;
         gap: 12px;
         padding: 15px 20px;
-        border-bottom: 1px solid var(--line);
+        border-bottom: 1px solid var(--tr-line);
     }
 
     .drawer-title {
@@ -1825,7 +1871,7 @@
         white-space: nowrap;
     }
 
-    .header-compare .field :global(.select) {
+    .header-compare .field :global(.tr-select) {
         flex: 1;
         min-width: 0;
     }
@@ -1848,7 +1894,7 @@
         gap: 6px;
         min-width: 0;
         margin: 2px 0 0;
-        color: var(--faint);
+        color: var(--tr-faint);
         font-size: 10.5px;
     }
 
@@ -1859,7 +1905,7 @@
 
     .drawer-sub__sep {
         flex: none;
-        color: var(--line-strong);
+        color: var(--tr-line-strong);
     }
 
     .drawer-sub__path {
@@ -1876,9 +1922,9 @@
         gap: 2px;
     }
 
-    .tabs .btn.active {
-        background: var(--accent-soft);
-        color: var(--accent);
+    .tabs :global(.tr-btn.active) {
+        background: var(--tr-accent-soft);
+        color: var(--tr-accent);
     }
 
     .history-body {
@@ -1899,8 +1945,8 @@
         gap: 12px;
         align-items: flex-end;
         padding: 12px 16px;
-        border-bottom: 1px solid var(--line);
-        background: var(--bg-elevated);
+        border-bottom: 1px solid var(--tr-line);
+        background: var(--tr-bg-elevated);
     }
 
     .changes-bar .field {
@@ -1924,7 +1970,7 @@
         padding: 8px 8px 20px;
         overflow-y: auto;
         scrollbar-gutter: stable;
-        border-right: 1px solid var(--line);
+        border-right: 1px solid var(--tr-line);
     }
 
     /* Keep the header height identical in the compact rail, so selecting a
@@ -1975,9 +2021,7 @@
     }
 
     .load-more {
-        width: 100%;
         margin-top: 8px;
-        justify-content: center;
     }
 
     .detail-pane {
@@ -2009,7 +2053,7 @@
         padding: 16px 16px 32px;
         overflow-y: auto;
         scrollbar-gutter: stable;
-        border-right: 1px solid var(--line);
+        border-right: 1px solid var(--tr-line);
     }
 
     .commit-diff {
@@ -2021,11 +2065,36 @@
         overflow: hidden;
     }
 
+    .diff-selectable {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-height: 0;
+    }
+
     .diff-truncated {
+        display: inline-flex;
         flex: none;
+        align-items: center;
+    }
+
+    .diff-truncated :global(.tr-chip),
+    .chip-wrap :global(.tr-chip) {
+        display: inline-flex;
+        gap: 5px;
+        align-items: center;
+    }
+
+    .diff-truncated :global(.tr-chip) {
         height: 18px;
         padding: 0 7px;
         font-size: 9px;
+    }
+
+    .chip-wrap {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
     }
 
     .diff-bar {
@@ -2036,6 +2105,33 @@
         align-items: center;
         margin-bottom: 8px;
         font-size: 10.5px;
+    }
+
+    .icon-toggle {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        padding: 0;
+        border: 0;
+        border-radius: var(--tr-radius-sm);
+        background: transparent;
+        color: var(--tr-muted);
+        transition:
+            background 0.14s var(--tr-ease),
+            color 0.14s var(--tr-ease);
+    }
+
+    .icon-toggle:hover {
+        background: var(--tr-bg-hover);
+        color: var(--tr-ink);
+    }
+
+    .icon-toggle:focus-visible {
+        outline: 2px solid var(--tr-accent);
+        outline-offset: 2px;
     }
 
     .chevron-toggle {
@@ -2051,11 +2147,11 @@
         margin: 0 0 12px;
         padding: 8px 10px;
         overflow-x: auto;
-        border: 1px solid var(--line);
-        border-radius: var(--radius-sm);
-        background: var(--bg);
-        color: var(--ink-2);
-        font-family: var(--font-mono);
+        border: 1px solid var(--tr-line);
+        border-radius: var(--tr-radius-sm);
+        background: var(--tr-bg);
+        color: var(--tr-ink-2);
+        font-family: var(--tr-font-mono);
         font-size: 11px;
         line-height: 1.5;
         white-space: pre-wrap;
@@ -2070,6 +2166,7 @@
     }
 
     .detail-deselect {
+        display: inline-flex;
         margin-left: auto;
     }
 
@@ -2098,8 +2195,8 @@
     }
 
     .kind {
-        color: var(--info);
-        font-family: var(--font-mono);
+        color: var(--tr-info);
+        font-family: var(--tr-font-mono);
         font-size: 9.5px;
         text-transform: uppercase;
         letter-spacing: 0.04em;
@@ -2114,36 +2211,26 @@
 
     .sig-chip {
         display: inline-flex;
-        gap: 4px;
         align-items: center;
-        padding: 0 6px;
-        border-radius: var(--radius-pill);
-        font-size: 9.5px;
-        font-weight: 600;
         white-space: nowrap;
     }
 
-    .sig-chip--ok {
-        background: var(--success-soft);
-        color: var(--success);
-    }
-
-    .sig-chip--warn {
-        background: var(--warning-soft);
-        color: var(--warning);
-    }
-
-    .sig-chip--bad {
-        background: var(--danger-soft);
-        color: var(--danger);
+    .sig-chip :global(.tr-chip) {
+        display: inline-flex;
+        gap: 4px;
+        align-items: center;
+        height: 18px;
+        padding: 0 6px;
+        font-size: 9.5px;
+        font-weight: 600;
     }
 
     .detail-files {
         display: flex;
         flex-direction: column;
         margin: 12px 0 0;
-        border: 1px solid var(--line);
-        border-radius: var(--radius-sm);
+        border: 1px solid var(--tr-line);
+        border-radius: var(--tr-radius-sm);
         overflow: hidden;
     }
 
@@ -2161,11 +2248,11 @@
         max-width: 100%;
         height: 22px;
         padding: 0 3px 0 8px;
-        background: var(--warning-soft);
-        color: var(--warning);
-        border: 1px solid var(--line);
-        border-radius: var(--radius-pill);
-        font-family: var(--font-mono);
+        background: var(--tr-warning-soft);
+        color: var(--tr-warning);
+        border: 1px solid var(--tr-line);
+        border-radius: var(--tr-radius-pill);
+        font-family: var(--tr-font-mono);
         font-size: 10px;
         font-weight: 600;
     }
@@ -2190,8 +2277,8 @@
     }
 
     .tag-chip__delete:hover {
-        background: var(--warning);
-        color: var(--bg-elevated);
+        background: var(--tr-warning);
+        color: var(--tr-bg-elevated);
     }
 
     .detail-filter-empty {
@@ -2206,7 +2293,7 @@
         min-width: 0;
         padding: 4px 8px;
         border: 0;
-        border-bottom: 1px solid var(--line);
+        border-bottom: 1px solid var(--tr-line);
         background: transparent;
         color: inherit;
         font-size: 12px;
@@ -2218,36 +2305,40 @@
     }
 
     .detail-file:hover {
-        background: var(--bg-hover);
+        background: var(--tr-bg-hover);
+    }
+
+    .detail-file:focus-visible {
+        outline-offset: -2px;
     }
 
     .detail-file.active {
-        background: var(--bg-active);
-        box-shadow: inset 2px 0 var(--accent);
+        background: var(--tr-bg-active);
+        box-shadow: inset 2px 0 var(--tr-accent);
     }
 
     .file-status {
         width: 18px;
         flex: none;
-        font-family: var(--font-mono);
+        font-family: var(--tr-font-mono);
         font-size: 9.5px;
         font-weight: 650;
     }
 
     .file-status--A {
-        color: var(--success);
+        color: var(--tr-success);
     }
 
     .file-status--M {
-        color: var(--accent);
+        color: var(--tr-accent);
     }
 
     .file-status--D {
-        color: var(--danger);
+        color: var(--tr-danger);
     }
 
     .file-status--R {
-        color: var(--info);
+        color: var(--tr-info);
     }
 
     .branches-body {
@@ -2267,7 +2358,7 @@
     }
 
     .field-label {
-        color: var(--faint);
+        color: var(--tr-faint);
         font-size: 9.5px;
         text-transform: uppercase;
         letter-spacing: 0.05em;
@@ -2281,8 +2372,8 @@
     .worktree-list {
         display: flex;
         flex-direction: column;
-        border: 1px solid var(--line);
-        border-radius: var(--radius-sm);
+        border: 1px solid var(--tr-line);
+        border-radius: var(--tr-radius-sm);
         overflow: hidden;
     }
 
@@ -2292,7 +2383,7 @@
         gap: 8px;
         align-items: center;
         padding: 5px 8px;
-        border-bottom: 1px solid var(--line);
+        border-bottom: 1px solid var(--tr-line);
     }
 
     .branch-row:last-child,
@@ -2314,10 +2405,10 @@
         min-width: 0;
         max-width: 100%;
         padding: 1px 2px 1px 7px;
-        border-radius: var(--radius-pill);
-        background: var(--warning-soft);
-        color: var(--warning);
-        font-family: var(--font-mono);
+        border-radius: var(--tr-radius-pill);
+        background: var(--tr-warning-soft);
+        color: var(--tr-warning);
+        font-family: var(--tr-font-mono);
         font-size: 9.5px;
         font-weight: 600;
     }
@@ -2341,14 +2432,14 @@
         border: 0;
         border-radius: 50%;
         background: transparent;
-        color: var(--warning);
+        color: var(--tr-warning);
         cursor: pointer;
         opacity: 0.75;
     }
 
     .tag-push:hover:not(:disabled) {
-        background: var(--bg-hover);
-        color: var(--accent);
+        background: var(--tr-bg-hover);
+        color: var(--tr-accent);
         opacity: 1;
     }
 
@@ -2358,16 +2449,16 @@
     }
 
     .branch-row:hover {
-        background: var(--bg-hover);
+        background: var(--tr-bg-hover);
     }
 
     .branch-row.active {
-        background: var(--bg-active);
+        background: var(--tr-bg-active);
     }
 
     .branch-row.focused {
-        background: var(--accent-soft);
-        box-shadow: inset 2px 0 var(--accent);
+        background: var(--tr-accent-soft);
+        box-shadow: inset 2px 0 var(--tr-accent);
     }
 
     .branch-row__main,
@@ -2429,8 +2520,28 @@
         margin-left: 8px;
     }
 
-    .action-delete:hover {
-        color: var(--danger);
+    .pr-link {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        border-radius: var(--tr-radius-sm);
+        color: var(--tr-muted);
+        transition:
+            background 0.14s var(--tr-ease),
+            color 0.14s var(--tr-ease);
+    }
+
+    .pr-link:hover {
+        background: var(--tr-bg-hover);
+        color: var(--tr-ink);
+    }
+
+    .pr-link:focus-visible {
+        outline: 2px solid var(--tr-accent);
+        outline-offset: 2px;
     }
 
     .action-slot--compare {
@@ -2448,11 +2559,10 @@
     }
 
     .branch-upstream--gone {
-        color: var(--warning);
+        color: var(--tr-warning);
     }
 
-    .branch-gone {
-        flex: none;
+    .branch-gone :global(.tr-chip) {
         height: 18px;
         padding: 0 7px;
         font-size: 9px;
@@ -2464,39 +2574,41 @@
     }
 
     .branch-sync {
-        font-size: 10px;
+        display: inline-flex;
+        flex: none;
+        gap: 4px;
+        align-items: center;
     }
 
-    .sync-ahead {
-        color: var(--warning);
-    }
-
-    .sync-behind {
-        color: var(--info);
+    .branch-sync :global(.tr-chip) {
+        height: 16px;
+        padding: 0 5px;
+        font-size: 9px;
+        font-weight: 600;
     }
 
     .ref {
         padding: 0 6px;
-        border-radius: var(--radius-pill);
-        font-family: var(--font-mono);
+        border-radius: var(--tr-radius-pill);
+        font-family: var(--tr-font-mono);
         font-size: 9.5px;
         font-weight: 600;
         white-space: nowrap;
     }
 
     .ref--local {
-        background: var(--accent-soft);
-        color: var(--accent);
+        background: var(--tr-accent-soft);
+        color: var(--tr-accent);
     }
 
     .ref--remote {
-        background: var(--info-soft);
-        color: var(--info);
+        background: var(--tr-info-soft);
+        color: var(--tr-info);
     }
 
     .ref--head {
-        background: var(--success-soft);
-        color: var(--success);
+        background: var(--tr-success-soft);
+        color: var(--tr-success);
     }
 
     .flag {
@@ -2529,7 +2641,7 @@
         .drawer {
             inset: 6px;
             max-width: none;
-            border-radius: var(--radius-sm);
+            border-radius: var(--tr-radius-sm);
         }
 
         .history-body {
@@ -2539,7 +2651,7 @@
 
         .graph-pane {
             border-right: 0;
-            border-bottom: 1px solid var(--line);
+            border-bottom: 1px solid var(--tr-line);
         }
 
         .branch-row,
@@ -2564,7 +2676,7 @@
         .commit-side {
             max-height: 40vh;
             border-right: 0;
-            border-bottom: 1px solid var(--line);
+            border-bottom: 1px solid var(--tr-line);
         }
     }
 </style>

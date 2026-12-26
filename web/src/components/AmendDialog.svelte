@@ -1,5 +1,5 @@
 <script lang="ts">
-    import Modal from './ui/Modal.svelte';
+    import { Alert, Button, Checkbox, Chip, Dialog, Textarea } from 'tool-roll';
     import { amendCommit, fetchAmendPreview } from '../lib/git';
     import type { GitAmendPreview, GitOperation } from '../lib/git';
 
@@ -106,7 +106,7 @@
     });
 </script>
 
-<Modal
+<Dialog
     open={true}
     title="Amend last commit"
     description={preview
@@ -119,62 +119,59 @@
         {#if loading}
             <p class="muted">Reading the current tip…</p>
         {:else if error}
-            <p class="notice notice--error">{error}</p>
+            <Alert tone="danger">{error}</Alert>
         {:else if preview}
             <div class="summary">
-                <span class="chip chip--accent">{preview.branch}</span>
-                <span class="chip mono">tip {preview.head.slice(0, 8)}</span>
+                <Chip tone="accent">{preview.branch}</Chip>
+                <Chip mono>tip {preview.head.slice(0, 8)}</Chip>
                 {#if preview.parent}
-                    <span class="chip mono">parent {preview.parent.slice(0, 8)}</span>
+                    <Chip mono>parent {preview.parent.slice(0, 8)}</Chip>
                 {/if}
-                <span class="chip">{preview.staged} staged</span>
+                <Chip>{preview.staged} staged</Chip>
                 {#if preview.published}
-                    <span class="chip chip--warn">published</span>
+                    <Chip tone="warning">published</Chip>
                 {/if}
             </div>
 
-            <p class="muted subject">Current subject: {preview.subject || '(empty message)'}</p>
+            <p class="muted subject tr-selectable">Current subject: {preview.subject || '(empty message)'}</p>
             {#if headChanged}
-                <p class="notice notice--error">
+                <Alert tone="danger">
                     This commit is no longer the branch tip. The preview shows
                     <span class="mono">{preview.head.slice(0, 8)}</span>; reload the History and try
                     again.
-                </p>
+                </Alert>
             {/if}
 
-            <p class="notice notice--warn">
+            <Alert tone="warning">
                 Amending rewrites the last commit. Its hash changes and the old commit stays
                 recoverable only through Git's reflog until it is pruned.
-            </p>
+            </Alert>
             {#if preview.published}
-                <div class="notice notice--warn published">
-                    <p>
-                        This commit already exists on the upstream branch. Rewriting it changes local
-                        history only; a later push will not be a fast-forward.
-                    </p>
-                    <label class="checkbox">
-                        <input type="checkbox" bind:checked={allowPublished} disabled={busy} />
-                        Rewrite the published commit
-                    </label>
+                <div class="published">
+                    <Alert tone="warning">
+                        <p>
+                            This commit already exists on the upstream branch. Rewriting it changes local
+                            history only; a later push will not be a fast-forward.
+                        </p>
+                        <Checkbox bind:checked={allowPublished} disabled={busy}>
+                            Rewrite the published commit
+                        </Checkbox>
+                    </Alert>
                 </div>
             {/if}
             {#if preview.unstaged > 0}
-                <p class="notice notice--warn">
+                <Alert tone="warning">
                     {preview.unstaged} tracked
                     {preview.unstaged === 1 ? 'file has' : 'files have'} unstaged changes. They stay
                     in the worktree and are not part of the amended commit.
-                </p>
+                </Alert>
             {/if}
 
-            <label class="checkbox sign-option">
-                <input
-                    type="checkbox"
-                    bind:checked={sign}
-                    onchange={() => (signTouched = true)}
-                    disabled={busy}
-                />
-                <span>Sign the rewritten commit (GPG or SSH)</span>
-            </label>
+            <span class="sign-option" onchange={() => (signTouched = true)}>
+                <Checkbox bind:checked={sign} disabled={busy}>
+                    Sign the rewritten commit (GPG or SSH)
+                </Checkbox>
+            </span>
             {#if preview.signed}
                 <p class="muted sign-hint">The current commit is already signed.</p>
             {:else if !preview.signingConfigured}
@@ -192,34 +189,33 @@
 
             <label class="field">
                 <span class="field-label">Commit message</span>
-                <textarea
-                    class="input message"
-                    rows="6"
+                <Textarea
+                    class="message"
+                    rows={6}
                     bind:value={message}
                     oninput={() => (messageTouched = true)}
                     disabled={busy}
                     placeholder="Describe the amended commit"
-                ></textarea>
+                    mono
+                />
             </label>
         {/if}
 
         {#if operationOutput}
-            <p class="muted mono operation-output">{operationOutput}</p>
+            <p class="muted mono operation-output tr-selectable">{operationOutput}</p>
         {/if}
         {#if operationError}
-            <p class="notice notice--error operation-error">{operationError}</p>
+            <div class="operation-error"><Alert tone="danger">{operationError}</Alert></div>
         {/if}
 
         <div class="actions">
-            <button type="button" class="btn btn--ghost btn--sm" onclick={close} disabled={busy}>
-                Cancel
-            </button>
-            <button type="button" class="btn btn--danger btn--sm" onclick={submit} disabled={!canAmend}>
+            <Button variant="ghost" size="sm" onclick={close} disabled={busy}>Cancel</Button>
+            <Button variant="danger" size="sm" onclick={submit} disabled={!canAmend}>
                 {busy ? 'Amending…' : 'Amend commit'}
-            </button>
+            </Button>
         </div>
     </div>
-</Modal>
+</Dialog>
 
 <style>
     .amend-body {
@@ -243,13 +239,6 @@
         margin: 0 0 6px;
     }
 
-    .checkbox {
-        display: flex;
-        gap: 6px;
-        align-items: center;
-        font-size: 11.5px;
-    }
-
     .sign-option {
         font-weight: 600;
     }
@@ -266,16 +255,14 @@
     }
 
     .field-label {
-        color: var(--faint);
+        color: var(--tr-faint);
         font-size: 9.5px;
         text-transform: uppercase;
         letter-spacing: 0.05em;
     }
 
-    .message {
+    .amend-body :global(.message) {
         min-height: 140px;
-        resize: vertical;
-        font-family: var(--font-mono);
         font-size: 11.5px;
         line-height: 1.45;
     }
@@ -286,8 +273,7 @@
         white-space: pre-wrap;
     }
 
-    .operation-error {
-        margin: 0;
+    .operation-error :global(.tr-alert__text) {
         white-space: pre-wrap;
     }
 

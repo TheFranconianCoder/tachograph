@@ -1,7 +1,7 @@
 <script lang="ts">
     import { relativeTime } from '../lib/format';
     import { signatureInfo } from '../lib/signature';
-    import { tooltip } from '../lib/tooltip.svelte';
+    import { tooltipAttachment } from '../lib/tooltip.svelte';
     import Icon from './ui/Icon.svelte';
     import type { GraphCommit } from '../lib/git';
 
@@ -168,25 +168,20 @@
 
 <div class="graph" role="list">
     {#each commits as commit, index (commit.hash)}
-        {@const sig = signatureInfo(commit.signature, commit.signer)}
-        {@const side = markSide(commit.hash)}
+        {const sig = $derived(signatureInfo(commit.signature, commit.signer))}
+        {const side = $derived(markSide(commit.hash))}
         <div class="graph-item" role="listitem">
             <div
-                class="graph-row"
-                class:graph-row--compact={compact}
-                class:active={selectedHash === commit.hash}
-                class:selected={selecting && selectedSet.has(commit.hash)}
-                class:marked={side === 'head'}
-                class:labeled={side !== null}
+                class={["graph-row", (compact) && "graph-row--compact", (selectedHash === commit.hash) && "active", (selecting && selectedSet.has(commit.hash)) && "selected", (side === 'head') && "marked", (side !== null) && "labeled"]}
                 role="button"
                 tabindex="0"
-                use:tooltip={`${commit.hash}\n${commit.author} · ${relativeTime(commit.time, now)}`}
+                {@attach tooltipAttachment(() => (`${commit.hash}\n${commit.author} · ${relativeTime(commit.time, now)}`))}
                 aria-pressed={selecting ? selectedSet.has(commit.hash) : undefined}
                 onclick={(event) => rowClick(event, commit.hash)}
                 onkeydown={(event) => rowKeydown(event, commit.hash)}
             >
                 {#if selecting}
-                    <span class="pick" class:checked={selectedSet.has(commit.hash)} aria-hidden="true">
+                    <span class={["pick", (selectedSet.has(commit.hash)) && "checked"]} aria-hidden="true">
                         {#if selectedSet.has(commit.hash)}
                             <Icon name="check" size={10} />
                         {/if}
@@ -208,8 +203,7 @@
                         {/each}
                     </svg>
                     <span
-                        class={`rail-dot lane-${commit.lane % 6}`}
-                        class:merge={(commit.parents ?? []).length > 1}
+                        class={[`rail-dot lane-${commit.lane % 6}`, ((commit.parents ?? []).length > 1) && "merge"]}
                         style={`left:${laneX(commit.lane)}px`}
                     ></span>
                 </span>
@@ -221,7 +215,7 @@
                                 class={`sig sig--${sig.tone}`}
                                 role="img"
                                 aria-label={sig.title}
-                                use:tooltip={sig.title}
+                                {@attach tooltipAttachment(() => (sig.title))}
                             >
                                 <Icon name="signature" size={12} />
                             </span>
@@ -231,7 +225,7 @@
                                 <button
                                     type="button"
                                     class={`${refClass(ref)} ref--link`}
-                                    use:tooltip={`Show ${ref} in Branches`}
+                                    {@attach tooltipAttachment(() => (`Show ${ref} in Branches`))}
                                     onclick={(event) => {
                                         event.stopPropagation();
                                         onBranchSelect?.(ref);
@@ -277,26 +271,26 @@
         min-height: 50px;
         padding: 0 6px;
         border: 0;
-        border-radius: var(--radius-sm);
+        border-radius: var(--tr-radius-sm);
         background: transparent;
-        color: var(--ink);
+        color: var(--tr-ink);
         text-align: left;
         cursor: pointer;
-        transition: background 0.12s var(--ease);
+        transition: background 0.12s var(--tr-ease);
     }
 
     .graph-row:hover {
-        background: var(--bg-hover);
+        background: var(--tr-bg-hover);
     }
 
     .graph-row:focus-visible {
-        outline: 2px solid var(--accent);
+        outline: 2px solid var(--tr-accent);
         outline-offset: -2px;
     }
 
     .graph-row.active {
-        background: var(--bg-active);
-        box-shadow: inset 2px 0 var(--accent);
+        background: var(--tr-bg-active);
+        box-shadow: inset 2px 0 var(--tr-accent);
     }
 
     /* Compact keeps the same row structure and height as the expanded graph;
@@ -317,13 +311,13 @@
     }
 
     .graph-row.selected {
-        background: var(--accent-soft);
-        box-shadow: inset 2px 0 var(--accent);
+        background: var(--tr-accent-soft);
+        box-shadow: inset 2px 0 var(--tr-accent);
     }
 
     .graph-row.marked {
-        background: var(--info-soft);
-        box-shadow: inset 2px 0 var(--info);
+        background: var(--tr-info-soft);
+        box-shadow: inset 2px 0 var(--tr-info);
     }
 
     /* The BASE/HEAD label is an overlay: it must never widen the row or wrap
@@ -333,10 +327,10 @@
         top: 4px;
         right: 6px;
         padding: 0 5px;
-        border-radius: var(--radius-pill);
-        background: var(--accent-soft);
-        color: var(--accent);
-        font-family: var(--font-mono);
+        border-radius: var(--tr-radius-pill);
+        background: var(--tr-accent-soft);
+        color: var(--tr-accent);
+        font-family: var(--tr-font-mono);
         font-size: 9px;
         font-weight: 650;
         letter-spacing: 0.02em;
@@ -346,8 +340,8 @@
     }
 
     .mark--head {
-        background: var(--info-soft);
-        color: var(--info);
+        background: var(--tr-info-soft);
+        color: var(--tr-info);
     }
 
     .graph-row.labeled .graph-row__time {
@@ -367,16 +361,16 @@
         width: 15px;
         height: 15px;
         margin-top: 7px;
-        border: 1px solid var(--line-strong);
+        border: 1px solid var(--tr-line-strong);
         border-radius: 4px;
-        background: var(--bg-elevated);
-        color: var(--accent);
+        background: var(--tr-bg-elevated);
+        color: var(--tr-accent);
     }
 
     .pick.checked {
-        border-color: var(--accent);
-        background: var(--accent);
-        color: var(--bg-elevated);
+        border-color: var(--tr-accent);
+        background: var(--tr-accent);
+        color: var(--tr-bg-elevated);
     }
 
     .rail {
@@ -396,11 +390,14 @@
 
     .rail-edge {
         fill: none;
-        stroke: currentColor;
+        /* Rows are separate SVGs, so neighbouring vertical edges overlap at
+           fractional row boundaries. An opaque colour blended against the
+           panel keeps that overlap and the round caps seamless; translucent
+           strokes double-composite into a brighter bump or hairline gap. */
+        stroke: color-mix(in srgb, currentColor 72%, var(--tr-bg-elevated));
         stroke-width: 2;
         stroke-linecap: round;
         stroke-linejoin: round;
-        opacity: 0.72;
     }
 
     .rail-dot {
@@ -410,7 +407,7 @@
         height: 9px;
         border-radius: 50%;
         background: currentColor;
-        box-shadow: 0 0 0 2px var(--bg-elevated);
+        box-shadow: 0 0 0 2px var(--tr-bg-elevated);
         transform: translate(-50%, -50%);
     }
 
@@ -418,32 +415,32 @@
         width: 11px;
         height: 11px;
         box-shadow:
-            0 0 0 2px var(--bg-elevated),
-            inset 0 0 0 2px var(--bg-elevated);
+            0 0 0 2px var(--tr-bg-elevated),
+            inset 0 0 0 2px var(--tr-bg-elevated);
     }
 
     .lane-0 {
-        color: var(--accent);
+        color: var(--tr-accent);
     }
 
     .lane-1 {
-        color: var(--info);
+        color: var(--tr-info);
     }
 
     .lane-2 {
-        color: var(--success);
+        color: var(--tr-success);
     }
 
     .lane-3 {
-        color: var(--ansi-magenta);
+        color: var(--tr-syn-tag);
     }
 
     .lane-4 {
-        color: var(--warning);
+        color: var(--tr-warning);
     }
 
     .lane-5 {
-        color: var(--ansi-cyan);
+        color: var(--tr-syn-type);
     }
 
     .graph-row__body {
@@ -482,9 +479,9 @@
         align-items: center;
         padding: 0 5px;
         border: 0;
-        border-radius: var(--radius-pill);
+        border-radius: var(--tr-radius-pill);
         background: transparent;
-        font-family: var(--font-mono);
+        font-family: var(--tr-font-mono);
         font-size: 9px;
         font-weight: 600;
         letter-spacing: 0.02em;
@@ -500,7 +497,7 @@
     }
 
     .ref--link:focus-visible {
-        outline: 2px solid var(--accent);
+        outline: 2px solid var(--tr-accent);
         outline-offset: 1px;
     }
 
@@ -511,34 +508,34 @@
     }
 
     .sig--ok {
-        color: var(--success);
+        color: var(--tr-success);
     }
 
     .sig--warn {
-        color: var(--warning);
+        color: var(--tr-warning);
     }
 
     .sig--bad {
-        color: var(--danger);
+        color: var(--tr-danger);
     }
 
     .ref--local {
-        background: var(--accent-soft);
-        color: var(--accent);
+        background: var(--tr-accent-soft);
+        color: var(--tr-accent);
     }
 
     .ref--remote {
-        background: var(--info-soft);
-        color: var(--info);
+        background: var(--tr-info-soft);
+        color: var(--tr-info);
     }
 
     .ref--tag {
-        background: var(--warning-soft);
-        color: var(--warning);
+        background: var(--tr-warning-soft);
+        color: var(--tr-warning);
     }
 
     .ref--head {
-        background: var(--success-soft);
-        color: var(--success);
+        background: var(--tr-success-soft);
+        color: var(--tr-success);
     }
 </style>

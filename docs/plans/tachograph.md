@@ -332,7 +332,7 @@ detection and project-repository isolation.
 - `watcher.engine` (`auto` / `watchexec` / `poll`) and `watcher.watchexecPath`; mise installations
   are discovered when the binary is not on PATH.
 - Per-worktree watcher state `watching` / `polling` / `idle` / `paused` / `error`; the UI shows the
-  engine and the current poll interval.
+  engine and a status-aware Tool Roll tooltip on the row state (watcher mode or poll interval).
 - Persist discovered state in SQLite only if re-scanning becomes a bottleneck.
 
 ### M4b — Timeline (done)
@@ -368,14 +368,16 @@ detection and project-repository isolation.
 - The topbar and the status card show the connection state (`connecting`, `live`, `reconnecting`,
   `offline`).
 
-### M4f — Thought Keeper UI system (done)
+### M4f — UI system (done; now Tool Roll)
 
 - Token palette for light, dark and auto (warm paper / graphite), semantic state colours and one
-  functional accent; the theme toggle lives in the topbar and persists in localStorage.
+  functional accent; the theme toggle lives in the topbar and persists in localStorage. The palette
+  and controls now come from the shared Tool Roll library (ADR 0008).
 - Shared element system: buttons, icon buttons, inputs, chips, panels, rows, empty states, notices,
   a fixed-column activity table and lamps for the lifecycle/watcher state.
-- `App.svelte` is split into `Topbar`, `StatusCard`, `RootsCard`, `ProjectPanel`, `WorktreeRow`,
-  `ActivityTable` and small UI primitives (`Icon`, `Lamp`, `EmptyState`).
+- `App.svelte` hosts the Tool Roll `AppLayout` shell (no sidebar; topbar brand/settings/theme and
+  connection chip profile) around `StatusCard`, `RootsCard`, `ProjectPanel`, `WorktreeRow` and the
+  `SettingsDialog`; small UI adapters (`Icon`, `Lamp`, `Select`, `PathFilter`) delegate to Tool Roll.
 - The project header is the main worktree row (branch, snapshot age, timeline, lifecycle, recorder
   state); only linked worktrees follow as separate rows, so the main directory is not repeated.
 - Custom tooltips replace native `title` hints: one shared fixed layer with an inverted surface,

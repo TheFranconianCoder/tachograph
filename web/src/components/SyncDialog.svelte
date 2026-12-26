@@ -1,5 +1,5 @@
 <script lang="ts">
-    import Modal from './ui/Modal.svelte';
+    import { Alert, Button, Chip, Dialog } from 'tool-roll';
     import { pullBranch, pushBranch } from '../lib/git';
     import type { GitBranch, GitOperation } from '../lib/git';
 
@@ -80,7 +80,7 @@
     });
 </script>
 
-<Modal
+<Dialog
     open={true}
     title={kind === 'pull' ? 'Pull branch' : publish ? 'Publish branch' : 'Push branch'}
     description={kind === 'pull'
@@ -91,20 +91,20 @@
 >
     <div class="sync-body">
         <div class="summary">
-            <span class="chip chip--accent">{branch.name}</span>
+            <Chip tone="accent">{branch.name}</Chip>
             {#if kind === 'pull' && branch.upstream}
-                <span class="chip mono">← {branch.upstream}</span>
+                <Chip mono>← {branch.upstream}</Chip>
             {:else if kind === 'push'}
-                <span class="chip mono">→ {remoteName}</span>
+                <Chip mono>→ {remoteName}</Chip>
             {/if}
             {#if kind === 'pull' && behind > 0}
-                <span class="chip chip--warn">↓{behind}</span>
+                <Chip tone="warning">↓{behind}</Chip>
             {/if}
             {#if kind === 'push' && ahead > 0}
-                <span class="chip chip--warn">↑{ahead}</span>
+                <Chip tone="warning">↑{ahead}</Chip>
             {/if}
             {#if publish}
-                <span class="chip">new upstream</span>
+                <Chip>new upstream</Chip>
             {/if}
         </div>
 
@@ -117,15 +117,15 @@
                 A checkpoint snapshot is taken before the pull when the worktree has something to record.
             </p>
             {#if !branch.upstream}
-                <p class="notice notice--warn">
+                <Alert tone="warning">
                     This branch has no upstream yet. Publish it first, then pull.
-                </p>
+                </Alert>
             {/if}
             {#if pullBlocked}
-                <p class="notice notice--warn">
+                <Alert tone="warning">
                     The worktree has staged or unstaged tracked changes. Pull is rejected until they
                     are committed or stashed in a terminal. Untracked files do not block a pull.
-                </p>
+                </Alert>
             {/if}
         {:else}
             <p class="muted note">
@@ -138,9 +138,9 @@
                 </p>
             {/if}
             {#if dirty}
-                <p class="notice notice--warn">
+                <Alert tone="warning">
                     The worktree has uncommitted changes. Only commits are pushed; the changes stay local.
-                </p>
+                </Alert>
             {/if}
             {#if ahead === 0 && behind === 0}
                 <p class="muted note">
@@ -151,17 +151,15 @@
         {/if}
 
         {#if output}
-            <p class="muted mono operation-output">{output}</p>
+            <p class="muted mono operation-output tr-selectable">{output}</p>
         {/if}
         {#if error}
-            <p class="notice notice--error operation-error">{error}</p>
+            <div class="operation-error"><Alert tone="danger">{error}</Alert></div>
         {/if}
 
         <div class="actions">
-            <button type="button" class="btn btn--ghost btn--sm" onclick={close} disabled={busy}>
-                Cancel
-            </button>
-            <button type="button" class="btn btn--primary btn--sm" onclick={submit} disabled={!canRun}>
+            <Button variant="ghost" size="sm" onclick={close} disabled={busy}>Cancel</Button>
+            <Button variant="primary" size="sm" onclick={submit} disabled={!canRun}>
                 {#if busy}
                     Working…
                 {:else if kind === 'pull'}
@@ -171,10 +169,10 @@
                 {:else}
                     Push
                 {/if}
-            </button>
+            </Button>
         </div>
     </div>
-</Modal>
+</Dialog>
 
 <style>
     .sync-body {
@@ -201,8 +199,7 @@
         white-space: pre-wrap;
     }
 
-    .operation-error {
-        margin: 0;
+    .operation-error :global(.tr-alert__text) {
         white-space: pre-wrap;
     }
 

@@ -1,6 +1,5 @@
 <script lang="ts">
-    import Modal from './ui/Modal.svelte';
-    import Icon from './ui/Icon.svelte';
+    import { Alert, Button, Dialog } from 'tool-roll';
     import { fetchPushAllPreview, pushAllWorktrees } from '../lib/git';
     import type { GitOperation, GitPushAllPreview, GitPushCandidate } from '../lib/git';
     import { baseName } from '../lib/format';
@@ -104,7 +103,7 @@
     });
 </script>
 
-<Modal
+<Dialog
     open={true}
     title="Push all clean worktrees"
     description="Choose the branches to push"
@@ -136,7 +135,7 @@
             {:else}
                 <ul class="candidate-list">
                     {#each preview.worktrees as item (item.path)}
-                        <li class:blocked={!item.eligible} class="candidate">
+                        <li  class={["candidate", (!item.eligible) && "blocked"]}>
                             <label class="candidate__choice">
                                 <input
                                     type="checkbox"
@@ -178,33 +177,31 @@
             {/if}
 
             {#if eligible.length === 0}
-                <p class="notice notice--warn">
+                <Alert tone="warning">
                     No clean worktree can be pushed. Commit or stash the changes first.
-                </p>
+                </Alert>
             {/if}
         {/if}
 
         {#if output}
-            <pre class="mono operation-output">{output}</pre>
+            <pre class="mono operation-output tr-selectable">{output}</pre>
         {/if}
         {#if error}
-            <p class="notice notice--error operation-error">{error}</p>
+            <div class="operation-error"><Alert tone="danger">{error}</Alert></div>
         {/if}
 
         <div class="actions">
-            <button type="button" class="btn btn--ghost btn--sm" onclick={close} disabled={busy}>
-                Cancel
-            </button>
-            <button type="button" class="btn btn--primary btn--sm" onclick={submit} disabled={!canPush}>
+            <Button variant="ghost" size="sm" onclick={close} disabled={busy}>Cancel</Button>
+            <Button variant="primary" size="sm" onclick={submit} disabled={!canPush}>
                 {#if busy}
                     Pushing…
                 {:else}
                     Push {selected.length} {selected.length === 1 ? 'branch' : 'branches'}
                 {/if}
-            </button>
+            </Button>
         </div>
     </div>
-</Modal>
+</Dialog>
 
 <style>
     .push-body {
@@ -244,9 +241,9 @@
         align-items: center;
         justify-content: space-between;
         padding: 6px 8px;
-        border: 1px solid var(--line);
-        border-radius: var(--radius-sm);
-        background: var(--bg);
+        border: 1px solid var(--tr-line);
+        border-radius: var(--tr-radius-sm);
+        background: var(--tr-bg);
     }
 
     .candidate.blocked {
@@ -299,11 +296,11 @@
     }
 
     .sync-ahead {
-        color: var(--warning);
+        color: var(--tr-warning);
     }
 
     .sync-behind {
-        color: var(--info);
+        color: var(--tr-info);
     }
 
     .operation-output {
@@ -314,8 +311,7 @@
         white-space: pre-wrap;
     }
 
-    .operation-error {
-        margin: 0;
+    .operation-error :global(.tr-alert__text) {
         white-space: pre-wrap;
     }
 

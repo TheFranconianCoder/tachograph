@@ -8,17 +8,27 @@
     import TimelineDrawer from './components/TimelineDrawer.svelte';
     import GitDrawer from './components/GitDrawer.svelte';
     import BranchCompareDrawer from './components/BranchCompareDrawer.svelte';
-    import Topbar from './components/layout/Topbar.svelte';
+    import SettingsDialog from './components/SettingsDialog.svelte';
+    import {
+        Alert,
+        AppLayout,
+        Button,
+        Chip,
+        Dialog,
+        EmptyState,
+        Icon,
+        PageHeader,
+        SearchInput,
+        Tooltip,
+    } from 'tool-roll';
     import ConfirmDialog from './components/ui/ConfirmDialog.svelte';
-    import EmptyState from './components/ui/EmptyState.svelte';
-    import Icon from './components/ui/Icon.svelte';
     import TooltipLayer from './components/ui/TooltipLayer.svelte';
     import { EventStream } from './lib/events/event-stream';
     import { fetchRemote } from './lib/git';
     import { currentRoute, navigate, startRouter, timelineURL, gitURL, compareURL } from './lib/router';
     import { withMinimumSpin } from './lib/spin';
     import { claimAsPrimary, claimWindow, focusPrimaryWindow } from './lib/single-window';
-    import { tooltip } from './lib/tooltip.svelte';
+    import { rememberTheme, theme, type ThemeMode } from './lib/theme.svelte';
     import type { GitTab, GitURLState, Route } from './lib/router';
     import type { ConnectionState, Project, Status, Worktree } from './lib/types';
 
@@ -34,6 +44,8 @@
     let statusReceivedAt = $state(Date.now());
     let route = $state<Route>(currentRoute());
     let duplicateWindow = $state(false);
+    let settingsOpen = $state(false);
+    let themeMode = $state<ThemeMode>(theme.mode);
     let refreshingStatus = $state(false);
     let refreshingProjects = $state(false);
     let projectsError = $state<string | null>(null);
@@ -193,6 +205,21 @@
                 return 'Connecting to the local service';
         }
     });
+
+    const connectionTone = $derived.by(() => {
+        if (connection === 'offline') return 'danger' as const;
+        if (connection === 'live') return 'success' as const;
+        return 'warning' as const;
+    });
+
+    function handleThemeChange(mode: ThemeMode): void {
+        rememberTheme(mode);
+    }
+
+    function changeTheme(mode: ThemeMode): void {
+        themeMode = mode;
+        rememberTheme(mode);
+    }
 
     const roots = $derived(status?.roots ?? []);
     const projects = $derived(status?.projects ?? []);
@@ -750,24 +777,41 @@
     }
 </script>
 
-<div class="shell">
-    <Topbar
-        {connection}
-        {connectionTitle}
-        onRefresh={refreshStatus}
-        refreshing={refreshingStatus}
-    />
+<AppLayout
+    brandIcon="/icon.svg"
+    brandName="Tachograph"
+    brandSubline="Local history recorder"
+    padding="md"
+    bind:theme={themeMode}
+    onsettings={() => (settingsOpen = true)}
+    onthemechange={handleThemeChange}
+>
+    {#snippet profile()}
+        <Tooltip text={connectionTitle}>
+            <Chip tone={connectionTone} mono dot>{connection}</Chip>
+        </Tooltip>
+    {/snippet}
 
-    <main class="page">
-        <section class="page-head">
-            <p class="eyebrow">Local history · Worktrees · Desktop</p>
-            <h1>Tachograph</h1>
-            <p class="sub">
-                The local history recorder for every worktree. Recording is active: watchexec events
-                trigger snapshots immediately, with adaptive polling as the fallback.
-            </p>
-        </section>
-
+    <div class="page">
+        <PageHeader
+            title="Tachograph"
+            eyebrow="Local history · Worktrees · Desktop"
+            description="The local history recorder for every worktree. Snapshots live in a separate Git history store, one timeline per worktree."
+        >
+            {#snippet actions()}
+                <Tooltip text="Reload the status from the local service">
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        loading={refreshingStatus}
+                        onclick={() => void refreshStatus()}
+                    >
+                        <Icon name="refresh" size={14} />
+                        Refresh status
+                    </Button>
+                </Tooltip>
+            {/snippet}
+        </PageHeader>
         <div class="content">
             <section class="grid">
                 <StatusCard
@@ -778,7 +822,6 @@
                     {totalSnapshots}
                     {worktreeCount}
                     projectCount={projects.length}
-                    rootsCount={roots.length}
                     {lastSnapshotAt}
                     {lastScanAt}
                     {now}
@@ -817,60 +860,44 @@
             <div class="list-head">
                 <div class="head-row">
                     <h2>Projects</h2>
-                    <span class="count">
+                    <span class="count tr-mono">
                         {filteredProjects.length}{#if filterQuery} of {projects.length}{/if} · {worktreeCount} worktrees
                     </span>
                     <span class="spacer"></span>
-                    <button
-                        type="button"
-                        class="btn btn--ghost btn--sm"
-                        disabled={refreshingProjects}
-                        aria-busy={refreshingProjects}
-                        use:tooltip={'Reload the project list and fetch every configured remote'}
-                        onclick={() => void refreshProjects()}
-                    >
-                        <Icon name="refresh" size={14} class={refreshingProjects ? 'spin' : ''} />
-                        Refresh
-                    </button>
-                    <button
-                        type="button"
-                        class="btn btn--ghost btn--sm"
-                        class:active={activeOnly}
-                        aria-pressed={activeOnly}
-                        disabled={busy}
-                        use:tooltip={
-                            'Show only projects with uncommitted changes, upstream differences, or linked worktrees'
-                        }
-                        onclick={toggleActiveOnly}
-                    >
-                        <Icon name="filter" size={14} />
-                        Active only
-                    </button>
-                    {#if filterQuery}
-                        <button
-                            type="button"
-                            class="btn btn--ghost btn--sm"
-                            onclick={() => (filterQuery = '')}
+                    <Tooltip text="Reload the project list and fetch every configured remote">
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            loading={refreshingProjects}
+                            onclick={() => void refreshProjects()}
                         >
-                            <Icon name="close" size={14} />
-                            Clear
-                        </button>
-                    {/if}
+                            <Icon name="refresh" size={14} />
+                            Refresh
+                        </Button>
+                    </Tooltip>
+                    <Tooltip
+                        text="Show only projects with uncommitted changes, upstream differences, or linked worktrees"
+                    >
+                        <Button
+                            variant={activeOnly ? 'secondary' : 'ghost'}
+                            size="sm"
+                            disabled={busy}
+                            onclick={toggleActiveOnly}
+                        >
+                            <Icon name="filter" size={14} />
+                            Active only
+                        </Button>
+                    </Tooltip>
                 </div>
-                <div class="search-wrap">
-                    <Icon name="search" size={15} />
-                    <input
-                        class="input input--search"
-                        type="search"
-                        placeholder="Filter by project, path, branch or state…"
-                        bind:value={filterQuery}
-                        aria-label="Filter projects"
-                    />
-                </div>
+                <SearchInput
+                    bind:value={filterQuery}
+                    placeholder="Filter by project, path, branch or state…"
+                    ariaLabel="Filter projects"
+                />
             </div>
 
             {#if projectsError}
-                <p class="notice notice--error projects-error">{projectsError}</p>
+                <div class="projects-error"><Alert tone="danger">{projectsError}</Alert></div>
             {/if}
 
             {#if projects.length === 0}
@@ -913,54 +940,43 @@
                 </div>
             {/if}
         </section>
-        </div>
-    </main>
+        </div>    </div>
+</AppLayout>
 
-    <footer class="footer">
-        <span>Local-first</span>
-        <span>Loopback only</span>
-        <span>No telemetry</span>
-    </footer>
-
-    {#if duplicateWindow}
-        <div
-            class="single-window"
-            role="alertdialog"
-            aria-modal="true"
-            aria-label="Tachograph is already open"
-        >
-            <div class="single-window__card">
-                <p class="eyebrow">Single window</p>
-                <h2>Tachograph is already open</h2>
-                <p class="muted">
-                    Only one UI window can be active. Focus the existing window, or close this tab
-                    manually.
-                </p>
-                <div class="single-window__actions">
-                    <button
-                        type="button"
-                        class="btn btn--primary btn--sm"
-                        onclick={() => {
-                            focusPrimaryWindow();
-                            window.close();
-                        }}
-                    >
-                        Focus existing window
-                    </button>
-                    <button
-                        type="button"
-                        class="btn btn--ghost btn--sm"
-                        onclick={() => {
-                            claimAsPrimary();
-                            duplicateWindow = false;
-                        }}
-                    >
-                        Use this window
-                    </button>
-                </div>
-            </div>
-        </div>
-    {/if}
+    <Dialog
+        open={duplicateWindow}
+        title="Tachograph is already open"
+        description="Only one UI window can be active. Focus the existing window, or close this tab manually."
+        width="420px"
+        onClose={() => {}}
+    >
+        <p class="muted">
+            A second window cannot monitor the service at the same time. Focus the existing window
+            or take over in this tab.
+        </p>
+        {#snippet footer()}
+            <Button
+                variant="ghost"
+                size="sm"
+                onclick={() => {
+                    claimAsPrimary();
+                    duplicateWindow = false;
+                }}
+            >
+                Use this window
+            </Button>
+            <Button
+                variant="primary"
+                size="sm"
+                onclick={() => {
+                    focusPrimaryWindow();
+                    window.close();
+                }}
+            >
+                Focus existing window
+            </Button>
+        {/snippet}
+    </Dialog>
 
     {#if timelineWorktree}
         {#key timelineWorktree.path}
@@ -984,15 +1000,16 @@
             />
         {/key}
     {:else if route.name === 'timeline' && status}
-        <div class="route-notice" role="alert">
-            <h2>Worktree not found</h2>
-            <p class="muted">
+        <div class="route-notice">
+            <Alert tone="warning" title="Worktree not found">
                 This timeline link points to a worktree that is no longer known. It may have been
                 removed or renamed.
-            </p>
-            <button type="button" class="btn btn--secondary btn--sm" onclick={closeTimeline}>
-                Back to the overview
-            </button>
+                <div class="route-notice__actions">
+                    <Button variant="secondary" size="sm" onclick={closeTimeline}>
+                        Back to the overview
+                    </Button>
+                </div>
+            </Alert>
         </div>
     {/if}
 
@@ -1050,7 +1067,14 @@
             onChange={changeCompare}
         />
     {/if}
-</div>
+
+<SettingsDialog
+    open={settingsOpen}
+    {status}
+    theme={themeMode}
+    onThemeChange={changeTheme}
+    onClose={() => (settingsOpen = false)}
+/>
 
 <ConfirmDialog />
 <TooltipLayer />
@@ -1060,41 +1084,12 @@
         margin: 0 0 12px;
     }
 
-    .single-window {
-        position: fixed;
-        inset: 0;
-        z-index: 60;
-        display: grid;
-        place-items: center;
+    .route-notice {
         padding: 20px;
-        background: rgb(0 0 0 / 55%);
     }
 
-    .single-window__card {
-        width: min(420px, 100%);
-        padding: 18px 20px;
-        border: 1px solid var(--line);
-        border-radius: var(--radius);
-        background: var(--bg-elevated);
-        box-shadow: var(--shadow-2);
-    }
-
-    .single-window__card h2 {
-        margin: 4px 0 6px;
-        font-size: 16px;
-        font-weight: 650;
-    }
-
-    .single-window__card p {
-        margin: 0 0 14px;
-        font-size: 12.5px;
-        line-height: 1.55;
-    }
-
-    .single-window__actions {
+    .route-notice__actions {
         display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        justify-content: flex-end;
+        margin-top: 10px;
     }
 </style>

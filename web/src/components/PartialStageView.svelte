@@ -1,5 +1,5 @@
 <script lang="ts">
-    import Icon from './ui/Icon.svelte';
+    import { Alert, Button, Chip, IconButton } from 'tool-roll';
     import {
         applyFilePatch,
         fetchFilePatch,
@@ -167,32 +167,30 @@
             <span class="faint">{action} selected lines</span>
             <span class="mono faint truncate" title={file}>{file}</span>
             {#if staged}
-                <span class="chip chip--accent">staged side</span>
+                <Chip tone="accent">staged side</Chip>
             {/if}
         </div>
         <div class="partial-tools">
-            <button
-                type="button"
-                class="btn btn--ghost btn--sm"
+            <Button
+                variant="ghost"
+                size="sm"
                 onclick={() => (reload += 1)}
                 disabled={loading || busy}
             >
                 Reload
-            </button>
-            <button type="button" class="btn btn--ghost btn--sm" onclick={selectAll} disabled={loading || busy}>
+            </Button>
+            <Button variant="ghost" size="sm" onclick={selectAll} disabled={loading || busy}>
                 Select all
-            </button>
-            <button
-                type="button"
-                class="btn btn--ghost btn--sm"
+            </Button>
+            <Button
+                variant="ghost"
+                size="sm"
                 onclick={clearSelection}
                 disabled={loading || busy || selectedCount === 0}
             >
                 Clear
-            </button>
-            <button type="button" class="icon-btn" aria-label="Close partial staging" onclick={onClose}>
-                <Icon name="close" size={16} />
-            </button>
+            </Button>
+            <IconButton icon="close" label="Close partial staging" onclick={onClose} />
         </div>
     </div>
 
@@ -200,22 +198,21 @@
         <p class="muted pane-note">Loading the file patch…</p>
     {:else if error}
         <div class="partial-notice">
-            <p class="notice notice--error">{error}</p>
+            <Alert tone="danger">{error}</Alert>
         </div>
     {:else if patch}
         {#if patch.unsupported}
             <div class="partial-notice">
-                <p class="notice notice--warn">
-                    <Icon name="warning" size={13} />
+                <Alert tone="warning">
                     {patch.unsupported}. Use the whole-file action for this change.
-                </p>
+                </Alert>
             </div>
         {:else if patch.hunks.length === 0}
             <p class="muted partial-note">No remaining changes on this side.</p>
         {:else}
-            <div class="hunk-scroll">
+            <div class="hunk-scroll tr-selectable">
                 {#each patch.hunks as hunk (hunk.index)}
-                    <section class="hunk" class:has-selection={hunkSelected(hunk)}>
+                    <section class={["hunk", (hunkSelected(hunk)) && "has-selection"]}>
                         <label class="hunk-head">
                             <input
                                 type="checkbox"
@@ -226,16 +223,14 @@
                             />
                             <span class="mono hunk-title">{hunk.header}</span>
                             {#if hunkPartial(hunk)}
-                                <span class="chip">partial</span>
+                                <Chip>partial</Chip>
                             {/if}
                         </label>
                         <div class="hunk-lines">
                             {#each hunk.lines as line (line.index)}
                                 {#if line.kind === 'add' || line.kind === 'del'}
                                     <label
-                                        class={`patch-line patch-line--${line.kind}`}
-                                        class:selected={isSelected(hunk, line.index)}
-                                        class:busy
+                                        class={[`patch-line patch-line--${line.kind}`, (isSelected(hunk, line.index)) && "selected", (busy) && "busy"]}
                                     >
                                         <input
                                             type="checkbox"
@@ -275,10 +270,12 @@
     {/if}
 
     {#if operationOutput && operationError === ''}
-        <p class="muted partial-output mono">{operationOutput}</p>
+        <p class="muted partial-output mono tr-selectable">{operationOutput}</p>
     {/if}
     {#if operationError}
-        <p class="notice notice--error partial-output">{operationError}</p>
+        <div class="partial-output tr-selectable">
+            <Alert tone="danger">{operationError}</Alert>
+        </div>
     {/if}
 
     <div class="partial-foot">
@@ -287,16 +284,16 @@
             {selectedCount === 1 ? 'line' : 'lines'} selected
         </span>
         <div class="partial-actions">
-            <button type="button" class="btn btn--ghost btn--sm" onclick={onClose} disabled={busy}>
+            <Button variant="ghost" size="sm" onclick={onClose} disabled={busy}>
                 Close
-            </button>
-            <button type="button" class="btn btn--primary btn--sm" onclick={submit} disabled={!canApply}>
+            </Button>
+            <Button variant="primary" size="sm" onclick={submit} disabled={!canApply}>
                 {#if busy}
                     Working…
                 {:else}
                     {action} {selectedCount} {selectedCount === 1 ? 'line' : 'lines'}
                 {/if}
-            </button>
+            </Button>
         </div>
     </div>
 </div>
@@ -318,9 +315,9 @@
         align-items: center;
         justify-content: space-between;
         padding: 6px 9px;
-        border: 1px solid var(--line);
-        border-radius: var(--radius-sm);
-        background: var(--bg);
+        border: 1px solid var(--tr-line);
+        border-radius: var(--tr-radius-sm);
+        background: var(--tr-bg);
     }
 
     .partial-title,
@@ -344,10 +341,7 @@
         padding: 4px 2px;
     }
 
-    .partial-notice .notice {
-        display: flex;
-        gap: 6px;
-        align-items: flex-start;
+    .partial-output :global(.tr-alert) {
         margin: 0;
     }
 
@@ -355,13 +349,13 @@
         flex: 1;
         min-height: 0;
         overflow: auto;
-        border: 1px solid var(--line);
-        border-radius: var(--radius-sm);
-        background: var(--bg);
+        border: 1px solid var(--tr-line);
+        border-radius: var(--tr-radius-sm);
+        background: var(--tr-bg);
     }
 
     .hunk {
-        border-bottom: 1px solid var(--line);
+        border-bottom: 1px solid var(--tr-line);
     }
 
     .hunk:last-child {
@@ -369,7 +363,7 @@
     }
 
     .hunk.has-selection {
-        box-shadow: inset 3px 0 0 var(--accent);
+        box-shadow: inset 3px 0 0 var(--tr-accent);
     }
 
     .hunk-head {
@@ -380,15 +374,15 @@
         gap: 8px;
         align-items: center;
         padding: 5px 9px;
-        border-bottom: 1px solid var(--line);
-        background: var(--bg-raised, var(--bg));
+        border-bottom: 1px solid var(--tr-line);
+        background: var(--tr-bg-elevated);
         cursor: pointer;
     }
 
     .hunk-title {
         min-width: 0;
         overflow: hidden;
-        color: var(--info);
+        color: var(--tr-info);
         font-size: 10px;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -405,7 +399,7 @@
         gap: 0;
         align-items: start;
         min-height: 20px;
-        color: var(--ink-2);
+        color: var(--tr-ink-2);
         font-size: 12px;
         line-height: 1.5;
     }
@@ -416,9 +410,14 @@
 
     .patch-line--nonewline {
         grid-template-columns: 22px minmax(0, 1fr);
-        color: var(--faint);
+        color: var(--tr-faint);
         font-size: 10px;
         font-style: italic;
+    }
+
+    .hunk-head input[type='checkbox'],
+    .patch-line input[type='checkbox'] {
+        accent-color: var(--tr-accent);
     }
 
     .patch-line input[type='checkbox'] {
@@ -426,17 +425,17 @@
     }
 
     .patch-line--add {
-        background: color-mix(in srgb, var(--success) 7%, transparent);
-        color: var(--success);
+        background: color-mix(in srgb, var(--tr-success) 7%, transparent);
+        color: var(--tr-success);
     }
 
     .patch-line--del {
-        background: color-mix(in srgb, var(--danger) 7%, transparent);
-        color: var(--danger);
+        background: color-mix(in srgb, var(--tr-danger) 7%, transparent);
+        color: var(--tr-danger);
     }
 
     .patch-line.selected {
-        background: var(--accent-soft);
+        background: var(--tr-accent-soft);
     }
 
     .patch-line.busy {
@@ -453,24 +452,24 @@
 
     .line-number {
         padding-right: 6px;
-        color: var(--faint);
+        color: var(--tr-faint);
         font-size: 9.5px;
         text-align: right;
         user-select: none;
     }
 
     .line-sign {
-        color: var(--faint);
+        color: var(--tr-faint);
         text-align: center;
         user-select: none;
     }
 
     .patch-line--add .line-sign {
-        color: var(--success);
+        color: var(--tr-success);
     }
 
     .patch-line--del .line-sign {
-        color: var(--danger);
+        color: var(--tr-danger);
     }
 
     .line-text {

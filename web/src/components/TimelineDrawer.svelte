@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onMount, tick } from 'svelte';
+    import { Alert, Button, Chip, IconButton, SearchInput, Tooltip } from 'tool-roll';
     import DiffView from './DiffView.svelte';
     import Icon from './ui/Icon.svelte';
     import HighlightPath from './ui/HighlightPath.svelte';
@@ -18,7 +19,7 @@
     } from '../lib/timeline';
     import type { SnapshotDetail, TimelineEntry } from '../lib/timeline';
     import { resolvedTheme } from '../lib/theme.svelte';
-    import { tooltip } from '../lib/tooltip.svelte';
+    import { tooltipAttachment } from '../lib/tooltip.svelte';
     import type { Worktree } from '../lib/types';
 
     interface Props {
@@ -458,7 +459,7 @@
                     <button
                         type="button"
                         class="branch-chip"
-                        use:tooltip={`Open Changes for ${worktree.branch}`}
+                        {@attach tooltipAttachment(() => (`Open Changes for ${worktree.branch}`))}
                         onclick={onOpenChanges}
                     >
                         <Icon name="git" size={11} />
@@ -474,31 +475,26 @@
                 <span class="drawer-sub__path truncate">{worktreePath}</span>
             </p>
         </div>
-        <button type="button" class="icon-btn" aria-label="Close timeline" onclick={onClose}>
-            <Icon name="close" size={18} />
-        </button>
+        <IconButton icon="close" label="Close timeline" onclick={onClose} />
     </header>
 
     <form class="drawer-filter" onsubmit={applyFilter}>
-        <div class="search-wrap">
-            <Icon name="search" size={15} />
-            <input
-                class="input input--search"
-                type="search"
-                placeholder="Filter snapshots by path or file name…"
-                bind:value={fileInput}
-            />
-        </div>
-        <button type="submit" class="btn btn--secondary btn--sm" disabled={loading}>Filter</button>
+        <SearchInput
+            class="drawer-filter__search"
+            bind:value={fileInput}
+            placeholder="Filter snapshots by path or file name…"
+            ariaLabel="Filter snapshots by path or file name"
+        />
+        <Button type="submit" variant="secondary" size="sm" loading={loading}>Filter</Button>
         {#if fileFilter}
-            <button type="button" class="btn btn--ghost btn--sm" onclick={clearFilter}>Clear</button>
+            <Button variant="ghost" size="sm" onclick={clearFilter}>Clear</Button>
         {/if}
     </form>
 
     <div class="drawer-body">
         <div class="timeline-pane">
             {#if error}
-                <p class="notice notice--error">{error}</p>
+                <Alert tone="danger">{error}</Alert>
             {/if}
 
             {#if entries.length === 0 && loading}
@@ -510,18 +506,20 @@
             {:else}
                 {#if entries.length > 0}
                     <div class="timeline-tools">
-                        <button
-                            type="button"
-                            class="btn btn--ghost btn--sm timeline-all"
-                            class:active={all}
-                            aria-pressed={all}
-                            use:tooltip={all
+                        <Tooltip
+                            text={all
                                 ? 'Clear the all-snapshots selection'
                                 : 'Select every snapshot and show the whole worktree diff'}
-                            onclick={onToggleAll}
                         >
-                            {all ? 'Clear' : 'Select all'}
-                        </button>
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                class={`timeline-all ${all ? 'active' : ''}`}
+                                onclick={onToggleAll}
+                            >
+                                {all ? 'Clear' : 'Select all'}
+                            </Button>
+                        </Tooltip>
                     </div>
                 {/if}
                 {#if entries.length > 1 && !all}
@@ -532,13 +530,11 @@
                         <li>
                             <button
                                 type="button"
-                                class="timeline-entry"
-                                class:active={selectedHash === entry.hash}
-                                class:in-range={all ||
+                                class={["timeline-entry", (selectedHash === entry.hash) && "active", (all ||
                                     (rangeBounds !== null &&
                                         index >= rangeBounds.first &&
-                                        index <= rangeBounds.last)}
-                                use:tooltip={entryTitle(entry)}
+                                        index <= rangeBounds.last)) && "in-range"]}
+                                {@attach tooltipAttachment(() => (entryTitle(entry)))}
                                 aria-label={entryTitle(entry)}
                                 onclick={event => select(entry, event.shiftKey)}
                             >
@@ -555,14 +551,14 @@
             {/if}
 
             {#if hasMore}
-                <button
-                    type="button"
-                    class="btn btn--ghost btn--sm"
-                    disabled={loading}
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    loading={loading}
                     onclick={() => void load(false)}
                 >
                     Load more
-                </button>
+                </Button>
             {/if}
         </div>
 
@@ -570,42 +566,43 @@
             {#if detailLoading && !detail}
                 <p class="muted">Loading snapshot…</p>
             {:else if detailError}
-                <p class="notice notice--error">{detailError}</p>
+                <Alert tone="danger">{detailError}</Alert>
             {:else if detail}
                 <header class="detail-head">
                     <div class="detail-head__row">
                         <span class={`kind kind--${detail.kind}`}>{kindLabel(detail.kind)}</span>
-                        <span class="mono faint" use:tooltip={detail.hash}>{detail.hash.slice(0, 12)}</span>
-                        <span class="faint" use:tooltip={absoluteTime(detail.time)}>
+                        <span class="mono faint" {@attach tooltipAttachment(() => (detail?.hash ?? ''))}>{detail.hash.slice(0, 12)}</span>
+                        <span class="faint" {@attach tooltipAttachment(() => (detail ? absoluteTime(detail.time) : ''))}>
                             {relativeTime(detail.time, now)}
                         </span>
                         <span class="detail-head__actions">
                             {#if diffTruncated(detail.diff, detail.truncated)}
                                 <span
-                                    class="chip chip--warn diff-truncated"
-                                    use:tooltip={'The patch is cut off at the diff limit'}
+                                    class="diff-truncated"
+                                    {@attach tooltipAttachment(() => ('The patch is cut off at the diff limit'))}
                                 >
-                                    <Icon name="warning" size={11} />
-                                    Diff truncated
+                                    <Chip tone="warning" mono>
+                                        <Icon name="warning" size={11} />Diff truncated
+                                    </Chip>
                                 </span>
                             {/if}
                             {#if detail.diffTool}
                                 <span
                                     class="diff-tool mono faint"
-                                    use:tooltip={diffToolTitle(detail.diffTool)}
+                                    {@attach tooltipAttachment(() => (detail?.diffTool ? diffToolTitle(detail.diffTool) : ''))}
                                 >
                                     {diffToolLabel(detail.diffTool)}
                                 </span>
                             {/if}
                             {#if detail.kind === 'snapshot' || detail.kind === 'range'}
-                                <button
-                                    type="button"
-                                    class="btn btn--danger btn--sm"
-                                    disabled={reverting}
+                                <Button
+                                    variant="danger"
+                                    size="sm"
+                                    loading={reverting}
                                     onclick={() => void requestRevert()}
                                 >
                                     {reverting ? 'Reverting…' : 'Revert'}
-                                </button>
+                                </Button>
                             {/if}
                         </span>
                     </div>
@@ -625,23 +622,23 @@
                             {:else}
                                 <span
                                     class="mono faint truncate"
-                                    use:tooltip={`${selectedFrom} → ${selectedHash}`}
+                                    {@attach tooltipAttachment(() => (`${selectedFrom} → ${selectedHash}`))}
                                 >
                                     {selectedFrom?.slice(0, 8)} → {selectedHash?.slice(0, 8)}
                                 </span>
                             {/if}
-                            <button
-                                type="button"
-                                class="btn btn--ghost btn--sm"
+                            <Button
+                                variant="ghost"
+                                size="sm"
                                 onclick={all ? onToggleAll : () => onSelect(selectedHash)}
                             >
                                 {all ? 'Clear' : 'Single snapshot'}
-                            </button>
+                            </Button>
                         </div>
                     {/if}
                     <h3>{detail.subject}</h3>
                     {#if detail.parent && !all}
-                        <p class="muted mono detail-parent" use:tooltip={detail.parent}>
+                        <p class="muted mono detail-parent" {@attach tooltipAttachment(() => (detail?.parent ?? ''))}>
                             parent {detail.parent.slice(0, 12)}
                         </p>
                     {/if}
@@ -650,7 +647,7 @@
                             {#if labelEditing}
                                 <form class="label-form" onsubmit={saveLabel}>
                                     <input
-                                        class="input"
+                                        class="tr-control label-input"
                                         type="text"
                                         maxlength="120"
                                         placeholder="Label for this snapshot"
@@ -658,48 +655,52 @@
                                         bind:value={labelDraft}
                                         disabled={labelSaving}
                                     />
-                                    <button
+                                    <Button
                                         type="submit"
-                                        class="btn btn--secondary btn--sm"
-                                        disabled={labelSaving}
+                                        variant="secondary"
+                                        size="sm"
+                                        loading={labelSaving}
                                     >
                                         {labelSaving ? 'Saving…' : 'Save'}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="btn btn--ghost btn--sm"
+                                    </Button>
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
                                         disabled={labelSaving}
                                         onclick={cancelLabelEdit}
                                     >
                                         Cancel
-                                    </button>
+                                    </Button>
                                 </form>
                                 {#if labelError}
-                                    <p class="notice notice--error label-error">{labelError}</p>
+                                    <div class="label-error">
+                                        <Alert tone="danger">{labelError}</Alert>
+                                    </div>
                                 {/if}
                             {:else if detail.label}
                                 <button
                                     type="button"
                                     class="label-chip"
-                                    use:tooltip={'Edit label'}
+                                    {@attach tooltipAttachment(() => ('Edit label'))}
                                     onclick={() => void startLabelEdit()}
                                 >
                                     {detail.label}
                                 </button>
                             {:else}
-                                <button
-                                    type="button"
-                                    class="btn btn--ghost btn--sm label-add"
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    class="label-add"
                                     onclick={() => void startLabelEdit()}
                                 >
                                     Add label
-                                </button>
+                                </Button>
                             {/if}
                         </div>
                     {/if}
                 </header>
 
-                <div class="snapshot-view" class:snapshot-view--collapsed={!filesOpen}>
+                <div class={["snapshot-view", (!filesOpen) && "snapshot-view--collapsed"]}>
                     <div class="snapshot-files">
                         {#if detail.files.length > 0}
                             {#if fileFilter}
@@ -726,13 +727,13 @@
                             {#if detailFiles.length > 0}
                                 <div class="detail-files">
                                     {#each detailFiles as file (file.path)}
-                                        <div class="detail-file" class:active={selectedSet.has(file.path)}>
+                                        <div class={["detail-file", (selectedSet.has(file.path)) && "active"]}>
                                             <button
                                                 type="button"
                                                 class="detail-file__main"
-                                                use:tooltip={selectedSet.has(file.path)
+                                                {@attach tooltipAttachment(() => (selectedSet.has(file.path)
                                                     ? 'Remove from selection'
-                                                    : 'Select file (Shift, Ctrl or Cmd for multiple)'}
+                                                    : 'Select file (Shift, Ctrl or Cmd for multiple)'))}
                                                 onclick={event => selectFile(file.path, event)}
                                             >
                                                 <span class={`file-status file-status--${file.status}`}>
@@ -743,15 +744,16 @@
                                                     query={detailFileFilter || fileFilter}
                                                 />
                                             </button>
-                                            <button
-                                                type="button"
-                                                class="icon-btn icon-btn--inline detail-file__filter"
-                                                use:tooltip={`Filter timeline by ${file.path}`}
-                                                aria-label={`Filter timeline by ${file.path}`}
-                                                onclick={() => filterByFile(file.path)}
-                                            >
-                                                <Icon name="filter" size={13} />
-                                            </button>
+                                            <span class="detail-file__filter">
+                                                <Tooltip text={`Filter timeline by ${file.path}`}>
+                                                    <IconButton
+                                                        icon="filter"
+                                                        label={`Filter timeline by ${file.path}`}
+                                                        size="sm"
+                                                        onclick={() => filterByFile(file.path)}
+                                                    />
+                                                </Tooltip>
+                                            </span>
                                         </div>
                                     {/each}
                                 </div>
@@ -779,13 +781,13 @@
                         <div class="diff-bar">
                             <button
                                 type="button"
-                                class="icon-btn icon-btn--inline"
+                                class="diff-toggle"
                                 aria-expanded={filesOpen}
                                 aria-label={filesOpen ? 'Hide the file list' : 'Show the file list'}
-                                use:tooltip={filesOpen ? 'Hide the file list' : 'Show the file list'}
+                                {@attach tooltipAttachment(() => (filesOpen ? 'Hide the file list' : 'Show the file list'))}
                                 onclick={() => (filesOpen = !filesOpen)}
                             >
-                                <span class="chevron-toggle" class:chevron-toggle--open={filesOpen}>
+                                <span class={["chevron-toggle", (filesOpen) && "chevron-toggle--open"]}>
                                     <Icon name="chevron" size={14} />
                                 </span>
                             </button>
@@ -799,19 +801,19 @@
                                 <span class="faint">Diff</span>
                                 <span
                                     class="diff-scope__label mono truncate"
-                                    use:tooltip={selectedFiles.join('\n')}
+                                    {@attach tooltipAttachment(() => (selectedFiles.join('\n')))}
                                 >
                                     {selectedFiles.length === 1
                                         ? selectedFiles[0]
                                         : `${selectedFiles.length} files selected`}
                                 </span>
-                                <button
-                                    type="button"
-                                    class="btn btn--ghost btn--sm"
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
                                     onclick={() => onSelectFiles([])}
                                 >
                                     All files
-                                </button>
+                                </Button>
                             </div>
                         {/if}
                         {#if detail.diff}
@@ -828,10 +830,14 @@
                 </div>
 
                 {#if revertMessage}
-                    <p class="notice revert-notice">{revertMessage}</p>
+                    <div class="revert-notice">
+                        <Alert tone="success">{revertMessage}</Alert>
+                    </div>
                 {/if}
                 {#if revertError}
-                    <p class="notice notice--error revert-notice">{revertError}</p>
+                    <div class="revert-notice">
+                        <Alert tone="danger">{revertError}</Alert>
+                    </div>
                 {/if}
             {:else}
                 <p class="muted">Select a snapshot to see its files and diff.</p>
@@ -869,10 +875,10 @@
         max-width: none;
         margin: 0 auto;
         overflow: hidden;
-        background: var(--bg-elevated);
-        border: 1px solid var(--line);
-        border-radius: var(--radius);
-        box-shadow: var(--shadow-2);
+        background: var(--tr-bg-elevated);
+        border: 1px solid var(--tr-line);
+        border-radius: var(--tr-radius);
+        box-shadow: var(--tr-shadow-2);
     }
 
     .drawer-head {
@@ -881,7 +887,7 @@
         align-items: flex-start;
         gap: 12px;
         padding: 15px 20px;
-        border-bottom: 1px solid var(--line);
+        border-bottom: 1px solid var(--tr-line);
     }
 
     .drawer-title {
@@ -902,7 +908,7 @@
         gap: 6px;
         min-width: 0;
         margin: 2px 0 0;
-        color: var(--faint);
+        color: var(--tr-faint);
         font-size: 10.5px;
     }
 
@@ -913,7 +919,7 @@
 
     .drawer-sub__sep {
         flex: none;
-        color: var(--line-strong);
+        color: var(--tr-line-strong);
     }
 
     .drawer-sub__path {
@@ -931,10 +937,10 @@
         padding: 0 7px;
         overflow: hidden;
         border: 0;
-        border-radius: var(--radius-pill);
-        background: var(--accent-soft);
-        color: var(--accent);
-        font-family: var(--font-mono);
+        border-radius: var(--tr-radius-pill);
+        background: var(--tr-accent-soft);
+        color: var(--tr-accent);
+        font-family: var(--tr-font-mono);
         font-size: 9.5px;
         font-weight: 600;
         white-space: nowrap;
@@ -945,18 +951,18 @@
     }
 
     button.branch-chip:hover {
-        background: var(--accent);
-        color: var(--bg-elevated);
+        background: var(--tr-accent);
+        color: var(--tr-bg-elevated);
     }
 
     button.branch-chip:focus-visible {
-        outline: 2px solid var(--accent);
+        outline: 2px solid var(--tr-accent);
         outline-offset: 1px;
     }
 
     .branch-chip--static {
-        color: var(--faint);
-        background: var(--bg-muted);
+        color: var(--tr-faint);
+        background: var(--tr-bg-muted);
     }
 
     .drawer-filter {
@@ -965,12 +971,12 @@
         align-items: center;
         gap: 8px;
         padding: 10px 20px;
-        border-bottom: 1px solid var(--line);
+        border-bottom: 1px solid var(--tr-line);
     }
 
-    .drawer-filter .search-wrap {
+    .drawer-filter :global(.drawer-filter__search) {
         flex: 1;
-        margin: 0;
+        min-width: 0;
     }
 
     .drawer-body {
@@ -985,7 +991,7 @@
         padding: 8px 8px 20px;
         overflow-y: auto;
         scrollbar-gutter: stable;
-        border-right: 1px solid var(--line);
+        border-right: 1px solid var(--tr-line);
     }
 
     .timeline-list {
@@ -1002,15 +1008,20 @@
         margin: 0 0 6px;
     }
 
-    .timeline-all {
+    .timeline-tools :global(.tr-tooltip-anchor) {
+        width: 100%;
+    }
+
+    .timeline-tools :global(.tr-btn) {
         width: 100%;
         justify-content: center;
         font-size: 10px;
     }
 
-    .timeline-all.active {
-        background: var(--accent-soft);
-        color: var(--accent);
+    .timeline-tools :global(.tr-btn.active),
+    .timeline-tools :global(.tr-btn.active:hover:not(:disabled)) {
+        background: var(--tr-accent-soft);
+        color: var(--tr-accent);
     }
 
     .timeline-entry {
@@ -1021,24 +1032,24 @@
         width: 100%;
         padding: 5px 6px;
         border: 0;
-        border-radius: var(--radius-sm);
+        border-radius: var(--tr-radius-sm);
         background: transparent;
-        color: var(--ink);
+        color: var(--tr-ink);
         text-align: left;
-        transition: background 0.12s var(--ease);
+        transition: background 0.12s var(--tr-ease);
     }
 
     .timeline-entry:hover {
-        background: var(--bg-hover);
+        background: var(--tr-bg-hover);
     }
 
     .timeline-entry.in-range {
-        background: var(--accent-soft);
+        background: var(--tr-accent-soft);
     }
 
     .timeline-entry.active {
-        background: var(--bg-active);
-        box-shadow: inset 2px 0 var(--accent);
+        background: var(--tr-bg-active);
+        box-shadow: inset 2px 0 var(--tr-accent);
     }
 
     .timeline-entry__time {
@@ -1048,30 +1059,30 @@
     }
 
     .timeline-entry__hash {
-        color: var(--faint);
+        color: var(--tr-faint);
         font-size: 9px;
         text-align: right;
     }
 
     .kind--snapshot {
-        color: var(--accent);
+        color: var(--tr-accent);
     }
 
     .kind--base,
     .kind--archive {
-        color: var(--faint);
+        color: var(--tr-faint);
     }
 
     .kind--commit {
-        color: var(--info);
+        color: var(--tr-info);
     }
 
     .kind--range {
-        color: var(--accent);
+        color: var(--tr-accent);
     }
 
     .kind--all {
-        color: var(--accent);
+        color: var(--tr-accent);
     }
 
     .timeline-empty {
@@ -1081,7 +1092,7 @@
     .timeline-hint {
         margin: 0 0 6px;
         padding: 0 6px;
-        color: var(--faint);
+        color: var(--tr-faint);
         font-size: 9px;
     }
 
@@ -1128,7 +1139,15 @@
     }
 
     .diff-truncated {
+        display: inline-flex;
         flex: none;
+        align-items: center;
+    }
+
+    .diff-truncated :global(.tr-chip) {
+        display: inline-flex;
+        gap: 5px;
+        align-items: center;
         height: 18px;
         padding: 0 7px;
         font-size: 9px;
@@ -1147,17 +1166,17 @@
         align-items: center;
         margin: 10px 0;
         padding: 5px 6px 5px 8px;
-        border: 1px solid var(--line);
-        border-radius: var(--radius-sm);
-        background: var(--bg);
+        border: 1px solid var(--tr-line);
+        border-radius: var(--tr-radius-sm);
+        background: var(--tr-bg);
     }
 
     .range-chip {
         flex: none;
         padding: 1px 7px;
-        border-radius: var(--radius-pill);
-        background: var(--accent-soft);
-        color: var(--accent);
+        border-radius: var(--tr-radius-pill);
+        background: var(--tr-accent-soft);
+        color: var(--tr-accent);
         font-size: 9.5px;
         font-weight: 650;
         text-transform: uppercase;
@@ -1170,7 +1189,7 @@
         font-size: 9.5px;
     }
 
-    .range-bar .btn {
+    .range-bar :global(.tr-btn) {
         flex: none;
     }
 
@@ -1190,7 +1209,7 @@
         min-width: 0;
     }
 
-    .label-form .input {
+    .label-form .label-input {
         flex: 1;
         height: 28px;
         font-size: 11px;
@@ -1201,9 +1220,9 @@
         overflow: hidden;
         padding: 2px 8px;
         border: 1px solid transparent;
-        border-radius: var(--radius-pill);
-        background: var(--accent-soft);
-        color: var(--accent);
+        border-radius: var(--tr-radius-pill);
+        background: var(--tr-accent-soft);
+        color: var(--tr-accent);
         font-size: 10.5px;
         font-weight: 600;
         text-overflow: ellipsis;
@@ -1212,10 +1231,10 @@
     }
 
     .label-chip:hover {
-        border-color: var(--accent);
+        border-color: var(--tr-accent);
     }
 
-    .label-add {
+    .label-row :global(.label-add) {
         padding-left: 0;
     }
 
@@ -1226,7 +1245,7 @@
 
     .file-hint {
         margin: 12px 0 0;
-        color: var(--faint);
+        color: var(--tr-faint);
         font-size: 9.5px;
     }
 
@@ -1236,12 +1255,12 @@
         gap: 6px;
         align-items: center;
         margin: 8px 0 0;
-        color: var(--faint);
+        color: var(--tr-faint);
         font-size: 10px;
     }
 
     .global-filter-term {
-        color: var(--accent);
+        color: var(--tr-accent);
         font-weight: 600;
     }
 
@@ -1294,6 +1313,33 @@
         font-size: 10.5px;
     }
 
+    .diff-toggle {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        padding: 0;
+        border: 0;
+        border-radius: var(--tr-radius-sm);
+        background: transparent;
+        color: var(--tr-muted);
+        transition:
+            background 0.14s var(--tr-ease),
+            color 0.14s var(--tr-ease);
+    }
+
+    .diff-toggle:hover {
+        background: var(--tr-bg-hover);
+        color: var(--tr-ink);
+    }
+
+    .diff-toggle:focus-visible {
+        outline: 2px solid var(--tr-accent);
+        outline-offset: 2px;
+    }
+
     .chevron-toggle {
         display: inline-flex;
     }
@@ -1308,19 +1354,19 @@
         margin: 12px 0;
         overflow-y: auto;
         scrollbar-gutter: stable;
-        border: 1px solid var(--line);
-        border-radius: var(--radius-sm);
+        border: 1px solid var(--tr-line);
+        border-radius: var(--tr-radius-sm);
     }
 
     .detail-file {
         display: flex;
         align-items: center;
-        border-bottom: 1px solid var(--line);
+        border-bottom: 1px solid var(--tr-line);
     }
 
     .detail-file.active {
-        background: var(--bg-active);
-        box-shadow: inset 2px 0 var(--accent);
+        background: var(--tr-bg-active);
+        box-shadow: inset 2px 0 var(--tr-accent);
     }
 
     .detail-file__main {
@@ -1339,16 +1385,14 @@
     }
 
     .detail-file__main:hover {
-        background: var(--bg-hover);
+        background: var(--tr-bg-hover);
     }
 
     .detail-file__filter {
+        display: inline-flex;
         flex: none;
+        align-items: center;
         margin-right: 4px;
-    }
-
-    .detail-file__filter:hover {
-        color: var(--accent);
     }
 
     .detail-file:last-child {
@@ -1358,25 +1402,25 @@
     .file-status {
         width: 18px;
         flex: none;
-        font-family: var(--font-mono);
+        font-family: var(--tr-font-mono);
         font-size: 9.5px;
         font-weight: 650;
     }
 
     .file-status--A {
-        color: var(--success);
+        color: var(--tr-success);
     }
 
     .file-status--M {
-        color: var(--accent);
+        color: var(--tr-accent);
     }
 
     .file-status--D {
-        color: var(--danger);
+        color: var(--tr-danger);
     }
 
     .file-status--R {
-        color: var(--info);
+        color: var(--tr-info);
     }
 
     .diff-scope {
@@ -1386,16 +1430,20 @@
         align-items: center;
         margin: 14px 0 0;
         padding: 4px 6px 4px 8px;
-        border: 1px solid var(--line);
-        border-radius: var(--radius-sm);
-        background: var(--bg);
+        border: 1px solid var(--tr-line);
+        border-radius: var(--tr-radius-sm);
+        background: var(--tr-bg);
         font-size: 12px;
+    }
+
+    .diff-scope :global(.tr-btn) {
+        flex: none;
     }
 
     .diff-scope__label {
         flex: 1;
         min-width: 0;
-        color: var(--ink-2);
+        color: var(--tr-ink-2);
     }
 
     .diff-note {
@@ -1408,6 +1456,10 @@
         margin: 8px 0 0;
     }
 
+    .revert-notice :global(.tr-alert) {
+        margin: 0;
+    }
+
     .snapshot-diff .diff-scope {
         margin-top: 0;
     }
@@ -1416,7 +1468,7 @@
         .drawer {
             inset: 6px;
             max-width: none;
-            border-radius: var(--radius-sm);
+            border-radius: var(--tr-radius-sm);
         }
 
         .drawer-body {
@@ -1426,7 +1478,7 @@
 
         .timeline-pane {
             border-right: 0;
-            border-bottom: 1px solid var(--line);
+            border-bottom: 1px solid var(--tr-line);
         }
 
         .snapshot-view {

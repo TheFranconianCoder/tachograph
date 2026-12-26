@@ -1,4 +1,5 @@
 import type { Action } from 'svelte/action';
+import { fromAction, type Attachment } from 'svelte/attachments';
 
 /** Stable id shared by the rendered tooltip element and `aria-describedby`. */
 export const TOOLTIP_ID = 'tachograph-tooltip';
@@ -85,7 +86,7 @@ export function dismissOnGlobalEvents(): () => void {
  * removed on mount so the browser never renders a second tooltip: the hint is
  * the layer, the accessible name stays the element's own text or `aria-label`.
  */
-export const tooltip: Action<HTMLElement, string> = (node, text) => {
+const tooltipAction: Action<HTMLElement, string> = (node, text) => {
     let value = text;
 
     function onPointerEnter(event: PointerEvent): void {
@@ -135,3 +136,8 @@ export const tooltip: Action<HTMLElement, string> = (node, text) => {
         },
     };
 };
+
+/** Attaches the shared tooltip with a reactive text getter. */
+export function tooltipAttachment(getText: () => string): Attachment<HTMLElement> {
+    return fromAction(tooltipAction, getText);
+}

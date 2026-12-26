@@ -1,6 +1,7 @@
 <script lang="ts">
+    import { ConfirmDialog as ToolRollConfirmDialog } from 'tool-roll';
+
     import { confirmDialog, settleConfirm } from '../../lib/confirm.svelte';
-    import Modal from './Modal.svelte';
 
     const request = $derived(confirmDialog.request);
 
@@ -17,32 +18,13 @@
     });
 </script>
 
-<Modal
+<ToolRollConfirmDialog
     open={!!request}
     title={request?.title ?? ''}
-    description={request?.message}
-    width="430px"
+    message={request?.message}
+    confirmLabel={request?.confirmLabel ?? 'Confirm'}
+    cancelLabel={request?.cancelLabel ?? 'Cancel'}
+    tone={request?.danger ? 'danger' : 'primary'}
+    onConfirm={() => settleConfirm(true)}
     onClose={() => settleConfirm(false)}
->
-    <div class="dialog-actions">
-        <button type="button" class="btn btn--secondary" onclick={() => settleConfirm(false)}>
-            {request?.cancelLabel ?? 'Cancel'}
-        </button>
-        <button
-            type="button"
-            class="btn {request?.danger ? 'btn--danger' : 'btn--primary'}"
-            onclick={() => settleConfirm(true)}
-        >
-            {request?.confirmLabel ?? 'Confirm'}
-        </button>
-    </div>
-</Modal>
-
-<style>
-    .dialog-actions {
-        display: flex;
-        justify-content: flex-end;
-        gap: 7px;
-        padding-top: 6px;
-    }
-</style>
+/>

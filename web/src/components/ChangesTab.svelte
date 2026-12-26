@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onMount, tick } from 'svelte';
+    import { Alert, Button, Chip, Tooltip } from 'tool-roll';
     import AmendDialog from './AmendDialog.svelte';
     import DiffView from './DiffView.svelte';
     import IgnoreDialog from './IgnoreDialog.svelte';
@@ -26,7 +27,7 @@
     import { operationExcerpt } from '../lib/operation';
     import { withMinimumSpin } from '../lib/spin';
     import { resolvedTheme } from '../lib/theme.svelte';
-    import { tooltip } from '../lib/tooltip.svelte';
+    import { tooltipAttachment } from '../lib/tooltip.svelte';
 
     interface Props {
         worktree: string;
@@ -445,9 +446,9 @@
                     pushing.
                 </p>
             </div>
-            <button type="button" class="btn btn--primary btn--sm" onclick={onFromMain}>
+            <Button variant="primary" size="sm" onclick={onFromMain}>
                 from {mainBranch}
-            </button>
+            </Button>
         </div>
     {/if}
     {#if safetyWarning}
@@ -473,39 +474,40 @@
             </div>
         </div>
     {/if}
-    <div class="changes-body" class:changes-body--collapsed={!sidebarOpen}>
+    <div class={["changes-body", (!sidebarOpen) && "changes-body--collapsed"]}>
         <section class="change-pane">
         <div class="pane-head">
             <span class="faint">{changes.length} changed · {stagedCount} staged</span>
             <div class="pane-actions">
-                <button
-                    type="button"
-                    class="btn btn--ghost btn--sm"
-                    disabled={busy || !hasUnstaged}
-                    use:tooltip={'Stage every unstaged and untracked file'}
-                    onclick={stageAll}
-                >
-                    Stage all
-                </button>
-                <button
-                    type="button"
-                    class="btn btn--ghost btn--sm"
-                    disabled={busy || stagedCount === 0}
-                    use:tooltip={'Unstage every staged file'}
-                    onclick={unstageAll}
-                >
-                    Unstage all
-                </button>
-                <button
-                    type="button"
-                    class="btn btn--ghost btn--sm"
+                <Tooltip text="Stage every unstaged and untracked file">
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy || !hasUnstaged}
+                        onclick={stageAll}
+                    >
+                        Stage all
+                    </Button>
+                </Tooltip>
+                <Tooltip text="Unstage every staged file">
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy || stagedCount === 0}
+                        onclick={unstageAll}
+                    >
+                        Unstage all
+                    </Button>
+                </Tooltip>
+                <Button
+                    variant="ghost"
+                    size="sm"
                     disabled={loading || refreshing || busy}
-                    aria-busy={loading || refreshing}
                     onclick={() => void refresh()}
                 >
                     <Icon name="refresh" size={12} class={loading || refreshing ? 'spin' : ''} />
                     Refresh
-                </button>
+                </Button>
             </div>
         </div>
 
@@ -521,7 +523,9 @@
         {/if}
 
         {#if error}
-            <p class="notice notice--error pane-notice">{error}</p>
+            <div class="pane-notice">
+                <Alert tone="danger">{error}</Alert>
+            </div>
         {/if}
 
         <div class="change-scroll">
@@ -536,28 +540,33 @@
                         <span class="faint">{stagedFiles.length}{#if fileFilter} of {allStaged.length}{/if}</span>
                     </div>
                     {#each stagedFiles as file (file.path)}
-                        <div class="change-row" class:active={isSelected(file, true)}>
+                        <div class={["change-row", (isSelected(file, true)) && "active"]}>
                             <button type="button" class="change-select" onclick={() => selectFile(file, true)}>
                                 <span class={`file-status file-status--${file.status}`}>{file.status}</span>
                                 <HighlightPath text={displayPath(file)} query={fileFilter} />
                             </button>
-                            <button
-                                type="button"
-                                class="btn btn--ghost btn--sm row-action"
-                                disabled={busy}
-                                onclick={() => unstage(file)}
-                            >
-                                Unstage
-                            </button>
-                            <button
-                                type="button"
-                                class="btn btn--ghost btn--sm row-action"
-                                disabled={busy}
-                                use:tooltip={'Restore this file from HEAD and discard its changes'}
-                                onclick={() => void revert(file, true)}
-                            >
-                                Revert
-                            </button>
+                            <span class="row-action">
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    disabled={busy}
+                                    onclick={() => unstage(file)}
+                                >
+                                    Unstage
+                                </Button>
+                            </span>
+                            <span class="row-action">
+                                <Tooltip text="Restore this file from HEAD and discard its changes">
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        disabled={busy}
+                                        onclick={() => void revert(file, true)}
+                                    >
+                                        Revert
+                                    </Button>
+                                </Tooltip>
+                            </span>
                         </div>
                     {:else}
                         <p class="muted group-empty">{fileFilter ? 'No matches.' : 'Nothing staged.'}</p>
@@ -570,28 +579,33 @@
                         <span class="faint">{unstagedFiles.length}{#if fileFilter} of {allUnstaged.length}{/if}</span>
                     </div>
                     {#each unstagedFiles as file (file.path)}
-                        <div class="change-row" class:active={isSelected(file, false)}>
+                        <div class={["change-row", (isSelected(file, false)) && "active"]}>
                             <button type="button" class="change-select" onclick={() => selectFile(file, false)}>
                                 <span class={`file-status file-status--${file.status}`}>{file.status}</span>
                                 <HighlightPath text={displayPath(file)} query={fileFilter} />
                             </button>
-                            <button
-                                type="button"
-                                class="btn btn--ghost btn--sm row-action"
-                                disabled={busy}
-                                onclick={() => stage(file)}
-                            >
-                                Stage
-                            </button>
-                            <button
-                                type="button"
-                                class="btn btn--ghost btn--sm row-action"
-                                disabled={busy}
-                                use:tooltip={'Restore this file from the index and discard its working tree changes'}
-                                onclick={() => void revert(file, false)}
-                            >
-                                Revert
-                            </button>
+                            <span class="row-action">
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    disabled={busy}
+                                    onclick={() => stage(file)}
+                                >
+                                    Stage
+                                </Button>
+                            </span>
+                            <span class="row-action">
+                                <Tooltip text="Restore this file from the index and discard its working tree changes">
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        disabled={busy}
+                                        onclick={() => void revert(file, false)}
+                                    >
+                                        Revert
+                                    </Button>
+                                </Tooltip>
+                            </span>
                         </div>
                     {:else}
                         <p class="muted group-empty">{fileFilter ? 'No matches.' : 'Nothing unstaged.'}</p>
@@ -604,28 +618,33 @@
                         <span class="faint">{untrackedFiles.length}{#if fileFilter} of {allUntracked.length}{/if}</span>
                     </div>
                     {#each untrackedFiles as file (file.path)}
-                        <div class="change-row" class:active={isSelected(file, false)}>
+                        <div class={["change-row", (isSelected(file, false)) && "active"]}>
                             <button type="button" class="change-select" onclick={() => selectFile(file, false)}>
                                 <span class="file-status file-status--?">?</span>
                                 <HighlightPath text={file.path} query={fileFilter} />
                             </button>
-                            <button
-                                type="button"
-                                class="btn btn--ghost btn--sm row-action"
-                                disabled={busy}
-                                onclick={() => stage(file)}
-                            >
-                                Stage
-                            </button>
-                            <button
-                                type="button"
-                                class="btn btn--ghost btn--sm row-action"
-                                disabled={busy}
-                                use:tooltip={'Add a .gitignore pattern for this file'}
-                                onclick={() => (ignoreTarget = file)}
-                            >
-                                Ignore
-                            </button>
+                            <span class="row-action">
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    disabled={busy}
+                                    onclick={() => stage(file)}
+                                >
+                                    Stage
+                                </Button>
+                            </span>
+                            <span class="row-action">
+                                <Tooltip text="Add a .gitignore pattern for this file">
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        disabled={busy}
+                                        onclick={() => (ignoreTarget = file)}
+                                    >
+                                        Ignore
+                                    </Button>
+                                </Tooltip>
+                            </span>
                         </div>
                     {:else}
                         <p class="muted group-empty">{fileFilter ? 'No matches.' : 'No untracked files.'}</p>
@@ -634,10 +653,11 @@
             {/if}
 
             {#if secrets.length > 0}
-                <p class="notice notice--warn secret-warning">
-                    <Icon name="warning" size={13} />
-                    Check for secrets before staging: <span class="mono">{secrets.join(', ')}</span>
-                </p>
+                <div class="secret-warning">
+                    <Alert tone="warning">
+                        Check for secrets before staging: <span class="mono">{secrets.join(', ')}</span>
+                    </Alert>
+                </div>
             {/if}
         </div>
 
@@ -645,7 +665,7 @@
             <label class="field">
                 <span class="field-label">Commit message</span>
                 <textarea
-                    class="input commit-input"
+                    class="tr-control commit-input"
                     rows="3"
                     placeholder="Describe the staged change"
                     bind:this={messageInput}
@@ -659,137 +679,148 @@
                     {stagedCount} {stagedCount === 1 ? 'file' : 'files'} staged
                 </span>
                 <div class="commit-buttons">
-                    <button
-                        type="button"
-                        class="btn btn--ghost btn--sm"
-                        disabled={busy}
-                        use:tooltip={'Rewrite the last commit message and staged files'}
-                        onclick={() => (amendOpen = true)}
-                    >
-                        Amend…
-                    </button>
-                    {#if onSquash}
-                        <button
-                            type="button"
-                            class="btn btn--ghost btn--sm"
+                    <Tooltip text="Rewrite the last commit message and staged files">
+                        <Button
+                            variant="ghost"
+                            size="sm"
                             disabled={busy}
-                            use:tooltip={`Integrate ${branch} into another worktree`}
-                            onclick={onSquash}
+                            onclick={() => (amendOpen = true)}
                         >
-                            Merge…
-                        </button>
+                            Amend…
+                        </Button>
+                    </Tooltip>
+                    {#if onSquash}
+                        <Tooltip text={`Integrate ${branch} into another worktree`}>
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={busy}
+                                onclick={onSquash}
+                            >
+                                Merge…
+                            </Button>
+                        </Tooltip>
                     {/if}
-                    <button
-                        type="button"
-                        class="btn btn--primary btn--sm"
-                        disabled={!canCommit}
-                        use:tooltip={stagedCount === 0
+                    <Tooltip
+                        text={stagedCount === 0
                             ? 'Stage at least one file first'
                             : message.trim() === ''
                               ? 'Enter a commit message'
                               : 'Commit the staged files'}
-                        onclick={commit}
                     >
-                        {busy ? 'Working…' : 'Commit staged'}
-                    </button>
+                        <Button
+                            variant="primary"
+                            size="sm"
+                            disabled={!canCommit}
+                            onclick={commit}
+                        >
+                            {busy ? 'Working…' : 'Commit staged'}
+                        </Button>
+                    </Tooltip>
                 </div>
             </div>
             {#if operationStartError}
-                <p class="notice notice--error commit-notice">{operationStartError}</p>
+                <div class="commit-notice">
+                    <Alert tone="danger">{operationStartError}</Alert>
+                </div>
             {:else if operationResult}
                 <div class="commit-result">
                     <p
-                        class={`commit-result__text mono${operationResult.state !== 'succeeded' ? ' commit-result__text--error' : ''}`}
+                        class={`commit-result__text mono tr-selectable${operationResult.state !== 'succeeded' ? ' commit-result__text--error' : ''}`}
                     >
                         {operationExcerpt(operationResult)}
                     </p>
-                    <button
-                        type="button"
-                        class="btn btn--ghost btn--sm"
+                    <Button
+                        variant="ghost"
+                        size="sm"
                         onclick={() => (detailsOpen = true)}
                     >
                         Details
-                    </button>
+                    </Button>
                 </div>
             {/if}
         </div>
 
         {#if branchInfo}
             <div class="branch-bar">
-                <span class="branch-pill mono" use:tooltip={branchInfo.ref}>{branch}</span>
+                <span class="branch-pill mono" {@attach tooltipAttachment(() => (branchInfo.ref))}>{branch}</span>
                 {#if branchInfo.upstream}
                     <span class="mono faint branch-upstream">{branchInfo.upstream}</span>
                 {/if}
                 {#if branchInfo.upstreamGone}
-                    <span class="chip chip--warn">upstream gone</span>
+                    <Chip tone="warning">upstream gone</Chip>
                 {/if}
                 {#if branchInfo.ahead}
                     <span
                         class="branch-sync branch-sync--ahead"
-                        use:tooltip={`${branchInfo.ahead} commit${branchInfo.ahead === 1 ? '' : 's'} to push`}
+                        {@attach tooltipAttachment(() => (`${branchInfo.ahead} commit${branchInfo.ahead === 1 ? '' : 's'} to push`))}
                     >
-                        ↑{branchInfo.ahead}
+                        <Chip tone="warning" mono>↑{branchInfo.ahead}</Chip>
                     </span>
                 {/if}
                 {#if branchInfo.behind}
                     <span
                         class="branch-sync branch-sync--behind"
-                        use:tooltip={`${branchInfo.behind} commit${branchInfo.behind === 1 ? '' : 's'} to pull`}
+                        {@attach tooltipAttachment(() => (`${branchInfo.behind} commit${branchInfo.behind === 1 ? '' : 's'} to pull`))}
                     >
-                        ↓{branchInfo.behind}
+                        <Chip tone="info" mono>↓{branchInfo.behind}</Chip>
                     </span>
                 {/if}
                 <div class="branch-actions">
                     {#if onFromMain}
-                        <button
-                            type="button"
-                            class="btn btn--ghost btn--sm"
-                            disabled={fromMain === 0 || busy}
-                            use:tooltip={fromMainTooltip}
-                            onclick={onFromMain}
-                        >
-                            from {mainBranch}
-                        </button>
+                        <Tooltip text={fromMainTooltip}>
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={fromMain === 0 || busy}
+                                onclick={onFromMain}
+                            >
+                                from {mainBranch}
+                            </Button>
+                        </Tooltip>
                     {/if}
                     {#if onFetch && remote}
-                        <button
-                            type="button"
-                            class="btn btn--ghost btn--sm"
-                            disabled={!canFetch}
-                            use:tooltip={fetchTooltip}
-                            onclick={onFetch}
-                        >
-                            <Icon name="refresh" size={12} class={fetching ? 'spin' : ''} />
-                            Fetch
-                        </button>
+                        <Tooltip text={fetchTooltip}>
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={!canFetch}
+                                onclick={onFetch}
+                            >
+                                <Icon name="refresh" size={12} class={fetching ? 'spin' : ''} />
+                                Fetch
+                            </Button>
+                        </Tooltip>
                     {/if}
-                    <button
-                        type="button"
-                        class="btn btn--ghost btn--sm"
-                        disabled={!canPull}
-                        use:tooltip={pullTooltip}
-                        onclick={() => onSync?.('pull')}
-                    >
-                        <Icon name="pull" size={12} />
-                        Pull
-                    </button>
-                    <button
-                        type="button"
-                        class="btn btn--ghost btn--sm"
-                        disabled={!canSync}
-                        use:tooltip={syncTooltip}
-                        onclick={() => onSync?.('push')}
-                    >
-                        <Icon name="push" size={12} />
-                        {publish ? 'Publish' : 'Push'}
-                    </button>
+                    <Tooltip text={pullTooltip}>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={!canPull}
+                            onclick={() => onSync?.('pull')}
+                        >
+                            <Icon name="pull" size={12} />
+                            Pull
+                        </Button>
+                    </Tooltip>
+                    <Tooltip text={syncTooltip}>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={!canSync}
+                            onclick={() => onSync?.('push')}
+                        >
+                            <Icon name="push" size={12} />
+                            {publish ? 'Publish' : 'Push'}
+                        </Button>
+                    </Tooltip>
                     {#if forgeLink}
                         <a
-                            class="btn btn--ghost btn--sm branch-pr"
+                            class="link-btn branch-pr"
                             href={forgeLink.url}
                             target="_blank"
                             rel="noreferrer"
-                            use:tooltip={`Open ${forgeLink.provider} ${forgeLink.shortLabel}`}
+                            {@attach tooltipAttachment(() => (`Open ${forgeLink.provider} ${forgeLink.shortLabel}`))}
                         >
                             <Icon name="pull-request" size={12} />
                             {forgeLink.shortLabel}
@@ -805,13 +836,13 @@
             <div class="diff-head-main">
                 <button
                     type="button"
-                    class="icon-btn icon-btn--inline"
+                    class="icon-toggle"
                     aria-expanded={sidebarOpen}
                     aria-label={sidebarOpen ? 'Hide the change list' : 'Show the change list'}
-                    use:tooltip={sidebarOpen ? 'Hide the change list' : 'Show the change list'}
+                    {@attach tooltipAttachment(() => (sidebarOpen ? 'Hide the change list' : 'Show the change list'))}
                     onclick={() => (sidebarOpen = !sidebarOpen)}
                 >
-                    <span class="chevron-toggle" class:chevron-toggle--open={sidebarOpen}>
+                    <span class={["chevron-toggle", (sidebarOpen) && "chevron-toggle--open"]}>
                         <Icon name="chevron" size={14} />
                     </span>
                 </button>
@@ -823,25 +854,31 @@
             </div>
             {#if diffTruncated(diff?.patch, diff?.truncated)}
                 <span
-                    class="chip chip--warn diff-truncated"
-                    use:tooltip={'The patch is cut off at the diff limit'}
+                    class="diff-truncated"
+                    {@attach tooltipAttachment(() => ('The patch is cut off at the diff limit'))}
                 >
-                    <Icon name="warning" size={11} />
-                    Diff truncated
+                    <Chip tone="warning" mono>
+                        <Icon name="warning" size={11} />
+                        Diff truncated
+                    </Chip>
                 </span>
             {/if}
             {#if partialAllowed && !partialActive}
-                <button
-                    type="button"
-                    class="btn btn--ghost btn--sm partial-toggle"
-                    disabled={busy}
-                    use:tooltip={selectedStaged
+                <Tooltip
+                    text={selectedStaged
                         ? 'Choose individual lines to remove from the index'
                         : 'Choose individual lines to add to the index'}
-                    onclick={() => (partialFor = partialKey)}
                 >
-                    {selectedStaged ? 'Unstage lines…' : 'Stage lines…'}
-                </button>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        class="partial-toggle"
+                        disabled={busy}
+                        onclick={() => (partialFor = partialKey)}
+                    >
+                        {selectedStaged ? 'Unstage lines…' : 'Stage lines…'}
+                    </Button>
+                </Tooltip>
             {/if}
             {#if diff?.diffTool && !partialActive}
                 <span class="diff-tool mono faint">{diff.diffTool}</span>
@@ -863,15 +900,19 @@
                 }}
             />
         {:else if diffError}
-            <p class="notice notice--error pane-notice">{diffError}</p>
+            <div class="pane-notice">
+                <Alert tone="danger">{diffError}</Alert>
+            </div>
         {:else}
-            <DiffView
-                diff={diff?.patch ?? ''}
-                diffTool={diff?.diffTool ?? ''}
-                loading={diffLoading}
-                emptyText={selectedPath ? 'No textual diff for this file.' : 'Select a file to see its diff.'}
-                resetKey={partialKey}
-            />
+            <div class="diff-selectable tr-selectable">
+                <DiffView
+                    diff={diff?.patch ?? ''}
+                    diffTool={diff?.diffTool ?? ''}
+                    loading={diffLoading}
+                    emptyText={selectedPath ? 'No textual diff for this file.' : 'Select a file to see its diff.'}
+                    resetKey={partialKey}
+                />
+            </div>
         {/if}
     </section>
     </div>
@@ -922,16 +963,16 @@
         align-items: flex-start;
         margin: 12px 16px 0;
         padding: 9px 12px;
-        color: var(--ink-2);
-        background: var(--info-soft);
-        border: 1px solid var(--info);
-        border-radius: var(--radius-sm);
+        color: var(--tr-ink-2);
+        background: var(--tr-info-soft);
+        border: 1px solid var(--tr-info);
+        border-radius: var(--tr-radius-sm);
     }
 
-    .main-banner > :global(.ico) {
+    .main-banner > :global(.tr-icon) {
         flex: none;
         margin-top: 1px;
-        color: var(--info);
+        color: var(--tr-info);
     }
 
     .main-banner__body {
@@ -941,7 +982,7 @@
 
     .main-banner strong {
         display: block;
-        color: var(--info);
+        color: var(--tr-info);
         font-size: 10px;
         font-weight: 700;
         letter-spacing: 0.04em;
@@ -955,7 +996,7 @@
         overflow-wrap: anywhere;
     }
 
-    .main-banner .btn {
+    .main-banner :global(.tr-btn) {
         flex: none;
         align-self: center;
     }
@@ -967,16 +1008,16 @@
         align-items: flex-start;
         margin: 12px 16px 0;
         padding: 9px 12px;
-        color: var(--ink-2);
-        background: var(--warning-soft);
-        border: 1px solid var(--warning);
-        border-radius: var(--radius-sm);
+        color: var(--tr-ink-2);
+        background: var(--tr-warning-soft);
+        border: 1px solid var(--tr-warning);
+        border-radius: var(--tr-radius-sm);
     }
 
-    .safety-banner > :global(.ico) {
+    .safety-banner > :global(.tr-icon) {
         flex: none;
         margin-top: 1px;
-        color: var(--warning);
+        color: var(--tr-warning);
     }
 
     .safety-banner__body {
@@ -987,7 +1028,7 @@
 
     .safety-banner strong {
         display: block;
-        color: var(--warning);
+        color: var(--tr-warning);
         font-size: 10px;
         font-weight: 700;
         letter-spacing: 0.04em;
@@ -1002,7 +1043,7 @@
     }
 
     .safety-banner .mono {
-        color: var(--ink);
+        color: var(--tr-ink);
     }
 
     .changes-body {
@@ -1022,13 +1063,21 @@
     }
 
     .diff-truncated {
+        display: inline-flex;
         flex: none;
+        align-items: center;
+    }
+
+    .diff-truncated :global(.tr-chip) {
+        display: inline-flex;
+        gap: 5px;
+        align-items: center;
         height: 18px;
         padding: 0 7px;
         font-size: 9px;
     }
 
-    .partial-toggle {
+    .diff-pane :global(.tr-btn.partial-toggle) {
         flex: none;
         height: 20px;
         font-size: 9.5px;
@@ -1050,11 +1099,38 @@
         transform: rotate(180deg);
     }
 
+    .icon-toggle {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        padding: 0;
+        border: 0;
+        border-radius: var(--tr-radius-sm);
+        background: transparent;
+        color: var(--tr-muted);
+        transition:
+            background 0.14s var(--tr-ease),
+            color 0.14s var(--tr-ease);
+    }
+
+    .icon-toggle:hover {
+        background: var(--tr-bg-hover);
+        color: var(--tr-ink);
+    }
+
+    .icon-toggle:focus-visible {
+        outline: 2px solid var(--tr-accent);
+        outline-offset: 2px;
+    }
+
     .change-pane {
         display: flex;
         flex-direction: column;
         min-height: 0;
-        border-right: 1px solid var(--line);
+        border-right: 1px solid var(--tr-line);
     }
 
     .pane-head {
@@ -1098,8 +1174,8 @@
 
     .group {
         margin-bottom: 12px;
-        border: 1px solid var(--line);
-        border-radius: var(--radius-sm);
+        border: 1px solid var(--tr-line);
+        border-radius: var(--tr-radius-sm);
         overflow: hidden;
     }
 
@@ -1112,8 +1188,8 @@
         gap: 8px;
         align-items: center;
         padding: 6px 8px;
-        border-bottom: 1px solid var(--line);
-        background: var(--bg);
+        border-bottom: 1px solid var(--tr-line);
+        background: var(--tr-bg);
         font-size: 10px;
         font-weight: 650;
         text-transform: uppercase;
@@ -1130,7 +1206,7 @@
         display: flex;
         gap: 6px;
         align-items: center;
-        border-bottom: 1px solid var(--line);
+        border-bottom: 1px solid var(--tr-line);
     }
 
     .change-row:last-child {
@@ -1138,12 +1214,12 @@
     }
 
     .change-row:hover {
-        background: var(--bg-hover);
+        background: var(--tr-bg-hover);
     }
 
     .change-row.active {
-        background: var(--bg-active);
-        box-shadow: inset 2px 0 var(--accent);
+        background: var(--tr-bg-active);
+        box-shadow: inset 2px 0 var(--tr-accent);
     }
 
     .change-select {
@@ -1161,6 +1237,7 @@
     }
 
     .row-action {
+        display: inline-flex;
         flex: none;
         margin-right: 4px;
     }
@@ -1168,48 +1245,45 @@
     .file-status {
         width: 16px;
         flex: none;
-        font-family: var(--font-mono);
+        font-family: var(--tr-font-mono);
         font-size: 9.5px;
         font-weight: 650;
     }
 
     .file-status--A {
-        color: var(--success);
+        color: var(--tr-success);
     }
 
     .file-status--M {
-        color: var(--accent);
+        color: var(--tr-accent);
     }
 
     .file-status--D {
-        color: var(--danger);
+        color: var(--tr-danger);
     }
 
     .file-status--R,
     .file-status--C {
-        color: var(--info);
+        color: var(--tr-info);
     }
 
     .file-status--U {
-        color: var(--warning);
+        color: var(--tr-warning);
     }
 
     .file-status--\? {
-        color: var(--faint);
+        color: var(--tr-faint);
     }
 
     .secret-warning {
-        display: flex;
-        gap: 6px;
-        align-items: flex-start;
         margin: 12px 0 0;
     }
 
     .commit-box {
         flex: none;
         padding: 12px;
-        border-top: 1px solid var(--line);
-        background: var(--bg-elevated);
+        border-top: 1px solid var(--tr-line);
+        background: var(--tr-bg-elevated);
     }
 
     .field {
@@ -1219,7 +1293,7 @@
     }
 
     .field-label {
-        color: var(--faint);
+        color: var(--tr-faint);
         font-size: 9.5px;
         text-transform: uppercase;
         letter-spacing: 0.05em;
@@ -1227,9 +1301,10 @@
 
     .commit-input {
         min-height: 62px;
+        padding: 8px 10px;
         overflow-y: hidden;
         resize: none;
-        font-family: var(--font-mono);
+        font-family: var(--tr-font-mono);
         font-size: 11.5px;
         line-height: 1.45;
     }
@@ -1277,7 +1352,7 @@
     }
 
     .commit-result__text--error {
-        color: var(--danger);
+        color: var(--tr-danger);
     }
 
     .branch-bar {
@@ -1287,16 +1362,16 @@
         gap: 6px;
         align-items: center;
         padding: 12px;
-        border-top: 1px solid var(--line);
-        background: var(--bg);
+        border-top: 1px solid var(--tr-line);
+        background: var(--tr-bg);
         font-size: 10px;
     }
 
     .branch-pill {
         padding: 0 6px;
-        border-radius: var(--radius-pill);
-        background: var(--accent-soft);
-        color: var(--accent);
+        border-radius: var(--tr-radius-pill);
+        background: var(--tr-accent-soft);
+        color: var(--tr-accent);
         font-size: 9.5px;
         font-weight: 600;
         white-space: nowrap;
@@ -1311,17 +1386,16 @@
     }
 
     .branch-sync {
-        font-family: var(--font-mono);
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+    }
+
+    .branch-sync :global(.tr-chip) {
+        height: 18px;
+        padding: 0 6px;
         font-size: 9.5px;
         font-weight: 600;
-    }
-
-    .branch-sync--ahead {
-        color: var(--warning);
-    }
-
-    .branch-sync--behind {
-        color: var(--info);
     }
 
     .branch-actions {
@@ -1329,6 +1403,36 @@
         gap: 4px;
         align-items: center;
         margin-left: auto;
+    }
+
+    .link-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 27px;
+        min-width: 0;
+        max-width: 100%;
+        padding: 0 9px;
+        border: 0;
+        border-radius: var(--tr-radius-sm);
+        color: var(--tr-muted);
+        font-size: 12px;
+        font-weight: 520;
+        white-space: nowrap;
+        text-decoration: none;
+        transition:
+            background 0.14s var(--tr-ease),
+            color 0.14s var(--tr-ease);
+    }
+
+    .link-btn:hover {
+        background: var(--tr-bg-hover);
+        color: var(--tr-ink);
+    }
+
+    .link-btn:focus-visible {
+        outline: 2px solid var(--tr-accent);
+        outline-offset: 2px;
     }
 
     .branch-pr {
@@ -1342,6 +1446,13 @@
         min-height: 0;
         padding: 0 16px 16px;
         overflow: hidden;
+    }
+
+    .diff-selectable {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-height: 0;
     }
 
     .diff-tool {
@@ -1362,7 +1473,7 @@
 
         .change-pane {
             border-right: 0;
-            border-bottom: 1px solid var(--line);
+            border-bottom: 1px solid var(--tr-line);
         }
     }
 </style>

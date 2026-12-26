@@ -1,5 +1,7 @@
 <script lang="ts">
-    import Icon from './Icon.svelte';
+    import type { Attachment } from 'svelte/attachments';
+
+    import { SearchInput } from 'tool-roll';
 
     interface Props {
         value: string;
@@ -21,39 +23,28 @@
         disabled = false,
     }: Props = $props();
 
-    function onkeydown(event: KeyboardEvent): void {
-        if (event.key !== 'Escape' || !value) return;
-        event.preventDefault();
-        onchange('');
-    }
+    const filterKeys: Attachment<HTMLDivElement> = node => {
+        function onkeydown(event: KeyboardEvent): void {
+            if (event.key !== 'Escape' || !value) return;
+            event.preventDefault();
+            onchange('');
+        }
+        node.addEventListener('keydown', onkeydown);
+        return () => node.removeEventListener('keydown', onkeydown);
+    };
 </script>
 
-<div class="path-filter">
-    <div class="search-wrap">
-        <Icon name="search" size={13} />
-        <input
-            class="input input--search"
-            type="search"
-            {placeholder}
-            aria-label={ariaLabel}
-            {value}
-            {disabled}
-            oninput={(event) => onchange(event.currentTarget.value)}
-            onkeydown={onkeydown}
-        />
-    </div>
+<div class="path-filter" role="search" {@attach filterKeys}>
+    <SearchInput
+        {value}
+        oninput={onchange}
+        {placeholder}
+        {ariaLabel}
+        {disabled}
+        class="path-filter__search"
+    />
     {#if value && shown !== undefined && total !== undefined}
-        <span class="path-filter__count faint">{shown}/{total}</span>
-    {/if}
-    {#if value}
-        <button
-            type="button"
-            class="icon-btn icon-btn--inline"
-            aria-label="Clear file filter"
-            onclick={() => onchange('')}
-        >
-            <Icon name="close" size={13} />
-        </button>
+        <span class="path-filter__count tr-mono tr-faint">{shown}/{total}</span>
     {/if}
 </div>
 
@@ -64,23 +55,22 @@
         gap: 6px;
         align-items: center;
         padding: 6px 10px;
-        border-bottom: 1px solid var(--line);
+        border-bottom: 1px solid var(--tr-line);
     }
 
-    .search-wrap {
+    .path-filter :global(.path-filter__search) {
         flex: 1;
         min-width: 0;
-        margin: 0;
     }
 
-    .path-filter :global(.input--search) {
+    .path-filter :global(.path-filter__search .tr-search__input) {
         height: 28px;
         font-size: 11px;
     }
 
     .path-filter__count {
         flex: none;
-        font-family: var(--font-mono);
+        font-family: var(--tr-font-mono);
         font-size: 9.5px;
     }
 </style>

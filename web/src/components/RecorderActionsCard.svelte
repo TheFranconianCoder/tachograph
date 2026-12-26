@@ -1,5 +1,6 @@
 <script lang="ts">
-    import Icon from './ui/Icon.svelte';
+    import { Button, Icon } from 'tool-roll';
+
     import type { Status } from '../lib/types';
 
     interface Props {
@@ -12,42 +13,47 @@
     const { status, busy, onToggleRecording, onToggleAutostart }: Props = $props();
 </script>
 
-<section class="panel">
-    <div class="panel-body">
-        <button
-            type="button"
-            class="btn btn--secondary recorder-action"
-            onclick={onToggleRecording}
-            disabled={busy || !status}
-        >
-            <Icon name={status?.paused ? 'play' : 'pause'} size={15} />
-            {status?.paused ? 'Resume recording' : 'Pause recording'}
-        </button>
+<section class="recorder-card">
+    <Button
+        variant="secondary"
+        fullWidth
+        loading={busy}
+        disabled={!status}
+        onclick={onToggleRecording}
+    >
+        <Icon name={status?.paused ? 'play' : 'pause'} size={15} />
+        {status?.paused ? 'Resume recording' : 'Pause recording'}
+    </Button>
 
-        <label class="autostart">
-            <input
-                type="checkbox"
-                checked={status?.autostart ?? false}
-                disabled={busy || !status}
-                onchange={event => onToggleAutostart(event.currentTarget.checked)}
-            />
-            <span>Start at login</span>
-            <span class="autostart-note">without opening the UI</span>
-        </label>
-    </div>
+    <label class="autostart">
+        <input
+            type="checkbox"
+            checked={status?.autostart ?? false}
+            disabled={busy || !status}
+            onchange={event => onToggleAutostart(event.currentTarget.checked)}
+        />
+        <span>Start at login</span>
+        <span class="autostart-note">without opening the UI</span>
+    </label>
 </section>
 
 <style>
-    .recorder-action {
-        width: 100%;
+    .recorder-card {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 10px 12px;
+        border: 1px solid var(--tr-line);
+        border-radius: var(--tr-radius-lg);
+        background: var(--tr-bg-elevated);
+        box-shadow: var(--tr-shadow-1);
     }
 
     .autostart {
         display: flex;
-        gap: 7px;
         align-items: center;
-        margin-top: 11px;
-        color: var(--muted);
+        gap: 7px;
+        color: var(--tr-muted);
         font-size: 12px;
         cursor: pointer;
     }
@@ -55,11 +61,11 @@
     .autostart input {
         width: 14px;
         height: 14px;
-        accent-color: var(--accent);
+        accent-color: var(--tr-accent);
     }
 
     .autostart-note {
-        color: var(--faint);
+        color: var(--tr-faint);
         font-size: 10.5px;
     }
 </style>

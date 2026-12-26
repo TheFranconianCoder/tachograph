@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { tooltip } from '../../lib/tooltip.svelte';
+    import { tooltipAttachment } from '../../lib/tooltip.svelte';
 
     interface Props {
         dirty: boolean;
@@ -9,10 +9,9 @@
 </script>
 
 <span
-    class="dirty-marker"
-    class:is-dirty={dirty}
+    class={["dirty-marker", (dirty) && "is-dirty"]}
     role={dirty ? 'img' : undefined}
-    use:tooltip={dirty ? 'Uncommitted changes in the worktree' : ''}
+    {@attach tooltipAttachment(() => (dirty ? 'Uncommitted changes in the worktree' : ''))}
     aria-label={dirty ? 'Uncommitted changes in the worktree' : undefined}
 >
     <span class="dirty-marker__dot"></span>
@@ -31,7 +30,7 @@
         width: 6px;
         height: 6px;
         border-radius: 50%;
-        background: var(--warning);
+        background: var(--tr-warning);
         visibility: hidden;
     }
 

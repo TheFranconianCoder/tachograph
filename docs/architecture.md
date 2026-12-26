@@ -195,6 +195,14 @@ The UI lives in `web/` and is built into `internal/web/dist` with `go:embed`.
 - Only one UI window is active. A second window announces itself over `BroadcastChannel`, focuses the
   existing window, and closes itself when the browser allows it.
 - The installed PWA uses the Window Controls Overlay; a browser tab keeps the normal topbar.
+- The UI uses the shared Tool Roll component library and design tokens
+  (`tool-roll/style.css`; Inter and Fira Code come from Tool Roll's bundled `@fontsource`
+  dependencies); `AppLayout` is the application shell (no sidebar; brand
+  and connection status in the topbar, built-in Settings and theme actions, framed scroll surface
+  and scroll-to-top FAB), and dialogs, controls, status chips/lamps, cards and alerts come from
+  Tool Roll while app-specific composites adapt its tokens and icons. The Settings dialog exposes
+  the theme selector and runtime summary. Read-only diff, patch and output regions are selectable
+  via `.tr-selectable` (ADR 0008).
 
 The main views are the overview (status, roots, worktree setup, projects), the timeline drawer, the
 Git drawer (Changes, History, Branches), and the branch comparison drawer. The Changes tab is the

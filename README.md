@@ -289,11 +289,13 @@ five minutes.
 The status card shows `Recording: on`, the trigger engine (`watchexec` or `poll`), the diff renderer
 (`delta`, `difftastic` or `git diff`), total snapshots and the last snapshot time. A three-part strip
 summarizes the recorder state of all worktrees: **watching**, **polling** and **idle**. Every worktree row shows its state (`watching`, `polling`, `idle`,
-`paused`, `error`), `N snap` / `N snaps`, the snapshot age, the cumulative `+/-` diffstats for
-linked worktrees and the current poll interval on hover. Linked worktrees show the cumulative added
-and deleted lines since initialization; the main worktree deliberately stays without diffstats. The
-newest diffstats per worktree are persisted in `$XDG_STATE_HOME/tachograph/activity.json` and
-restored on startup.
+`paused`, `error`), `N snap` / `N snaps`, the snapshot age and, for linked worktrees, the cumulative
+`+/-` diffstats. Hovering the state uses the Tool Roll tooltip style and explains that state:
+watchexec watching, active polling with its interval, hibernated idle polling, paused recording or
+the snapshot error. Snapshot counts, ages and diffstats carry no tooltip. Linked worktrees show the
+cumulative added and deleted lines since initialization; the main worktree deliberately stays
+without diffstats. The newest diffstats per worktree are persisted in
+`$XDG_STATE_HOME/tachograph/activity.json` and restored on startup.
 
 A small dot at the left edge of the project header and of every worktree row marks a **dirty** source
 worktree: `git status` reports uncommitted or untracked, non-ignored changes against `HEAD`. The
@@ -317,13 +319,15 @@ normal topbar.
 A heartbeat every 20 s keeps the stream alive; reconnects fetch a fresh snapshot, so no delta is
 missed. There is no status polling in the browser.
 
-The interface follows the Thought Keeper design system: warm paper in light, graphite in dark, one
-functional accent and semantic colours only for states. JetBrains Mono ships as a self-hosted variable
-web font, so paths, metadata and diff panes keep the same monospace face on every platform. The
-theme starts at `auto` (follow the OS); the sun/moon button in the topbar cycles auto → light → dark
-and stores the choice. Every hint is a custom tooltip: one fixed, inverted surface above all overlays,
-shown after a short hover delay, immediately on keyboard focus, and dismissed by pointer, scroll,
-resize, click or Escape.
+The interface follows the shared Tool Roll design system: warm paper in light, graphite in dark, one
+functional accent and semantic colours only for states. Tool Roll's `AppLayout` is the shell: the
+framed main surface, topbar brand, built-in Settings and theme actions, connection chip, scrolling
+and scroll-to-top button all come from it. Inter and Fira Code are loaded as self-hosted web fonts
+through Tool Roll's bundled `@fontsource` dependencies, so UI text, paths, metadata and diff panes keep the same faces on every platform. The
+theme starts at `auto` (follow the OS); the theme button in the topbar cycles auto → light → dark
+and stores the choice (the Settings dialog exposes the same selector). Every hint uses Tool Roll tokens with one fixed, inverted
+surface above all overlays, shown after a short hover delay, immediately on keyboard focus, and
+dismissed by pointer, scroll, resize, click or Escape.
 
 Deleted worktrees are removed on the next scan: the placeholder, its snapshot branch, its last-active
 timestamp and its diffstats disappear. When it was the project's last worktree, the whole project

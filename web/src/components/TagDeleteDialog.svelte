@@ -1,5 +1,5 @@
 <script lang="ts">
-    import Modal from './ui/Modal.svelte';
+    import { Alert, Button, Checkbox, Dialog } from 'tool-roll';
     import Select from './ui/Select.svelte';
     import { deleteTag } from '../lib/git';
     import type { GitOperation } from '../lib/git';
@@ -70,16 +70,15 @@
     });
 </script>
 
-<Modal open={true} title="Delete tag" description={`Tag ${name}`} width="500px" onClose={close}>
+<Dialog open={true} title="Delete tag" description={`Tag ${name}`} width="500px" onClose={close}>
     <div class="delete-body">
         <p class="muted note">
             The local tag is removed. Deleting it on a remote is optional and cannot be undone.
         </p>
 
-        <label class="checkbox">
-            <input type="checkbox" bind:checked={deleteRemote} disabled={busy || remotes.length === 0} />
+        <Checkbox bind:checked={deleteRemote} disabled={busy || remotes.length === 0}>
             Also delete this tag on a remote
-        </label>
+        </Checkbox>
 
         {#if deleteRemote}
             <div class="field">
@@ -99,22 +98,20 @@
         {/if}
 
         {#if output}
-            <p class="muted mono operation-output">{output}</p>
+            <p class="muted mono operation-output tr-selectable">{output}</p>
         {/if}
         {#if error}
-            <p class="notice notice--error operation-error">{error}</p>
+            <div class="operation-error"><Alert tone="danger">{error}</Alert></div>
         {/if}
 
         <div class="actions">
-            <button type="button" class="btn btn--ghost btn--sm" onclick={close} disabled={busy}>
-                Cancel
-            </button>
-            <button type="button" class="btn btn--danger btn--sm" onclick={submit} disabled={!canDelete}>
+            <Button variant="ghost" size="sm" onclick={close} disabled={busy}>Cancel</Button>
+            <Button variant="danger" size="sm" onclick={submit} disabled={!canDelete}>
                 {busy ? 'Deleting…' : 'Delete tag'}
-            </button>
+            </Button>
         </div>
     </div>
-</Modal>
+</Dialog>
 
 <style>
     .delete-body {
@@ -130,17 +127,10 @@
     }
 
     .field-label {
-        color: var(--faint);
+        color: var(--tr-faint);
         font-size: 9.5px;
         text-transform: uppercase;
         letter-spacing: 0.05em;
-    }
-
-    .checkbox {
-        display: flex;
-        gap: 6px;
-        align-items: center;
-        font-size: 11.5px;
     }
 
     .note {
@@ -154,8 +144,7 @@
         white-space: pre-wrap;
     }
 
-    .operation-error {
-        margin: 0;
+    .operation-error :global(.tr-alert__text) {
         white-space: pre-wrap;
     }
 

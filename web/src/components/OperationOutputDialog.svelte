@@ -1,5 +1,5 @@
 <script lang="ts">
-    import Modal from './ui/Modal.svelte';
+    import { Alert, Button, Chip, Dialog } from 'tool-roll';
     import Icon from './ui/Icon.svelte';
     import { cancelGitOperation, fetchGitOperationOutput } from '../lib/git';
     import type { GitOperation } from '../lib/git';
@@ -101,7 +101,7 @@
     }
 </script>
 
-<Modal
+<Dialog
     open={true}
     title="Operation details"
     description={`${operation.kind} · ${operation.state}`}
@@ -110,26 +110,21 @@
 >
     {#snippet footer()}
         {#if canCancel}
-            <button
-                type="button"
-                class="btn btn--ghost btn--sm"
-                disabled={cancelling}
-                onclick={cancel}
-            >
+            <Button variant="ghost" size="sm" disabled={cancelling} onclick={cancel}>
                 Cancel operation
-            </button>
+            </Button>
         {/if}
-        <button type="button" class="btn btn--ghost btn--sm" onclick={() => void copy()}>
+        <Button variant="ghost" size="sm" onclick={() => void copy()}>
             {copied ? 'Copied' : 'Copy'}
-        </button>
-        <button type="button" class="btn btn--primary btn--sm" onclick={onClose}>Close</button>
+        </Button>
+        <Button variant="primary" size="sm" onclick={onClose}>Close</Button>
     {/snippet}
 
     <dl class="meta">
         {#each metadata as entry (entry.label)}
             <div class="meta-row">
                 <dt>{entry.label}</dt>
-                <dd class="mono">{entry.value}</dd>
+                <dd class="mono tr-selectable">{entry.value}</dd>
             </div>
         {/each}
     </dl>
@@ -137,9 +132,11 @@
     <div class="output-head">
         <span class="field-label">Output</span>
         {#if truncated}
-            <span class="chip chip--warn truncation">
-                <Icon name="warning" size={11} />
-                Truncated at the output limit
+            <span class="truncation">
+                <Chip tone="warning">
+                    <Icon name="warning" size={11} />
+                    Truncated at the output limit
+                </Chip>
             </span>
         {/if}
     </div>
@@ -148,14 +145,14 @@
         {#if loading}
             <p class="muted note">Loading output…</p>
         {:else if loadError}
-            <p class="notice notice--error note">{loadError}</p>
+            <Alert tone="danger">{loadError}</Alert>
         {:else if detail}
-            <pre class="mono">{detail}</pre>
+            <pre class="mono tr-selectable">{detail}</pre>
         {:else}
-            <p class="muted note">{operationText(operation)}</p>
+            <p class="muted note tr-selectable">{operationText(operation)}</p>
         {/if}
     </div>
-</Modal>
+</Dialog>
 
 <style>
     .meta {
@@ -171,7 +168,7 @@
     }
 
     .meta dt {
-        color: var(--faint);
+        color: var(--tr-faint);
         font-size: 9.5px;
         letter-spacing: 0.04em;
         text-transform: uppercase;
@@ -193,6 +190,13 @@
     }
 
     .truncation {
+        display: inline-flex;
+    }
+
+    .truncation :global(.tr-chip) {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
         height: 18px;
         font-size: 9px;
     }
@@ -201,9 +205,9 @@
         max-height: 46vh;
         overflow: auto;
         padding: 8px 10px;
-        border: 1px solid var(--line);
-        border-radius: var(--radius-sm);
-        background: var(--bg);
+        border: 1px solid var(--tr-line);
+        border-radius: var(--tr-radius-sm);
+        background: var(--tr-bg);
     }
 
     .output pre {

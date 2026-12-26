@@ -15,7 +15,7 @@ allow:
   - Zlib
   - BSL-1.0
 
-  # Bundled font (JetBrains Mono).
+  # Bundled font families (Inter, Fira Code).
   - OFL-1.1
 
   # Same license as the project.

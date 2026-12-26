@@ -1,5 +1,7 @@
 <script lang="ts">
-    import { tooltip } from '../lib/tooltip.svelte';
+    import { Chip } from 'tool-roll';
+
+    import { tooltipAttachment } from '../lib/tooltip.svelte';
     import type { Worktree } from '../lib/types';
 
     interface Props {
@@ -11,36 +13,49 @@
 
 {#if worktree.conflicts}
     <span
-        class="chip chip--danger state-chip"
-        use:tooltip={`${worktree.conflicts} unmerged ${worktree.conflicts === 1 ? 'path' : 'paths'}; resolve them in a terminal`}
+        class="state-chip"
+        {@attach tooltipAttachment(() => (`${worktree.conflicts} unmerged ${worktree.conflicts === 1 ? 'path' : 'paths'}; resolve them in a terminal`))}
     >
-        conflict {worktree.conflicts}
+        <Chip tone="danger" count={worktree.conflicts}>conflict</Chip>
     </span>
 {/if}
 {#if worktree.squash}
-    <span class="chip chip--warn state-chip" use:tooltip={'A squash merge is pending; finish or abort it in the Git drawer'}>
-        squash
+    <span
+        class="state-chip"
+        {@attach tooltipAttachment(() => ('A squash merge is pending; finish or abort it in the Git drawer'))}
+    >
+        <Chip tone="warning">squash</Chip>
     </span>
 {/if}
 {#if worktree.merge}
-    <span class="chip chip--warn state-chip" use:tooltip={'A merge is in progress and must be finished in a terminal'}>
-        merge
+    <span
+        class="state-chip"
+        {@attach tooltipAttachment(() => ('A merge is in progress and must be finished in a terminal'))}
+    >
+        <Chip tone="warning">merge</Chip>
     </span>
 {/if}
 {#if worktree.rebase}
-    <span class="chip chip--warn state-chip" use:tooltip={'A rebase is in progress and must be finished in a terminal'}>
-        rebase
+    <span
+        class="state-chip"
+        {@attach tooltipAttachment(() => ('A rebase is in progress and must be finished in a terminal'))}
+    >
+        <Chip tone="warning">rebase</Chip>
     </span>
 {/if}
 {#if worktree.cherryPick}
-    <span class="chip chip--warn state-chip" use:tooltip={'A cherry-pick is in progress and must be finished in a terminal'}>
-        cherry-pick
+    <span
+        class="state-chip"
+        {@attach tooltipAttachment(() => ('A cherry-pick is in progress and must be finished in a terminal'))}
+    >
+        <Chip tone="warning">cherry-pick</Chip>
     </span>
 {/if}
 
 <style>
     .state-chip {
-        font-size: 9px;
-        font-weight: 600;
+        display: inline-flex;
+        flex: none;
+        align-items: center;
     }
 </style>

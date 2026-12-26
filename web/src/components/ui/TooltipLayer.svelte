@@ -3,14 +3,12 @@
 
     import { dismissOnGlobalEvents, TOOLTIP_ID, tooltipState } from '../../lib/tooltip.svelte';
 
-    const GAP = 8;
+    const GAP = 6;
     const MARGIN = 8;
 
     let node = $state<HTMLDivElement | null>(null);
     let top = $state(0);
     let left = $state(0);
-    let above = $state(true);
-    let arrowX = $state(0);
 
     onMount(dismissOnGlobalEvents);
 
@@ -41,22 +39,17 @@
             maxTop
         );
 
-        above = placeAbove;
         left = nextLeft;
         top = nextTop;
-        arrowX = Math.min(Math.max(anchorCenter - nextLeft, 12), Math.max(12, width - 12));
     });
 </script>
 
 <div
     bind:this={node}
     id={TOOLTIP_ID}
-    class="tooltip"
-    class:is-visible={tooltipState.visible}
-    class:is-above={above}
-    class:is-below={!above}
+    class={['tooltip', tooltipState.visible && 'is-visible']}
     role="tooltip"
-    style={`top: ${top}px; left: ${left}px; --tooltip-arrow-x: ${arrowX}px`}
+    style={`top: ${top}px; left: ${left}px`}
 >
     {tooltipState.text}
 </div>

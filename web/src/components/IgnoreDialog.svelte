@@ -1,5 +1,5 @@
 <script lang="ts">
-    import Modal from './ui/Modal.svelte';
+    import { Alert, Button, Dialog } from 'tool-roll';
     import { fetchIgnorePreview, ignoreFile } from '../lib/git';
     import type { GitIgnorePreview, GitOperation } from '../lib/git';
 
@@ -84,13 +84,13 @@
     });
 </script>
 
-<Modal open={true} title="Ignore file" description={file} width="600px" onClose={close}>
+<Dialog open={true} title="Ignore file" description={file} width="600px" onClose={close}>
     <div class="ignore-body">
         {#if loading}
             <p class="muted note">Building the ignore patterns…</p>
         {:else if !preview}
             {#if error}
-                <p class="notice notice--error">{error}</p>
+                <Alert tone="danger">{error}</Alert>
             {/if}
         {:else}
             <p class="muted note">
@@ -99,7 +99,7 @@
             </p>
             <div class="options" role="radiogroup" aria-label="Ignore pattern">
                 {#each preview.patterns as option (option.pattern)}
-                    <label class="option" class:selected={selected === option.pattern}>
+                    <label class={["option", (selected === option.pattern) && "selected"]}>
                         <input
                             type="radio"
                             name="ignore-pattern"
@@ -109,37 +109,30 @@
                         />
                         <span class="option__body">
                             <span class="option__label">{option.label}</span>
-                            <span class="option__pattern mono">{option.pattern}</span>
+                            <span class="option__pattern mono tr-selectable">{option.pattern}</span>
                             {#if option.hint}
                                 <span class="option__hint muted">{option.hint}</span>
                             {/if}
                         </span>
                     </label>
                 {:else}
-                    <p class="notice notice--warn">No ignore pattern is available for this file.</p>
+                    <Alert tone="warning">No ignore pattern is available for this file.</Alert>
                 {/each}
             </div>
         {/if}
 
         {#if error && preview}
-            <p class="notice notice--error operation-error">{error}</p>
+            <div class="operation-error"><Alert tone="danger">{error}</Alert></div>
         {/if}
 
         <div class="actions">
-            <button type="button" class="btn btn--ghost btn--sm" onclick={close} disabled={busy}>
-                Cancel
-            </button>
-            <button
-                type="button"
-                class="btn btn--primary btn--sm"
-                onclick={submit}
-                disabled={!canIgnore}
-            >
+            <Button variant="ghost" size="sm" onclick={close} disabled={busy}>Cancel</Button>
+            <Button variant="primary" size="sm" onclick={submit} disabled={!canIgnore}>
                 {busy ? 'Ignoring…' : 'Ignore file'}
-            </button>
+            </Button>
         </div>
     </div>
-</Modal>
+</Dialog>
 
 <style>
     .ignore-body {
@@ -165,25 +158,25 @@
         gap: 9px;
         align-items: flex-start;
         padding: 8px 10px;
-        border: 1px solid var(--line);
-        border-radius: var(--radius-sm);
-        background: var(--bg);
+        border: 1px solid var(--tr-line);
+        border-radius: var(--tr-radius-sm);
+        background: var(--tr-bg);
         cursor: pointer;
     }
 
     .option:hover {
-        background: var(--bg-hover);
+        background: var(--tr-bg-hover);
     }
 
     .option.selected {
-        border-color: var(--accent);
-        background: var(--accent-soft);
+        border-color: var(--tr-accent);
+        background: var(--tr-accent-soft);
     }
 
     .option input {
         flex: none;
         margin-top: 2px;
-        accent-color: var(--accent);
+        accent-color: var(--tr-accent);
     }
 
     .option__body {
@@ -208,8 +201,7 @@
         line-height: 1.4;
     }
 
-    .operation-error {
-        margin: 0;
+    .operation-error :global(.tr-alert__text) {
         white-space: pre-wrap;
     }
 

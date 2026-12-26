@@ -61,7 +61,7 @@
 </script>
 
 {#if diff}
-    <pre class="diff" aria-busy={loading} bind:this={pane}>{#each diffRows as row, index (index)}<span class={row.kind}>{#each row.tokens as token}<span class={token.className} style={token.style}>{token.text}</span>{/each}</span>{/each}</pre>
+    <pre class="diff tr-selectable" aria-busy={loading} bind:this={pane}>{#each diffRows as row, index (index)}<span class={row.kind}>{#each row.tokens as token}<span class={token.className} style={token.style}>{token.text}</span>{/each}</span>{/each}</pre>
 {:else}
     <p class="muted diff-note">{emptyText}</p>
 {/if}
@@ -74,11 +74,11 @@
         padding: 12px;
         overflow: auto;
         scrollbar-gutter: stable;
-        border: 1px solid var(--line);
-        border-radius: var(--radius-sm);
-        background: var(--bg);
-        color: var(--ink-2);
-        font-family: var(--font-mono);
+        border: 1px solid var(--tr-line);
+        border-radius: var(--tr-radius-sm);
+        background: var(--tr-bg);
+        color: var(--tr-ink-2);
+        font-family: var(--tr-font-mono);
         font-size: 12px;
         line-height: 1.5;
     }
@@ -89,15 +89,15 @@
     }
 
     .diff .add {
-        color: var(--success);
+        color: var(--tr-success);
     }
 
     .diff .del {
-        color: var(--danger);
+        color: var(--tr-danger);
     }
 
     .diff .hunk {
-        color: var(--info);
+        color: var(--tr-info);
     }
 
     .diff-note {

@@ -71,6 +71,7 @@ tasks:
       - web/icons/pictogram.svg
       - web/scripts/render-icons.mjs
       - web/public/manifest.webmanifest
+      - web/public/fonts/**/*
     generates:
       - internal/web/dist/index.html
       - web/public/icon.svg
@@ -89,8 +90,13 @@ tasks:
     dir: web
     cmd: pnpm run dev
 
+  web:lint:
+    desc: Lint the PWA independently of the build (fails on warnings)
+    dir: web
+    cmd: pnpm run lint
+
   web:check:
-    desc: Type-check the PWA
+    desc: Type-check and lint the PWA
     dir: web
     cmd: pnpm run check
 

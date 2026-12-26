@@ -18,6 +18,8 @@ which owns orientation and the working agreements.
 | [ADR 0004](adr/0004-tests-ignore-the-developers-git-config.md) | Why tests ignore the developer's Git configuration |
 | [ADR 0005](adr/0005-operation-output-preview-and-detail.md) | Why operation output is a bounded preview with an on-demand detail |
 | [ADR 0006](adr/0006-pull-gates-on-tracked-modifications.md) | Why pull gates on tracked modifications rather than worktree dirtiness |
+| [ADR 0007](adr/0007-portier-is-an-optional-runner.md) | Portier is an optional runner, not a dependency |
+| [ADR 0008](adr/0008-adopt-tool-roll-as-ui-system.md) | Adopt Tool Roll as the UI design system |
 | [Product plan](plans/tachograph.md) | Product direction, milestones, and the implemented scope |
 
 ## Reading paths

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import Modal from './ui/Modal.svelte';
+    import { Alert, Button, Checkbox, Dialog, Input, Textarea } from 'tool-roll';
     import Select from './ui/Select.svelte';
     import { createTag } from '../lib/git';
     import type { GitOperation } from '../lib/git';
@@ -79,7 +79,7 @@
     });
 </script>
 
-<Modal
+<Dialog
     open={true}
     title="Create tag"
     description={`Tag commit ${commit.slice(0, 8)}`}
@@ -89,37 +89,30 @@
     <div class="tag-body">
         <label class="field">
             <span class="field-label">Tag name</span>
-            <input
-                class="input mono"
-                bind:value={name}
-                disabled={busy}
-                placeholder="v1.2.3"
-                spellcheck="false"
-            />
+            <Input bind:value={name} disabled={busy} placeholder="v1.2.3" mono />
         </label>
 
-        <label class="checkbox">
-            <input type="checkbox" bind:checked={annotated} disabled={busy} />
+        <Checkbox bind:checked={annotated} disabled={busy}>
             Annotated tag with a message
-        </label>
+        </Checkbox>
 
         {#if annotated}
             <label class="field">
                 <span class="field-label">Tag message</span>
-                <textarea
-                    class="input message"
-                    rows="4"
+                <Textarea
+                    class="message"
+                    rows={4}
                     bind:value={message}
                     disabled={busy}
                     placeholder="Describe this release"
-                ></textarea>
+                    mono
+                />
             </label>
         {/if}
 
-        <label class="checkbox">
-            <input type="checkbox" bind:checked={push} disabled={busy || remotes.length === 0} />
+        <Checkbox bind:checked={push} disabled={busy || remotes.length === 0}>
             Push the tag after creating it
-        </label>
+        </Checkbox>
 
         {#if push}
             <div class="field">
@@ -133,22 +126,20 @@
         {/if}
 
         {#if output}
-            <p class="muted mono operation-output">{output}</p>
+            <p class="muted mono operation-output tr-selectable">{output}</p>
         {/if}
         {#if error}
-            <p class="notice notice--error operation-error">{error}</p>
+            <div class="operation-error"><Alert tone="danger">{error}</Alert></div>
         {/if}
 
         <div class="actions">
-            <button type="button" class="btn btn--ghost btn--sm" onclick={close} disabled={busy}>
-                Cancel
-            </button>
-            <button type="button" class="btn btn--primary btn--sm" onclick={submit} disabled={!canCreate}>
+            <Button variant="ghost" size="sm" onclick={close} disabled={busy}>Cancel</Button>
+            <Button variant="primary" size="sm" onclick={submit} disabled={!canCreate}>
                 {busy ? 'Creating…' : 'Create tag'}
-            </button>
+            </Button>
         </div>
     </div>
-</Modal>
+</Dialog>
 
 <style>
     .tag-body {
@@ -164,23 +155,14 @@
     }
 
     .field-label {
-        color: var(--faint);
+        color: var(--tr-faint);
         font-size: 9.5px;
         text-transform: uppercase;
         letter-spacing: 0.05em;
     }
 
-    .checkbox {
-        display: flex;
-        gap: 6px;
-        align-items: center;
-        font-size: 11.5px;
-    }
-
-    .message {
+    .tag-body :global(.message) {
         min-height: 90px;
-        resize: vertical;
-        font-family: var(--font-mono);
         font-size: 11.5px;
         line-height: 1.45;
     }
@@ -196,8 +178,7 @@
         white-space: pre-wrap;
     }
 
-    .operation-error {
-        margin: 0;
+    .operation-error :global(.tr-alert__text) {
         white-space: pre-wrap;
     }
 

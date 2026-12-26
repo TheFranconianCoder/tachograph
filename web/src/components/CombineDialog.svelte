@@ -1,6 +1,6 @@
 <script lang="ts">
     import { untrack } from 'svelte';
-    import Modal from './ui/Modal.svelte';
+    import { Alert, Button, Checkbox, Chip, Dialog, Textarea } from 'tool-roll';
     import Select from './ui/Select.svelte';
     import { baseName } from '../lib/format';
     import { combineCommits, fetchCombinePreview } from '../lib/git';
@@ -132,7 +132,7 @@
     });
 </script>
 
-<Modal
+<Dialog
     open={true}
     title="Combine commits"
     description={`Rewrite ${commits.length} commits at the branch tip into one commit`}
@@ -160,37 +160,38 @@
         {#if loading}
             <p class="muted">Preparing the rewrite…</p>
         {:else if error}
-            <p class="notice notice--error">{error}</p>
+            <Alert tone="danger">{error}</Alert>
             <p class="muted hint">
                 A rewrite can only combine a contiguous run that ends at the checked-out branch tip.
                 Open the branch's worktree and select its latest commits.
             </p>
         {:else if preview}
             <div class="summary">
-                <span class="chip chip--accent">{preview.branch}</span>
-                <span class="chip mono">tip {preview.head.slice(0, 8)}</span>
-                <span class="chip mono">parent {preview.parent.slice(0, 8)}</span>
+                <Chip tone="accent">{preview.branch}</Chip>
+                <Chip mono>tip {preview.head.slice(0, 8)}</Chip>
+                <Chip mono>parent {preview.parent.slice(0, 8)}</Chip>
                 {#if preview.published}
-                    <span class="chip chip--warn">published</span>
+                    <Chip tone="warning">published</Chip>
                 {/if}
             </div>
 
             {#if !preview.clean}
-                <p class="notice notice--warn">
+                <Alert tone="warning">
                     The worktree has uncommitted changes. Commit or stash them in a terminal first.
-                </p>
+                </Alert>
             {/if}
             {#if preview.published}
-                <div class="notice notice--warn published">
-                    <p>These commits already exist on the upstream branch. Rewriting changes local history only.</p>
-                    <label class="checkbox">
-                        <input type="checkbox" bind:checked={allowPublished} disabled={busy} />
-                        Rewrite published commits
-                    </label>
+                <div class="published">
+                    <Alert tone="warning">
+                        <p>These commits already exist on the upstream branch. Rewriting changes local history only.</p>
+                        <Checkbox bind:checked={allowPublished} disabled={busy}>
+                            Rewrite published commits
+                        </Checkbox>
+                    </Alert>
                 </div>
             {/if}
 
-            <div class="commit-list">
+            <div class="commit-list tr-selectable">
                 {#each preview.commits as commit (commit.hash)}
                     <div class="commit-row">
                         <span class="mono faint">{commit.hash.slice(0, 10)}</span>
@@ -201,34 +202,33 @@
 
             <label class="field">
                 <span class="field-label">Combined commit message</span>
-                <textarea
-                    class="input message"
-                    rows="5"
+                <Textarea
+                    class="message"
+                    rows={5}
                     bind:value={message}
                     oninput={() => (messageTouched = true)}
                     disabled={busy}
                     placeholder="Describe the combined change"
-                ></textarea>
+                    mono
+                />
             </label>
         {/if}
 
         {#if operationOutput}
-            <p class="muted mono operation-output">{operationOutput}</p>
+            <p class="muted mono operation-output tr-selectable">{operationOutput}</p>
         {/if}
         {#if operationError}
-            <p class="notice notice--error operation-error">{operationError}</p>
+            <div class="operation-error"><Alert tone="danger">{operationError}</Alert></div>
         {/if}
 
         <div class="actions">
-            <button type="button" class="btn btn--ghost btn--sm" onclick={close} disabled={busy}>
-                Cancel
-            </button>
-            <button type="button" class="btn btn--primary btn--sm" onclick={submit} disabled={!canCombine}>
+            <Button variant="ghost" size="sm" onclick={close} disabled={busy}>Cancel</Button>
+            <Button variant="primary" size="sm" onclick={submit} disabled={!canCombine}>
                 {busy ? 'Combining…' : 'Combine commits'}
-            </button>
+            </Button>
         </div>
     </div>
-</Modal>
+</Dialog>
 
 <style>
     .combine-body {
@@ -252,7 +252,7 @@
     }
 
     .field-label {
-        color: var(--faint);
+        color: var(--tr-faint);
         font-size: 9.5px;
         text-transform: uppercase;
         letter-spacing: 0.05em;
@@ -279,8 +279,8 @@
         max-height: 200px;
         overflow-y: auto;
         scrollbar-gutter: stable;
-        border: 1px solid var(--line);
-        border-radius: var(--radius-sm);
+        border: 1px solid var(--tr-line);
+        border-radius: var(--tr-radius-sm);
     }
 
     .commit-row {
@@ -288,7 +288,7 @@
         gap: 8px;
         align-items: center;
         padding: 5px 8px;
-        border-bottom: 1px solid var(--line);
+        border-bottom: 1px solid var(--tr-line);
         font-size: 12px;
     }
 
@@ -296,23 +296,14 @@
         border-bottom: 0;
     }
 
-    .message {
+    .combine-body :global(.message) {
         min-height: 110px;
-        resize: vertical;
-        font-family: var(--font-mono);
         font-size: 11.5px;
         line-height: 1.45;
     }
 
     .published p {
         margin: 0 0 6px;
-    }
-
-    .checkbox {
-        display: flex;
-        gap: 6px;
-        align-items: center;
-        font-size: 11.5px;
     }
 
     .hint {
@@ -326,8 +317,7 @@
         white-space: pre-wrap;
     }
 
-    .operation-error {
-        margin: 0;
+    .operation-error :global(.tr-alert__text) {
         white-space: pre-wrap;
     }
 

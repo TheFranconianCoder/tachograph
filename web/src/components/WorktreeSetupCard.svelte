@@ -1,6 +1,6 @@
 <script lang="ts">
-    import Icon from './ui/Icon.svelte';
-    import { tooltip } from '../lib/tooltip.svelte';
+    import { Alert, Button, Checkbox, Icon, IconButton, Input, Tooltip } from 'tool-roll';
+
     import type { WorktreeSetup } from '../lib/types';
 
     interface Props {
@@ -99,14 +99,14 @@
     }
 </script>
 
-<details class="panel panel--collapsible">
-    <summary class="panel-head">
-        <span class="panel-title">Worktree setup</span>
-        <span class="count">{patterns.length} copies</span>
-        <Icon name="chevron" size={14} class="panel-caret" />
+<details class="collapsible-card">
+    <summary class="collapsible-card__head">
+        <span class="collapsible-card__title">Worktree setup</span>
+        <span class="collapsible-card__count tr-mono">{patterns.length} copies</span>
+        <span class="collapsible-card__caret"><Icon name="chevron-right" size={14} /></span>
     </summary>
-    <div class="panel-body">
-        <p class="muted setup-hint">
+    <div class="collapsible-card__body">
+        <p class="hint">
             Files copied from the main worktree into every new worktree. Patterns are relative and
             support <code>*</code>, <code>?</code> and <code>[]</code>; a pattern without a match is
             skipped.
@@ -115,100 +115,165 @@
         <ul class="setup-list">
             {#each patterns as _, index (index)}
                 <li class="setup-row">
-                    <input
-                        class="input mono"
-                        type="text"
+                    <label class="tr-sr-only" for={`setup-pattern-${index}`}>
+                        Copy pattern {index + 1}
+                    </label>
+                    <Input
+                        id={`setup-pattern-${index}`}
                         placeholder=".env or config/*.local"
                         bind:value={patterns[index]}
                         oninput={markDirty}
                         disabled={saving || applying}
-                        aria-label={`Copy pattern ${index + 1}`}
+                        mono
                     />
-                    <button
-                        type="button"
-                        class="icon-btn"
-                        use:tooltip={'Remove pattern'}
-                        aria-label="Remove pattern"
-                        onclick={() => removePattern(index)}
-                        disabled={saving || applying}
-                    >
-                        <Icon name="trash" size={14} />
-                    </button>
+                    <Tooltip text="Remove pattern">
+                        <IconButton
+                            icon="trash"
+                            label="Remove pattern"
+                            size="sm"
+                            disabled={saving || applying}
+                            onclick={() => removePattern(index)}
+                        />
+                    </Tooltip>
                 </li>
             {/each}
         </ul>
 
         {#if patterns.length === 0}
-            <p class="muted setup-empty">No files are copied into new worktrees.</p>
+            <p class="hint">No files are copied into new worktrees.</p>
         {/if}
 
         <div class="setup-actions">
-            <button
-                type="button"
-                class="btn btn--ghost btn--sm"
-                onclick={addPattern}
-                disabled={saving || applying}
-            >
+            <Button variant="ghost" size="sm" disabled={saving || applying} onclick={addPattern}>
                 <Icon name="plus" size={14} />
                 Add pattern
-            </button>
-            <label class="setup-check">
-                <input
-                    type="checkbox"
-                    bind:checked={overwrite}
-                    onchange={markDirty}
-                    disabled={saving || applying}
-                />
-                Overwrite existing files
-            </label>
+            </Button>
+            <span onchange={markDirty}>
+                <Checkbox bind:checked={overwrite} disabled={saving || applying}>
+                    Overwrite existing files
+                </Checkbox>
+            </span>
             <span class="setup-spacer"></span>
-            <button
-                type="button"
-                class="btn btn--ghost btn--sm"
-                onclick={apply}
-                disabled={saving || applying || dirty}
-                use:tooltip={dirty
+            <Tooltip
+                text={dirty
                     ? 'Save the copy rules first'
                     : 'Copy missing files into existing worktrees'}
             >
-                {applying ? 'Applying…' : 'Apply to existing'}
-            </button>
-            <button
-                type="button"
-                class="btn btn--primary btn--sm"
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    loading={applying}
+                    disabled={saving || dirty}
+                    onclick={apply}
+                >
+                    Apply to existing
+                </Button>
+            </Tooltip>
+            <Button
+                variant="primary"
+                size="sm"
+                loading={saving}
+                disabled={applying || !dirty}
                 onclick={save}
-                disabled={saving || applying || !dirty}
             >
-                {saving ? 'Saving…' : 'Save'}
-            </button>
+                Save
+            </Button>
         </div>
 
         {#if message}
-            <p class="notice setup-notice">{message}</p>
+            <Alert tone="success">{message}</Alert>
         {/if}
         {#if error}
-            <p class="notice notice--error setup-notice">{error}</p>
+            <Alert tone="danger">{error}</Alert>
         {/if}
 
         {#if runRules.length > 0}
-            <p class="muted setup-run">
-                Setup commands stay in <span class="mono">config.yaml</span>:
-                <span class="mono">{runRules.map(rule => rule.command).join(' · ')}</span>
+            <p class="hint">
+                Setup commands stay in <span class="tr-mono">config.yaml</span>:
+                <span class="tr-mono">{runRules.map(rule => rule.command).join(' · ')}</span>
             </p>
         {/if}
     </div>
 </details>
 
 <style>
-    .setup-hint {
-        margin: 0 0 10px;
+    .collapsible-card {
+        min-width: 0;
+        border: 1px solid var(--tr-line);
+        border-radius: var(--tr-radius-lg);
+        background: var(--tr-bg-elevated);
+        box-shadow: var(--tr-shadow-1);
+    }
+
+    .collapsible-card__head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 14px;
+        list-style: none;
+        cursor: pointer;
+        user-select: none;
+    }
+
+    .collapsible-card__head::-webkit-details-marker {
+        display: none;
+    }
+
+    .collapsible-card__head::marker {
+        content: '';
+    }
+
+    .collapsible-card__head:hover .collapsible-card__title,
+    .collapsible-card__head:hover .collapsible-card__caret {
+        color: var(--tr-ink);
+    }
+
+    .collapsible-card[open] .collapsible-card__head {
+        border-bottom: 1px solid var(--tr-line);
+    }
+
+    .collapsible-card__title {
+        color: var(--tr-ink);
+        font-size: 13px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+    }
+
+    .collapsible-card__count {
+        margin-left: auto;
+        color: var(--tr-faint);
+        font-size: 11px;
+    }
+
+    .collapsible-card__caret {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        color: var(--tr-muted);
+        transition: transform 0.14s var(--tr-ease);
+    }
+
+    .collapsible-card[open] .collapsible-card__caret {
+        transform: rotate(90deg);
+    }
+
+    .collapsible-card__body {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 14px;
+    }
+
+    .hint {
         max-width: 46rem;
+        margin: 0;
+        color: var(--tr-muted);
         font-size: 12px;
         line-height: 1.5;
     }
 
-    .setup-hint code {
-        font-family: var(--font-mono);
+    .hint code {
+        font-family: var(--tr-font-mono);
         font-size: 10.5px;
     }
 
@@ -216,59 +281,25 @@
         display: flex;
         flex-direction: column;
         gap: 6px;
-        margin: 0 0 10px;
+        margin: 0;
         padding: 0;
         list-style: none;
     }
 
     .setup-row {
         display: flex;
-        gap: 6px;
         align-items: center;
-    }
-
-    .setup-row .input {
-        height: 30px;
-        font-size: 12px;
-    }
-
-    .setup-empty {
-        margin: 0 0 10px;
-        font-size: 12px;
+        gap: 6px;
     }
 
     .setup-actions {
         display: flex;
         flex-wrap: wrap;
+        align-items: center;
         gap: 10px;
-        align-items: center;
-    }
-
-    .setup-check {
-        display: flex;
-        gap: 6px;
-        align-items: center;
-        color: var(--muted);
-        font-size: 12px;
-        cursor: pointer;
     }
 
     .setup-spacer {
         flex: 1;
-    }
-
-    .setup-check input {
-        width: 14px;
-        height: 14px;
-        accent-color: var(--accent);
-    }
-
-    .setup-notice {
-        margin: 10px 0 0;
-    }
-
-    .setup-run {
-        margin: 10px 0 0;
-        font-size: 11px;
     }
 </style>

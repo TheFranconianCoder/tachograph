@@ -1,5 +1,5 @@
 <script lang="ts">
-    import Modal from './ui/Modal.svelte';
+    import { Alert, Button, Checkbox, Dialog } from 'tool-roll';
     import Icon from './ui/Icon.svelte';
     import { deleteBranch, fetchBranchDeletion } from '../lib/git';
     import type { GitBranchDeletion, GitOperation } from '../lib/git';
@@ -92,17 +92,17 @@
     });
 </script>
 
-<Modal open={true} title="Delete branch" description={branch} width="520px" onClose={close}>
+<Dialog open={true} title="Delete branch" description={branch} width="520px" onClose={close}>
     <div class="delete-body">
         {#if loading}
             <p class="muted note">Inspecting the branch…</p>
         {:else if blocked}
-            <p class="notice notice--error">
+            <Alert tone="danger">
                 {preview?.reason || 'This branch cannot be deleted.'}
                 {#if preview?.worktreePath}
-                    <span class="mono worktree-path">{preview.worktreePath}</span>
+                    <span class="mono worktree-path tr-selectable">{preview.worktreePath}</span>
                 {/if}
-            </p>
+            </Alert>
         {:else if preview}
             <p class="muted note">
                 Only the local branch is removed. Remote branches stay untouched. The commit itself
@@ -127,10 +127,11 @@
                     {preview.unmerged === 1 ? 'commit is' : 'commits are'} not merged into
                     <span class="mono">{preview.base || 'HEAD'}</span>.
                 </p>
-                <label class="checkbox checkbox--danger">
-                    <input type="checkbox" bind:checked={force} disabled={busy} />
-                    Delete this branch anyway and lose the unmerged commits
-                </label>
+                <div class="checkbox-danger">
+                    <Checkbox bind:checked={force} disabled={busy}>
+                        Delete this branch anyway and lose the unmerged commits
+                    </Checkbox>
+                </div>
             {:else}
                 <p class="clean-line">
                     <Icon name="check" size={13} />
@@ -140,24 +141,17 @@
         {/if}
 
         {#if error}
-            <p class="notice notice--error operation-error">{error}</p>
+            <div class="operation-error"><Alert tone="danger">{error}</Alert></div>
         {/if}
 
         <div class="actions">
-            <button type="button" class="btn btn--ghost btn--sm" onclick={close} disabled={busy}>
-                Cancel
-            </button>
-            <button
-                type="button"
-                class="btn btn--danger btn--sm"
-                onclick={submit}
-                disabled={!canDelete}
-            >
+            <Button variant="ghost" size="sm" onclick={close} disabled={busy}>Cancel</Button>
+            <Button variant="danger" size="sm" onclick={submit} disabled={!canDelete}>
                 {busy ? 'Deleting…' : force ? 'Delete unmerged branch' : 'Delete branch'}
-            </button>
+            </Button>
         </div>
     </div>
-</Modal>
+</Dialog>
 
 <style>
     .delete-body {
@@ -180,7 +174,7 @@
     }
 
     .facts dt {
-        color: var(--faint);
+        color: var(--tr-faint);
     }
 
     .facts dd {
@@ -199,33 +193,26 @@
     }
 
     .clean-line {
-        color: var(--ok, var(--ink-2));
+        color: var(--tr-success);
     }
 
     .warning-line {
-        color: var(--warning);
+        color: var(--tr-warning);
     }
 
-    .clean-line :global(.ico),
-    .warning-line :global(.ico) {
+    .clean-line :global(.tr-icon),
+    .warning-line :global(.tr-icon) {
         margin-top: 1px;
     }
 
     .warning-line .mono,
     .clean-line .mono {
-        color: var(--ink);
+        color: var(--tr-ink);
     }
 
-    .checkbox {
-        display: flex;
-        gap: 6px;
+    .checkbox-danger :global(.tr-checkbox) {
         align-items: flex-start;
-        font-size: 11.5px;
-        line-height: 1.4;
-    }
-
-    .checkbox--danger {
-        color: var(--danger);
+        color: var(--tr-danger);
     }
 
     .worktree-path {
@@ -235,8 +222,7 @@
         font-size: 10px;
     }
 
-    .operation-error {
-        margin: 0;
+    .operation-error :global(.tr-alert__text) {
         white-space: pre-wrap;
     }
 

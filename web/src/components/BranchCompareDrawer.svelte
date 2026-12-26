@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onMount } from 'svelte';
+    import { Alert, Button, Chip, IconButton, Tooltip } from 'tool-roll';
     import DiffView from './DiffView.svelte';
     import Icon from './ui/Icon.svelte';
     import HighlightPath from './ui/HighlightPath.svelte';
@@ -16,7 +17,7 @@
     import { forgeCompareLink } from '../lib/forge';
     import { withMinimumSpin } from '../lib/spin';
     import { resolvedTheme } from '../lib/theme.svelte';
-    import { tooltip } from '../lib/tooltip.svelte';
+    import { tooltipAttachment } from '../lib/tooltip.svelte';
 
     interface CompareState {
         base?: string | null;
@@ -275,15 +276,15 @@
 <div class="drawer" role="dialog" aria-modal="true" aria-label="Compare refs">
     <header class="drawer-head">
         <div class="drawer-heading">
-            <button
-                type="button"
-                class="icon-btn"
-                aria-label="Back to the previous view"
-                use:tooltip={'Back to the previous view'}
-                onclick={onBack}
-            >
-                <span class="back-icon"><Icon name="chevron" size={18} /></span>
-            </button>
+            <Tooltip text="Back to the previous view">
+                <span class="back-icon">
+                    <IconButton
+                        icon="chevron-right"
+                        label="Back to the previous view"
+                        onclick={onBack}
+                    />
+                </span>
+            </Tooltip>
             <div class="drawer-title">
                 <h2>Compare</h2>
                 <p class="drawer-sub mono">
@@ -303,86 +304,79 @@
                 <Select value={effectiveHead} options={compareHeadOptions} onchange={setHead} ariaLabel="Compare head" />
             </div>
             <div class="mode-switch" role="group" aria-label="Compare mode">
-                <button
-                    type="button"
-                    class="btn btn--ghost btn--sm"
-                    class:active={mode === 'feature'}
-                    aria-pressed={mode === 'feature'}
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    class={mode === 'feature' ? 'active' : ''}
                     onclick={() => switchMode('feature')}
                 >
                     Feature
-                </button>
-                <button
-                    type="button"
-                    class="btn btn--ghost btn--sm"
-                    class:active={mode === 'both'}
-                    aria-pressed={mode === 'both'}
+                </Button>
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    class={mode === 'both' ? 'active' : ''}
                     onclick={() => switchMode('both')}
                 >
                     Both
-                </button>
+                </Button>
             </div>
         </div>
         <div class="drawer-actions">
-            <button
-                type="button"
-                class="icon-btn"
-                use:tooltip={'Reload the comparison'}
-                aria-label="Refresh the comparison"
-                aria-busy={loading || detailLoading || refreshing}
-                disabled={loading || detailLoading || refreshing}
-                onclick={() => void refresh()}
-            >
-                <Icon
-                    name="refresh"
-                    size={16}
-                    class={loading || detailLoading || refreshing ? 'spin' : ''}
+            <Tooltip text="Reload the comparison">
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    class="icon-action"
+                    loading={loading || detailLoading || refreshing}
+                    ariaLabel="Refresh the comparison"
+                    onclick={() => void refresh()}
+                >
+                    <Icon name="refresh" size={16} />
+                </Button>
+            </Tooltip>
+            <Tooltip text={copiedLink ? 'Link copied' : 'Copy link to this comparison'}>
+                <IconButton
+                    icon={copiedLink ? 'check' : 'copy'}
+                    label="Copy link to this comparison"
+                    onclick={() => void copyCompareLink()}
                 />
-            </button>
-            <button
-                type="button"
-                class="icon-btn"
-                use:tooltip={copiedLink ? 'Link copied' : 'Copy link to this comparison'}
-                aria-label="Copy link to this comparison"
-                onclick={() => void copyCompareLink()}
-            >
-                <Icon name={copiedLink ? 'check' : 'copy'} size={16} />
-            </button>
-            <button type="button" class="icon-btn" aria-label="Close compare" onclick={onClose}>
-                <Icon name="close" size={18} />
-            </button>
+            </Tooltip>
+            <IconButton icon="close" label="Close compare" onclick={onClose} />
         </div>
     </header>
 
     <div class="drawer-body">
         {#if error}
-            <p class="notice notice--error">{error}</p>
+            <Alert tone="danger">{error}</Alert>
         {/if}
 
         {#if compare}
             <div class="summary">
-                <span class="chip chip--accent">{compare.base.name} … {compare.worktree ? 'Working tree' : compare.head.name}</span>
-                <span class="chip">ahead {compare.ahead}</span>
-                <span class="chip">behind {compare.behind}</span>
+                <Chip tone="accent">{compare.base.name} … {compare.worktree ? 'Working tree' : compare.head.name}</Chip>
+                <Chip>ahead {compare.ahead}</Chip>
+                <Chip>behind {compare.behind}</Chip>
                 {#if compare.worktree}
-                    <span class="chip chip--warn">working tree</span>
+                    <Chip tone="warning">working tree</Chip>
                 {/if}
                 {#if compare.mergeBase}
-                    <span class="chip mono" use:tooltip={compare.mergeBase}>base {compare.mergeBase.slice(0, 8)}</span>
+                    <span class="chip-wrap" {@attach tooltipAttachment(() => (compare?.mergeBase ?? ''))}>
+                        <Chip mono>base {compare.mergeBase.slice(0, 8)}</Chip>
+                    </span>
                 {/if}
                 {#if compare.unrelated}
-                    <span class="chip chip--warn">unrelated histories</span>
+                    <Chip tone="warning">unrelated histories</Chip>
                 {/if}
                 {#if compare.truncated}
-                    <span class="chip chip--warn">truncated</span>
+                    <Chip tone="warning">truncated</Chip>
                 {/if}
                 {#if forgeLink}
                     <a
-                        class="btn btn--ghost btn--sm"
+                        class="link-btn"
                         href={forgeLink.url}
                         target="_blank"
                         rel="noreferrer"
-                        use:tooltip={`Open on ${forgeLink.provider}`}
+                        {@attach tooltipAttachment(() => (`Open on ${forgeLink.provider}`))}
                     >
                         <Icon name="pull-request" size={13} />
                         {forgeLink.label}
@@ -398,8 +392,7 @@
                     <div class="commit-list">
                         <button
                             type="button"
-                            class="commit-row commit-row--all"
-                            class:active={!commit}
+                            class={["commit-row commit-row--all", (!commit) && "active"]}
                             onclick={closeCommit}
                         >
                             <span class="mono faint">ALL</span>
@@ -407,11 +400,10 @@
                             <span class="faint commit-time">{compare.ahead}↑ {compare.behind}↓</span>
                         </button>
                         {#each compare.commits as item (item.hash)}
-                            {@const sig = signatureInfo(item.signature, item.signer)}
+                            {const sig = $derived(signatureInfo(item.signature, item.signer))}
                             <button
                                 type="button"
-                                class="commit-row"
-                                class:active={commit === item.hash}
+                                class={["commit-row", (commit === item.hash) && "active"]}
                                 onclick={() => selectCommit(item.hash)}
                             >
                                 <span class="commit-hash">
@@ -421,7 +413,7 @@
                                             class={`sig sig--${sig.tone}`}
                                             role="img"
                                             aria-label={sig.title}
-                                            use:tooltip={sig.title}
+                                            {@attach tooltipAttachment(() => (sig.title))}
                                         >
                                             <Icon name="signature" size={11} />
                                         </span>
@@ -439,10 +431,10 @@
 
                 <section class="pane diff-pane">
                     {#if commit}
-                        {@const detailSignature = detail
+                        {const detailSignature = $derived(detail
                             ? signatureInfo(detail.signature, detail.signer, detail.signatureKey)
-                            : null}
-                        <div class="commit-view" class:commit-view--collapsed={!commitSidebarOpen}>
+                            : null)}
+                        <div class={["commit-view", (!commitSidebarOpen) && "commit-view--collapsed"]}>
                             {#if commitSidebarOpen}
                                 <aside class="commit-side">
                                     <header class="commit-detail-head">
@@ -450,16 +442,24 @@
                                         {#if detail}
                                             <p class="muted mono">
                                                 {detail.author ?? ''} ·
-                                                <span use:tooltip={absoluteTime(detail.time)}>{relativeTime(detail.time, now)}</span>
+                                                <span {@attach tooltipAttachment(() => (detail ? absoluteTime(detail.time) : ''))}>{relativeTime(detail.time, now)}</span>
                                                 {#if detailSignature}
                                                     <span
-                                                        class={`sig-chip sig-chip--${detailSignature.tone}`}
+                                                        class="sig-chip"
                                                         role="img"
                                                         aria-label={detailSignature.title}
-                                                        use:tooltip={detailSignature.title}
+                                                        {@attach tooltipAttachment(() => (detailSignature.title))}
                                                     >
-                                                        <Icon name="signature" size={11} />
-                                                        {detailSignature.label}
+                                                        <Chip
+                                                            tone={detailSignature.tone === 'ok'
+                                                                ? 'success'
+                                                                : detailSignature.tone === 'warn'
+                                                                  ? 'warning'
+                                                                  : 'danger'}
+                                                        >
+                                                            <Icon name="signature" size={11} />
+                                                            {detailSignature.label}
+                                                        </Chip>
                                                     </span>
                                                 {/if}
                                             </p>
@@ -467,7 +467,7 @@
                                     </header>
                                     {#if detail}
                                         {#if detail.body}
-                                            <pre class="commit-body">{detail.body}</pre>
+                                            <pre class="commit-body tr-selectable">{detail.body}</pre>
                                         {/if}
                                         {#if detail.files.length > 0}
                                             <PathFilter
@@ -483,8 +483,7 @@
                                                     {#each detailFiles as file (file.path)}
                                                         <button
                                                             type="button"
-                                                            class="file-row"
-                                                            class:active={routeDetailFile === file.path}
+                                                            class={["file-row", (routeDetailFile === file.path) && "active"]}
                                                             onclick={() => selectDetailFile(file.path)}
                                                         >
                                                             <span class={`file-status file-status--${file.status}`}>{file.status}</span>
@@ -509,13 +508,13 @@
                                 <div class="pane-head">
                                     <button
                                         type="button"
-                                        class="icon-btn icon-btn--inline"
+                                        class="icon-toggle"
                                         aria-expanded={commitSidebarOpen}
                                         aria-label={commitSidebarOpen ? 'Hide commit details' : 'Show commit details'}
-                                        use:tooltip={commitSidebarOpen ? 'Hide the commit sidebar' : 'Show the commit sidebar'}
+                                        {@attach tooltipAttachment(() => (commitSidebarOpen ? 'Hide the commit sidebar' : 'Show the commit sidebar'))}
                                         onclick={() => (commitSidebarOpen = !commitSidebarOpen)}
                                     >
-                                        <span class="chevron-toggle" class:chevron-toggle--open={commitSidebarOpen}>
+                                        <span class={["chevron-toggle", (commitSidebarOpen) && "chevron-toggle--open"]}>
                                             <Icon name="chevron" size={14} />
                                         </span>
                                     </button>
@@ -528,21 +527,23 @@
                                         <span class="mono truncate">{routeDetailFile}</span>
                                     {/if}
                                     {#if routeDetailFile}
-                                        <button type="button" class="btn btn--ghost btn--sm" onclick={() => selectDetailFile(routeDetailFile)}>
+                                        <Button variant="ghost" size="sm" onclick={() => selectDetailFile(routeDetailFile)}>
                                             All files
-                                        </button>
+                                        </Button>
                                     {/if}
-                                    <button type="button" class="btn btn--ghost btn--sm" onclick={closeCommit}>
+                                    <Button variant="ghost" size="sm" onclick={closeCommit}>
                                         Back to comparison
-                                    </button>
+                                    </Button>
                                     <span class="diff-meta">
                                         {#if detail && diffTruncated(detail.diff, detail.truncated)}
                                             <span
-                                                class="chip chip--warn diff-truncated"
-                                                use:tooltip={'The patch is cut off at the diff limit'}
+                                                class="diff-truncated"
+                                                {@attach tooltipAttachment(() => ('The patch is cut off at the diff limit'))}
                                             >
-                                                <Icon name="warning" size={11} />
-                                                Diff truncated
+                                                <Chip tone="warning" mono>
+                                                    <Icon name="warning" size={11} />
+                                                    Diff truncated
+                                                </Chip>
                                             </span>
                                         {/if}
                                         {#if detail?.diffTool}
@@ -553,27 +554,29 @@
                                 {#if detailLoading && !detail}
                                     <p class="muted pane-note">Loading commit…</p>
                                 {:else if detailError}
-                                    <p class="notice notice--error">{detailError}</p>
+                                    <Alert tone="danger">{detailError}</Alert>
                                 {:else if detail}
-                                    <DiffView
-                                        diff={detail.diff}
-                                        diffTool={detail.diffTool}
-                                        loading={detailLoading}
-                                        emptyText={routeDetailFile ? 'No textual diff for this file.' : 'No textual diff.'}
-                                        resetKey={`${commit ?? ''}:${routeDetailFile ?? ''}`}
-                                    />
+                                    <div class="diff-selectable tr-selectable">
+                                        <DiffView
+                                            diff={detail.diff}
+                                            diffTool={detail.diffTool}
+                                            loading={detailLoading}
+                                            emptyText={routeDetailFile ? 'No textual diff for this file.' : 'No textual diff.'}
+                                            resetKey={`${commit ?? ''}:${routeDetailFile ?? ''}`}
+                                        />
+                                    </div>
                                 {/if}
                             </div>
                         </div>
                     {:else}
-                        <div class="compare-view" class:compare-view--collapsed={!filesOpen}>
+                        <div class={["compare-view", (!filesOpen) && "compare-view--collapsed"]}>
                             <div class="file-column">
                                 <div class="pane-head">
                                     <span class="faint">{compare.files.length} files</span>
                                     {#if selectedFile}
-                                        <button type="button" class="btn btn--ghost btn--sm" onclick={() => selectFile(selectedFile)}>
+                                        <Button variant="ghost" size="sm" onclick={() => selectFile(selectedFile)}>
                                             All files
-                                        </button>
+                                        </Button>
                                     {/if}
                                 </div>
                                 {#if compare.files.length > 0}
@@ -590,8 +593,7 @@
                                             {#each compareFiles as file (file.path)}
                                                 <button
                                                     type="button"
-                                                    class="file-row"
-                                                    class:active={selectedFile === file.path}
+                                                    class={["file-row", (selectedFile === file.path) && "active"]}
                                                     onclick={() => selectFile(file.path)}
                                                 >
                                                     <span class={`file-status file-status--${file.status}`}>{file.status}</span>
@@ -613,13 +615,13 @@
                                 <div class="pane-head">
                                     <button
                                         type="button"
-                                        class="icon-btn icon-btn--inline"
+                                        class="icon-toggle"
                                         aria-expanded={filesOpen}
                                         aria-label={filesOpen ? 'Hide the file list' : 'Show the file list'}
-                                        use:tooltip={filesOpen ? 'Hide the file list' : 'Show the file list'}
+                                        {@attach tooltipAttachment(() => (filesOpen ? 'Hide the file list' : 'Show the file list'))}
                                         onclick={() => (filesOpen = !filesOpen)}
                                     >
-                                        <span class="chevron-toggle" class:chevron-toggle--open={filesOpen}>
+                                        <span class={["chevron-toggle", (filesOpen) && "chevron-toggle--open"]}>
                                             <Icon name="chevron" size={14} />
                                         </span>
                                     </button>
@@ -632,11 +634,13 @@
                                     <span class="diff-meta">
                                         {#if diffTruncated(compare.diff, compare.truncated)}
                                             <span
-                                                class="chip chip--warn diff-truncated"
-                                                use:tooltip={'The patch is cut off at the diff limit'}
+                                                class="diff-truncated"
+                                                {@attach tooltipAttachment(() => ('The patch is cut off at the diff limit'))}
                                             >
-                                                <Icon name="warning" size={11} />
-                                                Diff truncated
+                                                <Chip tone="warning" mono>
+                                                    <Icon name="warning" size={11} />
+                                                    Diff truncated
+                                                </Chip>
                                             </span>
                                         {/if}
                                         {#if compare.diffTool}
@@ -644,13 +648,15 @@
                                         {/if}
                                     </span>
                                 </div>
-                                <DiffView
-                                    diff={compare.diff}
-                                    diffTool={compare.diffTool}
-                                    loading={loading}
-                                    emptyText={selectedFile ? 'No textual diff for this file.' : 'No differences.'}
-                                    resetKey={`${effectiveBase}:${effectiveHead}:${mode}:${selectedFile}`}
-                                />
+                                <div class="diff-selectable tr-selectable">
+                                    <DiffView
+                                        diff={compare.diff}
+                                        diffTool={compare.diffTool}
+                                        loading={loading}
+                                        emptyText={selectedFile ? 'No textual diff for this file.' : 'No differences.'}
+                                        resetKey={`${effectiveBase}:${effectiveHead}:${mode}:${selectedFile}`}
+                                    />
+                                </div>
                             </div>
                         </div>
                     {/if}
@@ -688,10 +694,10 @@
         max-width: none;
         margin: 0 auto;
         overflow: hidden;
-        background: var(--bg-elevated);
-        border: 1px solid var(--line);
-        border-radius: var(--radius);
-        box-shadow: var(--shadow-2);
+        background: var(--tr-bg-elevated);
+        border: 1px solid var(--tr-line);
+        border-radius: var(--tr-radius);
+        box-shadow: var(--tr-shadow-2);
     }
 
     .drawer-head {
@@ -701,7 +707,7 @@
         align-items: center;
         gap: 12px;
         padding: 15px 20px;
-        border-bottom: 1px solid var(--line);
+        border-bottom: 1px solid var(--tr-line);
     }
 
     .drawer-heading {
@@ -720,8 +726,17 @@
         justify-self: end;
     }
 
+    .drawer-actions :global(.tr-btn.icon-action) {
+        width: 30px;
+        height: 30px;
+        padding: 0;
+    }
+
     .back-icon {
         display: inline-flex;
+    }
+
+    .back-icon :global(svg) {
         transform: rotate(180deg);
     }
 
@@ -747,7 +762,7 @@
         white-space: nowrap;
     }
 
-    .header-compare .field :global(.select) {
+    .header-compare .field :global(.tr-select) {
         flex: 1;
         min-width: 0;
     }
@@ -770,7 +785,7 @@
         gap: 6px;
         min-width: 0;
         margin: 2px 0 0;
-        color: var(--faint);
+        color: var(--tr-faint);
         font-size: 10.5px;
     }
 
@@ -781,7 +796,7 @@
 
     .drawer-sub__sep {
         flex: none;
-        color: var(--line-strong);
+        color: var(--tr-line-strong);
     }
 
     .drawer-sub__path {
@@ -798,7 +813,7 @@
     }
 
     .field-label {
-        color: var(--faint);
+        color: var(--tr-faint);
         font-size: 9.5px;
         text-transform: uppercase;
         letter-spacing: 0.05em;
@@ -809,9 +824,9 @@
         gap: 2px;
     }
 
-    .mode-switch .btn.active {
-        background: var(--accent-soft);
-        color: var(--accent);
+    .mode-switch :global(.tr-btn.active) {
+        background: var(--tr-accent-soft);
+        color: var(--tr-accent);
     }
 
     .drawer-body {
@@ -829,6 +844,42 @@
         flex-wrap: wrap;
         gap: 6px;
         margin-bottom: 10px;
+    }
+
+    .chip-wrap {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+    }
+
+    .link-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 27px;
+        min-width: 0;
+        max-width: 100%;
+        padding: 0 9px;
+        border: 0;
+        border-radius: var(--tr-radius-sm);
+        color: var(--tr-muted);
+        font-size: 12px;
+        font-weight: 520;
+        white-space: nowrap;
+        text-decoration: none;
+        transition:
+            background 0.14s var(--tr-ease),
+            color 0.14s var(--tr-ease);
+    }
+
+    .link-btn:hover {
+        background: var(--tr-bg-hover);
+        color: var(--tr-ink);
+    }
+
+    .link-btn:focus-visible {
+        outline: 2px solid var(--tr-accent);
+        outline-offset: 2px;
     }
 
     .compare-grid {
@@ -858,6 +909,13 @@
         display: none;
     }
 
+    .diff-selectable {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-height: 0;
+    }
+
     .commit-side,
     .commit-diff,
     .file-column,
@@ -876,7 +934,15 @@
     }
 
     .diff-truncated {
+        display: inline-flex;
         flex: none;
+        align-items: center;
+    }
+
+    .diff-truncated :global(.tr-chip) {
+        display: inline-flex;
+        gap: 5px;
+        align-items: center;
         height: 18px;
         padding: 0 7px;
         font-size: 9px;
@@ -890,6 +956,33 @@
         transform: rotate(180deg);
     }
 
+    .icon-toggle {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        padding: 0;
+        border: 0;
+        border-radius: var(--tr-radius-sm);
+        background: transparent;
+        color: var(--tr-muted);
+        transition:
+            background 0.14s var(--tr-ease),
+            color 0.14s var(--tr-ease);
+    }
+
+    .icon-toggle:hover {
+        background: var(--tr-bg-hover);
+        color: var(--tr-ink);
+    }
+
+    .icon-toggle:focus-visible {
+        outline: 2px solid var(--tr-accent);
+        outline-offset: 2px;
+    }
+
     .commit-body {
         flex: none;
         max-width: 80ch;
@@ -898,11 +991,11 @@
         margin: 0 0 10px;
         padding: 8px 10px;
         overflow-x: auto;
-        border: 1px solid var(--line);
-        border-radius: var(--radius-sm);
-        background: var(--bg);
-        color: var(--ink-2);
-        font-family: var(--font-mono);
+        border: 1px solid var(--tr-line);
+        border-radius: var(--tr-radius-sm);
+        background: var(--tr-bg);
+        color: var(--tr-ink-2);
+        font-family: var(--tr-font-mono);
         font-size: 11px;
         line-height: 1.5;
         white-space: pre-wrap;
@@ -943,8 +1036,8 @@
         min-height: 0;
         overflow-y: auto;
         scrollbar-gutter: stable;
-        border: 1px solid var(--line);
-        border-radius: var(--radius-sm);
+        border: 1px solid var(--tr-line);
+        border-radius: var(--tr-radius-sm);
     }
 
     .commit-row {
@@ -954,7 +1047,7 @@
         align-items: center;
         padding: 4px 8px;
         border: 0;
-        border-bottom: 1px solid var(--line);
+        border-bottom: 1px solid var(--tr-line);
         background: transparent;
         color: inherit;
         font-size: 12px;
@@ -968,7 +1061,7 @@
 
     .commit-row:hover,
     .file-row:hover {
-        background: var(--bg-hover);
+        background: var(--tr-bg-hover);
     }
 
     .commit-time {
@@ -987,42 +1080,33 @@
     }
 
     .sig--ok {
-        color: var(--success);
+        color: var(--tr-success);
     }
 
     .sig--warn {
-        color: var(--warning);
+        color: var(--tr-warning);
     }
 
     .sig--bad {
-        color: var(--danger);
+        color: var(--tr-danger);
     }
 
     .sig-chip {
         display: inline-flex;
-        gap: 3px;
         align-items: center;
         margin-left: 6px;
+        white-space: nowrap;
+    }
+
+    .sig-chip :global(.tr-chip) {
+        display: inline-flex;
+        gap: 3px;
+        align-items: center;
+        height: 18px;
         padding: 0 6px;
-        border-radius: var(--radius-pill);
-        font-family: var(--font-sans);
+        font-family: var(--tr-font-sans);
         font-size: 9.5px;
         font-weight: 600;
-    }
-
-    .sig-chip--ok {
-        background: var(--success-soft);
-        color: var(--success);
-    }
-
-    .sig-chip--warn {
-        background: var(--warning-soft);
-        color: var(--warning);
-    }
-
-    .sig-chip--bad {
-        background: var(--danger-soft);
-        color: var(--danger);
     }
 
     .file-row {
@@ -1031,7 +1115,7 @@
         align-items: center;
         padding: 3px 8px;
         border: 0;
-        border-bottom: 1px solid var(--line);
+        border-bottom: 1px solid var(--tr-line);
         background: transparent;
         color: inherit;
         font-size: 12px;
@@ -1039,32 +1123,32 @@
     }
 
     .file-row.active {
-        background: var(--bg-active);
-        box-shadow: inset 2px 0 var(--accent);
+        background: var(--tr-bg-active);
+        box-shadow: inset 2px 0 var(--tr-accent);
     }
 
     .file-status {
         width: 16px;
         flex: none;
-        font-family: var(--font-mono);
+        font-family: var(--tr-font-mono);
         font-size: 9.5px;
         font-weight: 650;
     }
 
     .file-status--A {
-        color: var(--success);
+        color: var(--tr-success);
     }
 
     .file-status--M {
-        color: var(--accent);
+        color: var(--tr-accent);
     }
 
     .file-status--D {
-        color: var(--danger);
+        color: var(--tr-danger);
     }
 
     .file-status--R {
-        color: var(--info);
+        color: var(--tr-info);
     }
 
     .diff-meta {
@@ -1082,8 +1166,8 @@
     }
 
     .commit-row.active {
-        background: var(--bg-active);
-        box-shadow: inset 2px 0 var(--accent);
+        background: var(--tr-bg-active);
+        box-shadow: inset 2px 0 var(--tr-accent);
     }
 
     .commit-detail-head {
@@ -1130,7 +1214,7 @@
         .drawer {
             inset: 6px;
             max-width: none;
-            border-radius: var(--radius-sm);
+            border-radius: var(--tr-radius-sm);
         }
 
         .compare-grid {

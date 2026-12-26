@@ -1,5 +1,5 @@
-import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { defineConfig } from 'vite';
 
 // The PWA. Its built assets land directly in the Go embed directory, so
 // `go build` embeds exactly what Vite produced. In dev, /api is proxied to the

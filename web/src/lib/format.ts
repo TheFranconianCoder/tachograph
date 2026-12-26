@@ -1,4 +1,4 @@
-import type { ChangeStats, Worktree } from './types';
+import type { Worktree } from './types';
 
 export const baseName = (path: string): string => path.split(/[\\/]/).pop() ?? path;
 
@@ -8,11 +8,6 @@ export const shortHash = (hash: string, length = 12): string =>
 
 /** Formats a count with the user's thousands separator. */
 export const formatCount = (value: number): string => value.toLocaleString();
-
-/** Human-readable form of the same counts for tooltips. */
-export const changeTitle = (stats: ChangeStats): string =>
-    `${formatCount(stats.files)} ${stats.files === 1 ? 'file' : 'files'} changed since initialization, ` +
-    `+${formatCount(stats.added)} -${formatCount(stats.deleted)}`;
 
 export const absoluteTime = (value?: string): string =>
     value ? new Date(value).toLocaleString() : '—';
@@ -45,19 +40,27 @@ export function lifecycleTitle(worktree: Worktree): string {
     }
 }
 
-export function progressTitle(worktree: Worktree): string {
-    const parts = [
-        worktree.lastSnapshot ? `Last snapshot ${worktree.lastSnapshot}` : 'No snapshot yet',
-    ];
-    if (worktree.intervalMs) {
-        parts.push(`polls every ${Math.round(worktree.intervalMs / 1000)}s`);
-    }
-    return parts.join(' · ');
-}
-
 export function watcherTitle(worktree: Worktree): string {
     if (worktree.watcherError) return worktree.watcherError;
     if (worktree.error) return worktree.error;
-    if (worktree.lastSnapshot) return `Last snapshot ${worktree.lastSnapshot}`;
-    return 'No snapshot yet';
+    const state = worktree.watcher || worktree.state;
+    const interval = worktree.intervalMs ? Math.round(worktree.intervalMs / 1000) : null;
+    switch (state) {
+        case 'watching':
+            return 'Watching for file changes with watchexec';
+        case 'polling':
+            return interval ? `Polling for changes every ${interval}s` : 'Polling for changes';
+        case 'idle':
+            return interval
+                ? `Idle; hibernated and polling every ${interval}s`
+                : 'Idle; hibernated on the slow poll';
+        case 'paused':
+            return 'Recording is paused';
+        case 'error':
+            return worktree.error || 'The last snapshot failed';
+        case 'setup-error':
+            return worktree.error || 'Lifecycle setup failed';
+        default:
+            return 'Waiting for the first recorder state';
+    }
 }

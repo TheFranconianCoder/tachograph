@@ -1,7 +1,6 @@
 import { mount } from 'svelte';
 
-import '@fontsource-variable/jetbrains-mono';
-import '@fontsource-variable/jetbrains-mono/wght-italic.css';
+import 'tool-roll/style.css';
 import './app.css';
 import { initTheme } from './lib/theme.svelte';
 import { trackWindowControls } from './lib/window-controls';

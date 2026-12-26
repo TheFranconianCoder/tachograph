@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { Button, Chip, type ChipTone } from 'tool-roll';
     import OperationOutputDialog from './OperationOutputDialog.svelte';
     import { isTerminalOperation, operationDuration, operationExcerpt } from '../lib/operation';
     import type { GitOperation } from '../lib/git';
@@ -15,21 +16,21 @@
     let selectedID = $state('');
     const selected = $derived(operations.find(operation => operation.id === selectedID) ?? null);
 
-    function tone(operation: GitOperation): string {
+    function tone(operation: GitOperation): ChipTone {
         switch (operation.state) {
             case 'running':
             case 'queued':
-                return 'ref--local';
+                return 'accent';
             case 'succeeded':
-                return 'ref--head';
+                return 'success';
             case 'conflicted':
             case 'rejected':
-                return 'ref--tag';
+                return 'warning';
             case 'failed':
             case 'cancelled':
-                return 'ref--danger';
+                return 'danger';
             default:
-                return '';
+                return 'neutral';
         }
     }
 
@@ -46,7 +47,9 @@
             <div class="operation-row">
                 <div class="operation-line">
                     <span class="kind mono">{operation.kind}</span>
-                    <span class={`ref ${tone(operation)}`}>{operation.state}</span>
+                    <span class="state-chip">
+                        <Chip tone={tone(operation)} mono>{operation.state}</Chip>
+                    </span>
                     {#if operation.branch}
                         <span class="mono truncate">{operation.branch}</span>
                     {/if}
@@ -61,23 +64,24 @@
                     {/if}
                     <span class="faint elapsed">{operationDuration(operation, now)}</span>
                     {#if canCancel(operation)}
-                        <button
-                            type="button"
-                            class="btn btn--ghost btn--sm"
+                        <Button
+                            variant="ghost"
+                            size="sm"
                             onclick={() => onCancel(operation.id)}
                         >
                             Cancel
-                        </button>
+                        </Button>
                     {/if}
-                    <button
-                        type="button"
-                        class="btn btn--ghost btn--sm details"
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        class="details"
                         onclick={() => (selectedID = operation.id)}
                     >
                         Details
-                    </button>
+                    </Button>
                 </div>
-                <p class="operation-excerpt mono">{operationExcerpt(operation)}</p>
+                <p class="operation-excerpt mono tr-selectable">{operationExcerpt(operation)}</p>
                 {#if operation.removedRefs && operation.removedRefs.length > 0}
                     <p class="removed mono faint">
                         removed {operation.removedRefs.join(', ')}
@@ -99,9 +103,9 @@
         gap: 8px;
         margin-bottom: 12px;
         padding: 8px 10px;
-        border: 1px solid var(--line);
-        border-radius: var(--radius-sm);
-        background: var(--bg);
+        border: 1px solid var(--tr-line);
+        border-radius: var(--tr-radius-sm);
+        background: var(--tr-bg);
     }
 
     .operation-empty {
@@ -131,12 +135,24 @@
         letter-spacing: 0.04em;
     }
 
+    .state-chip {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+    }
+
+    .state-chip :global(.tr-chip) {
+        height: 18px;
+        padding: 0 6px;
+        font-size: 9.5px;
+    }
+
     .elapsed {
         margin-left: auto;
         font-size: 9.5px;
     }
 
-    .details {
+    .operation-line :global(.details) {
         flex: none;
     }
 
@@ -145,11 +161,11 @@
     }
 
     .sync-ahead {
-        color: var(--warning);
+        color: var(--tr-warning);
     }
 
     .sync-behind {
-        color: var(--info);
+        color: var(--tr-info);
     }
 
     .operation-excerpt {
@@ -163,34 +179,5 @@
     .removed {
         margin: 0;
         font-size: 9.5px;
-    }
-
-    .ref {
-        padding: 0 6px;
-        border-radius: var(--radius-pill);
-        font-family: var(--font-mono);
-        font-size: 9.5px;
-        font-weight: 600;
-        white-space: nowrap;
-    }
-
-    .ref--local {
-        background: var(--accent-soft);
-        color: var(--accent);
-    }
-
-    .ref--head {
-        background: var(--success-soft);
-        color: var(--success);
-    }
-
-    .ref--tag {
-        background: var(--warning-soft);
-        color: var(--warning);
-    }
-
-    .ref--danger {
-        background: var(--danger-soft);
-        color: var(--danger);
     }
 </style>

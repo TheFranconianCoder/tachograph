@@ -1,5 +1,5 @@
 <script lang="ts">
-    import Icon from './ui/Icon.svelte';
+    import { Icon, IconButton, Tooltip } from 'tool-roll';
     import Lamp from './ui/Lamp.svelte';
     import DirtyMarker from './ui/DirtyMarker.svelte';
     import SyncBadge from './ui/SyncBadge.svelte';
@@ -7,14 +7,12 @@
     import { forgeCompareLink } from '../lib/forge';
     import {
         baseName,
-        changeTitle,
         formatCount,
         lifecycleTitle,
-        progressTitle,
         relativeTime,
         watcherTitle,
     } from '../lib/format';
-    import { tooltip } from '../lib/tooltip.svelte';
+    import { tooltipAttachment } from '../lib/tooltip.svelte';
     import type { Worktree } from '../lib/types';
 
     interface Props {
@@ -83,43 +81,41 @@
 <li class="worktree-row">
     <DirtyMarker dirty={worktree.dirty ?? false} />
     <div class="worktree-row__main">
-        <span class="worktree-row__name truncate" use:tooltip={worktree.path}>
+        <span class="worktree-row__name" {@attach tooltipAttachment(() => (worktree.path))}>
             {baseName(worktree.path)}
         </span>
-        <span class="worktree-row__branch mono truncate" use:tooltip={worktree.branch}>
+        <span class="worktree-row__branch mono" {@attach tooltipAttachment(() => (worktree.branch))}>
             {worktree.branch}
         </span>
         <GitStateChips {worktree} />
-        <button
-            type="button"
-            class="icon-btn icon-btn--inline"
-            class:copied={copiedPath === worktree.path}
-            use:tooltip={copiedPath === worktree.path ? 'Copied' : 'Copy worktree path'}
-            aria-label="Copy worktree path"
-            onclick={() => copyPath(worktree.path)}
-        >
-            <Icon name={copiedPath === worktree.path ? 'check' : 'copy'} size={13} />
-        </button>
-        <button
-            type="button"
-            class="icon-btn icon-btn--inline"
-            use:tooltip={'Review and commit changes in this worktree'}
-            aria-label="Review changes"
-            onclick={() => onOpenChanges(worktree)}
-        >
-            <Icon name="edit" size={13} />
-        </button>
+        <Tooltip text={copiedPath === worktree.path ? 'Copied' : 'Copy worktree path'}>
+            <IconButton
+                icon={copiedPath === worktree.path ? 'check' : 'copy'}
+                label="Copy worktree path"
+                size="sm"
+                onclick={() => copyPath(worktree.path)}
+            />
+        </Tooltip>
+        <Tooltip text="Review and commit changes in this worktree">
+            <IconButton
+                icon="edit"
+                label="Review changes"
+                size="sm"
+                onclick={() => onOpenChanges(worktree)}
+            />
+        </Tooltip>
         {#if prLink}
-            <a
-                class="icon-btn icon-btn--inline"
-                href={prLink.url}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={`Open ${prLink.provider} ${prLink.shortLabel}`}
-                use:tooltip={`Open ${prLink.provider} ${prLink.shortLabel}`}
-            >
-                <Icon name="pull-request" size={13} />
-            </a>
+            <Tooltip text={`Open ${prLink.provider} ${prLink.shortLabel}`}>
+                <a
+                    class="pr-link"
+                    href={prLink.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`Open ${prLink.provider} ${prLink.shortLabel}`}
+                >
+                    <Icon name="pull-request" size={13} />
+                </a>
+            </Tooltip>
         {/if}
         <SyncBadge
             ahead={worktree.ahead ?? 0}
@@ -127,21 +123,20 @@
             upstream={worktree.upstream}
             onOpen={onOpenSync}
         />
-        <button
-            type="button"
-            class="icon-btn icon-btn--inline"
-            use:tooltip={branchTitle}
-            aria-label={branchTitle}
-            disabled={!branchAvailable}
-            onclick={onOpenBranch}
-        >
-            <Icon name="git" size={13} />
-        </button>
+        <Tooltip text={branchTitle}>
+            <IconButton
+                icon="branch"
+                label="Open project branches"
+                size="sm"
+                disabled={!branchAvailable}
+                onclick={onOpenBranch}
+            />
+        </Tooltip>
     </div>
 
-    <span class="worktree-row__meta mono faint" use:tooltip={progressTitle(worktree)}>
+    <span class="worktree-row__meta mono faint">
         {#if worktree.stats}
-            <span class="worktree-row__stats" use:tooltip={changeTitle(worktree.stats)}>
+            <span class="worktree-row__stats">
                 <span class="diff-added">+{formatCount(worktree.stats.added)}</span>
                 <span class="diff-deleted">-{formatCount(worktree.stats.deleted)}</span>
             </span>
@@ -151,37 +146,68 @@
         {#if worktree.lastSnapshot}
             · {relativeTime(worktree.lastSnapshot, now)}
         {/if}
-        <button
-            type="button"
-            class="icon-btn icon-btn--inline"
-            use:tooltip={worktree.id ? 'Open timeline' : 'Timeline unavailable'}
-            aria-label="Open timeline"
-            disabled={!worktree.id}
-            onclick={() => onOpenTimeline(worktree)}
-        >
-            <Icon name="clock" size={13} />
-        </button>
+        <Tooltip text={worktree.id ? 'Open timeline' : 'Timeline unavailable'}>
+            <IconButton
+                icon="clock"
+                label="Open timeline"
+                size="sm"
+                disabled={!worktree.id}
+                onclick={() => onOpenTimeline(worktree)}
+            />
+        </Tooltip>
     </span>
 
     <Lamp state={lifecycle} title={lifecycleTitle(worktree)} />
 
     <span class={`worktree-state worktree-state--${state}`}>
-        <span class="worktree-state__label" use:tooltip={watcherTitle(worktree)}>
-            <span class="worktree-state__dot"></span>
-            {state}
-        </span>
+        <Tooltip text={watcherTitle(worktree)}>
+            <span class="worktree-state__label">
+                <span class="worktree-state__dot"></span>
+                {state}
+            </span>
+        </Tooltip>
         {#if state === 'idle'}
-            <button
-                type="button"
-                class="icon-btn icon-btn--inline worktree-state__play"
-                use:tooltip={'Start watching this project and record changes immediately'}
-                aria-label="Start watching this project"
-                disabled={activating}
-                aria-busy={activating}
-                onclick={onActivateWorktree}
-            >
-                <Icon name="play" size={10} class={activating ? 'spin' : ''} />
-            </button>
+            <Tooltip text="Start watching this project and record changes immediately">
+                <IconButton
+                    icon="play"
+                    label="Start watching this project"
+                    size="sm"
+                    disabled={activating}
+                    onclick={onActivateWorktree}
+                />
+            </Tooltip>
         {/if}
     </span>
 </li>
+
+<style>
+    .worktree-row__main :global(.tr-tooltip-anchor),
+    .worktree-row__meta :global(.tr-tooltip-anchor) {
+        align-self: center;
+    }
+
+    .pr-link {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        align-self: center;
+        width: 25px;
+        height: 25px;
+        flex: none;
+        border-radius: var(--tr-radius-sm);
+        color: var(--tr-faint);
+        transition:
+            background 0.14s var(--tr-ease),
+            color 0.14s var(--tr-ease);
+    }
+
+    .pr-link:hover {
+        background: var(--tr-bg-hover);
+        color: var(--tr-ink);
+    }
+
+    .pr-link:focus-visible {
+        outline: 2px solid var(--tr-accent);
+        outline-offset: 2px;
+    }
+</style>

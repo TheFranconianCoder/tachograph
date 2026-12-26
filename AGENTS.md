@@ -48,7 +48,7 @@ The current release is `v1.1.0`, with the following feature set:
 - **Delivery.** Five release binaries (Linux/macOS/Windows) plus `SHA256SUMS`, built from the
   developer machine by the `release` skill.
 
-Tests are Go only; the PWA is type-checked (`web:check`) and has no Vitest suite yet.
+Tests are Go only; the PWA is linted and type-checked (`web:lint`, also run by `web:check`, with svelte-check failing on warnings) and has no Vitest suite yet.
 
 ## Positioning
 
@@ -96,7 +96,7 @@ Tests are Go only; the PWA is type-checked (`web:check`) and has no Vitest suite
   not hide the rest; credentials are redacted from operation output.
 - **English**, including code comments, docs and commit messages. American English. Conventional
   Commits.
-- **Quality gate.** `task check` (format check, vet, Go tests, web type check) before calling a
+- **Quality gate.** `task check` (format check, vet, Go tests, web lint) before calling a
   change done; `task audit` for the supply chain.
 
 ## Stack (locked)
@@ -107,7 +107,7 @@ Tests are Go only; the PWA is type-checked (`web:check`) and has no Vitest suite
 | Module | `github.com/TheFranconianCoder/tachograph` | Repo remote |
 | License | MPL-2.0 | see `LICENSE` |
 | HTTP | `net/http` (loopback, embedded) | small surface, no framework |
-| UI | Svelte 5 + Vite + TypeScript → `internal/web/dist` → `go:embed` | one binary, no CORS |
+| UI | Svelte 5 + Vite + TypeScript + Tool Roll → `internal/web/dist` → `go:embed` | one binary, no CORS; shared studio design system |
 | Desktop shell | `github.com/gogpu/systray` (pure Go, zero CGO) | tray on Win/macOS/Linux |
 | CLI and TUI | Cobra subcommands in the same binary; `bubbletea` for the worktree picker | one binary, no second language |
 | Config | YAML (`~/.config/tachograph/config.yaml`) + `config.example.yaml` | visible, editable, documented |
@@ -146,7 +146,7 @@ internal/tui/           the worktree picker
 internal/stream/        SSE broadcast hub
 internal/version/       build-stamped version, commit and date
 internal/web/           go:embed of the built PWA
-web/                    Svelte 5 + Vite + TypeScript
+web/                    Svelte 5 + Vite + TypeScript + Tool Roll
 docs/                   behavior, architecture, ADRs, plans
 ```
 
@@ -185,6 +185,10 @@ task hooks          # install the lefthook Git hooks
 - **A test that starts Git uses `internal/testutil.GitEnv`**, directly or through `TestMain`, and
   never inherits the developer's signing, editor or hooks (ADR 0004). A fixture that creates a tag
   passes `--no-sign`.
+- **The web UI uses Tool Roll** (`tool-roll` package pinned to a GitHub release tag, `web/src/main.ts`, ADR 0008). `AppLayout` is
+  the application shell (no sidebar; brand/profile in topbar, framed main surface, scroll-to-top),
+  and its components and `--tr-*` tokens replace a local palette, modal, select or icon set.
+  Read-only diff, patch and output regions opt into selection with `.tr-selectable`.
 - **A local `AGENTS.md` is allowed** in a package that uncovers non-obvious behavior worth
   preserving; it must not restate this file.
 

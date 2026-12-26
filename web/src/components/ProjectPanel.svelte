@@ -1,12 +1,13 @@
 <script lang="ts">
-    import Icon from './ui/Icon.svelte';
+    import { Card, IconButton, Tooltip } from 'tool-roll';
+
     import Lamp from './ui/Lamp.svelte';
     import DirtyMarker from './ui/DirtyMarker.svelte';
     import SyncBadge from './ui/SyncBadge.svelte';
     import WorktreeRow from './WorktreeRow.svelte';
     import GitStateChips from './GitStateChips.svelte';
-    import { lifecycleTitle, progressTitle, relativeTime, watcherTitle } from '../lib/format';
-    import { tooltip } from '../lib/tooltip.svelte';
+    import { lifecycleTitle, relativeTime, watcherTitle } from '../lib/format';
+    import { tooltipAttachment } from '../lib/tooltip.svelte';
     import type { Project, Worktree } from '../lib/types';
 
     interface Props {
@@ -61,79 +62,81 @@
     const snaps = $derived(main?.snapshots ?? 0);
 </script>
 
-<section class="panel project-panel">
-    <div class="panel-head project-head" class:project-head--only={linked.length === 0}>
+<Card padding="none" class="project-panel">
+    <div class={["project-head", (linked.length === 0) && "project-head--only"]}>
         <DirtyMarker dirty={main?.dirty ?? false} />
         <div class="worktree-row__main">
             <h2
-                class="truncate"
-                use:tooltip={main
+                {@attach tooltipAttachment(() => (main
                     ? `${main.path} · ${project.worktrees.length} worktrees`
-                    : project.name}
+                    : project.name))}
             >
                 {project.name}
             </h2>
             {#if main}
-                <span class="worktree-row__branch mono truncate" use:tooltip={main.branch}>
+                <span class="worktree-row__branch mono" {@attach tooltipAttachment(() => (main.branch))}>
                     {main.branch}
                 </span>
-                <button
-                    type="button"
-                    class="icon-btn icon-btn--inline"
-                    class:copied={copiedPath === main.path}
-                    use:tooltip={copiedPath === main.path ? 'Copied' : 'Copy worktree path'}
-                    aria-label="Copy worktree path"
-                    onclick={() => copyPath(main.path)}
+                <Tooltip
+                    text={copiedPath === main.path ? 'Copied' : 'Copy worktree path'}
                 >
-                    <Icon name={copiedPath === main.path ? 'check' : 'copy'} size={13} />
-                </button>
+                    <IconButton
+                        icon={copiedPath === main.path ? 'check' : 'copy'}
+                        label="Copy worktree path"
+                        size="sm"
+                        onclick={() => copyPath(main.path)}
+                    />
+                </Tooltip>
             {/if}
             {#if project.historyRepo}
-                <button
-                    type="button"
-                    class="icon-btn icon-btn--inline"
-                    class:copied={copiedPath === project.historyRepo}
-                    use:tooltip={copiedPath === project.historyRepo
+                <Tooltip
+                    text={copiedPath === project.historyRepo
                         ? 'Copied'
                         : 'Copy history repository path'}
-                    aria-label="Copy history repository path"
-                    onclick={() => copyPath(project.historyRepo!)}
                 >
-                    <Icon name={copiedPath === project.historyRepo ? 'check' : 'layers'} size={13} />
-                </button>
+                    <IconButton
+                        icon={copiedPath === project.historyRepo ? 'check' : 'layers'}
+                        label="Copy history repository path"
+                        size="sm"
+                        onclick={() => copyPath(project.historyRepo!)}
+                    />
+                </Tooltip>
             {/if}
-            <button
-                type="button"
-                class="icon-btn icon-btn--inline"
-                use:tooltip={main
+            <Tooltip
+                text={main
                     ? 'Review and commit changes in this worktree'
                     : 'Changes are unavailable without a worktree'}
-                aria-label="Review changes"
-                disabled={!main}
-                onclick={() => main && onOpenChanges(project, main)}
             >
-                <Icon name="edit" size={13} />
-            </button>
-            <button
-                type="button"
-                class="icon-btn icon-btn--inline"
-                use:tooltip={project.id ? 'Open the project history' : 'History is unavailable'}
-                aria-label="Open project history"
-                disabled={!project.id}
-                onclick={() => onOpenGit(project)}
+                <IconButton
+                    icon="edit"
+                    label="Review changes"
+                    size="sm"
+                    disabled={!main}
+                    onclick={() => main && onOpenChanges(project, main)}
+                />
+            </Tooltip>
+            <Tooltip text={project.id ? 'Open the project history' : 'History is unavailable'}>
+                <IconButton
+                    icon="history"
+                    label="Open project history"
+                    size="sm"
+                    disabled={!project.id}
+                    onclick={() => onOpenGit(project)}
+                />
+            </Tooltip>
+            <Tooltip
+                text={project.id && main?.branch
+                    ? `Show ${main.branch} in Branches`
+                    : 'Branches are unavailable'}
             >
-                <Icon name="history" size={13} />
-            </button>
-            <button
-                type="button"
-                class="icon-btn icon-btn--inline"
-                use:tooltip={project.id && main?.branch ? `Show ${main.branch} in Branches` : 'Branches are unavailable'}
-                aria-label="Open project branches"
-                disabled={!project.id || !main || !main.branch || main.branch === 'detached'}
-                onclick={() => main && onOpenBranch(project, main.branch)}
-            >
-                <Icon name="git" size={13} />
-            </button>
+                <IconButton
+                    icon="branch"
+                    label="Open project branches"
+                    size="sm"
+                    disabled={!project.id || !main || !main.branch || main.branch === 'detached'}
+                    onclick={() => main && onOpenBranch(project, main.branch)}
+                />
+            </Tooltip>
             {#if main}
                 <GitStateChips worktree={main} />
                 <SyncBadge
@@ -146,42 +149,41 @@
         </div>
 
         {#if main}
-            <span class="worktree-row__meta mono faint" use:tooltip={progressTitle(main)}>
+            <span class="worktree-row__meta mono faint">
                 {snaps} {snaps === 1 ? 'snap' : 'snaps'}
                 {#if main.lastSnapshot}
                     · {relativeTime(main.lastSnapshot, now)}
                 {/if}
-                <button
-                    type="button"
-                    class="icon-btn icon-btn--inline"
-                    use:tooltip={main.id ? 'Open timeline' : 'Timeline unavailable'}
-                    aria-label="Open timeline"
-                    disabled={!main.id}
-                    onclick={() => onOpenTimeline(main)}
-                >
-                    <Icon name="clock" size={13} />
-                </button>
+                <Tooltip text={main.id ? 'Open timeline' : 'Timeline unavailable'}>
+                    <IconButton
+                        icon="clock"
+                        label="Open timeline"
+                        size="sm"
+                        disabled={!main.id}
+                        onclick={() => onOpenTimeline(main)}
+                    />
+                </Tooltip>
             </span>
 
             <Lamp state={lifecycle} title={lifecycleTitle(main)} />
 
             <span class={`worktree-state worktree-state--${state}`}>
-                <span class="worktree-state__label" use:tooltip={watcherTitle(main)}>
-                    <span class="worktree-state__dot"></span>
-                    {state}
-                </span>
+                <Tooltip text={watcherTitle(main)}>
+                    <span class="worktree-state__label">
+                        <span class="worktree-state__dot"></span>
+                        {state}
+                    </span>
+                </Tooltip>
                 {#if main && state === 'idle'}
-                    <button
-                        type="button"
-                        class="icon-btn icon-btn--inline worktree-state__play"
-                        use:tooltip={'Start watching this project and record changes immediately'}
-                        aria-label="Start watching this project"
-                        disabled={Boolean(activating[main.path])}
-                        aria-busy={Boolean(activating[main.path])}
-                        onclick={() => onActivateWorktree(main)}
-                    >
-                        <Icon name="play" size={10} class={activating[main.path] ? 'spin' : ''} />
-                    </button>
+                    <Tooltip text="Start watching this project and record changes immediately">
+                        <IconButton
+                            icon="play"
+                            label="Start watching this project"
+                            size="sm"
+                            disabled={Boolean(activating[main.path])}
+                            onclick={() => onActivateWorktree(main)}
+                        />
+                    </Tooltip>
                 {/if}
             </span>
         {:else}
@@ -209,4 +211,11 @@
             {/each}
         </ul>
     {/if}
-</section>
+</Card>
+
+<style>
+    .worktree-row__main :global(.tr-tooltip-anchor),
+    .worktree-row__meta :global(.tr-tooltip-anchor) {
+        align-self: center;
+    }
+</style>

@@ -1,12 +1,11 @@
 <script lang="ts">
     import { untrack } from 'svelte';
-    import Modal from './ui/Modal.svelte';
+    import { Alert, Button, Checkbox, Chip, Dialog, Textarea, Tooltip } from 'tool-roll';
     import Select from './ui/Select.svelte';
     import Icon from './ui/Icon.svelte';
     import { baseName } from '../lib/format';
     import { copyText } from '../lib/clipboard';
     import { gitURL } from '../lib/router';
-    import { tooltip } from '../lib/tooltip.svelte';
     import {
         abortMerge,
         deleteBranch,
@@ -395,7 +394,7 @@
     });
 </script>
 
-<Modal
+<Dialog
     open={true}
     title="Merge commits"
     description={`Integrate ${source} into the target`}
@@ -421,61 +420,67 @@
         </div>
 
         <div class="mode-switch" role="group" aria-label="Merge mode">
-            <button
-                type="button"
-                class="btn btn--ghost btn--sm"
-                class:active={mode === 'squash'}
-                aria-pressed={mode === 'squash'}
-                disabled={busy}
-                use:tooltip={'One ordinary commit with a combined message'}
-                onclick={() => setMode('squash')}
-            >
-                Squash
-            </button>
-            <button
-                type="button"
-                class="btn btn--ghost btn--sm"
-                class:active={mode === 'merge'}
-                aria-pressed={mode === 'merge'}
-                disabled={busy}
-                use:tooltip={'Create a merge commit with the full branch history'}
-                onclick={() => setMode('merge')}
-            >
-                Merge commit
-            </button>
-            <button
-                type="button"
-                class="btn btn--ghost btn--sm"
-                class:active={mode === 'ff-only'}
-                aria-pressed={mode === 'ff-only'}
-                disabled={busy || !preview?.canFastForward}
-                use:tooltip={preview?.canFastForward
+            <Tooltip text="One ordinary commit with a combined message">
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    class={mode === 'squash' ? 'active' : ''}
+                    disabled={busy}
+                    onclick={() => setMode('squash')}
+                >
+                    Squash
+                </Button>
+            </Tooltip>
+            <Tooltip text="Create a merge commit with the full branch history">
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    class={mode === 'merge' ? 'active' : ''}
+                    disabled={busy}
+                    onclick={() => setMode('merge')}
+                >
+                    Merge commit
+                </Button>
+            </Tooltip>
+            <Tooltip
+                text={preview?.canFastForward
                     ? 'Move the target forward without a merge commit'
                     : 'The target has commits the source does not have'}
-                onclick={() => setMode('ff-only')}
             >
-                Fast-forward
-            </button>
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    class={mode === 'ff-only' ? 'active' : ''}
+                    disabled={busy || !preview?.canFastForward}
+                    onclick={() => setMode('ff-only')}
+                >
+                    Fast-forward
+                </Button>
+            </Tooltip>
         </div>
 
         {#if resultCommit}
-            <div class="notice result">
-                <strong>{resultLabel}</strong>
-                <div class="result-line">
-                    <span class="mono truncate">{resultCommit}</span>
-                    <button
-                        type="button"
-                        class="btn btn--ghost btn--sm"
-                        use:tooltip={copiedResult ? 'Link copied' : 'Copy link to the resulting commit'}
-                        onclick={() => void copyResultLink()}
-                    >
-                        <Icon name={copiedResult ? 'check' : 'copy'} size={12} />
-                        {copiedResult ? 'Copied' : 'Copy link'}
-                    </button>
-                </div>
-                {#if resultCheckpoint}
-                    <p class="muted mono result-checkpoint">checkpoint {resultCheckpoint.slice(0, 12)}</p>
-                {/if}
+            <div class="result">
+                <Alert tone="success">
+                    <strong>{resultLabel}</strong>
+                    <div class="result-line">
+                        <span class="mono truncate tr-selectable">{resultCommit}</span>
+                        <Tooltip
+                            text={copiedResult
+                                ? 'Link copied'
+                                : 'Copy link to the resulting commit'}
+                        >
+                            <Button variant="ghost" size="sm" onclick={() => void copyResultLink()}>
+                                <Icon name={copiedResult ? 'check' : 'copy'} size={12} />
+                                {copiedResult ? 'Copied' : 'Copy link'}
+                            </Button>
+                        </Tooltip>
+                    </div>
+                    {#if resultCheckpoint}
+                        <p class="muted mono result-checkpoint tr-selectable">
+                            checkpoint {resultCheckpoint.slice(0, 12)}
+                        </p>
+                    {/if}
                 {#if cleanupAllowed}
                     <div class="cleanup">
                         {#if cleanupDone}
@@ -484,28 +489,28 @@
                                 Source branch <span class="mono">{source}</span> deleted.
                             </p>
                         {:else if cleanupError}
-                            <p class="notice notice--error cleanup-error">{cleanupError}</p>
-                            <button
-                                type="button"
-                                class="btn btn--ghost btn--sm"
+                            <Alert tone="danger">{cleanupError}</Alert>
+                            <Button
+                                variant="ghost"
+                                size="sm"
                                 onclick={cancelCleanup}
                                 disabled={cleanupBusy}
                             >
                                 Dismiss
-                            </button>
+                            </Button>
                         {:else if cleanupKind === ''}
                             <div class="cleanup-offer">
                                 <span class="muted">
-                                    Delete the merged source branch <span class="mono">{source}</span>?
+                                    Delete the merged source branch <span class="mono tr-selectable">{source}</span>?
                                 </span>
-                                <button
-                                    type="button"
-                                    class="btn btn--ghost btn--sm"
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
                                     disabled={cleanupLoading}
                                     onclick={() => void prepareCleanup()}
                                 >
                                     {cleanupLoading ? 'Inspecting…' : 'Delete source branch'}
-                                </button>
+                                </Button>
                             </div>
                         {:else if cleanupBlocked}
                             <p class="muted cleanup-note">
@@ -513,17 +518,17 @@
                                     cleanupWorktree?.reason ||
                                     'This source cannot be deleted here.'}
                                 {#if cleanupBranch?.worktreePath}
-                                    <span class="mono">{cleanupBranch.worktreePath}</span>
+                                    <span class="mono tr-selectable">{cleanupBranch.worktreePath}</span>
                                 {/if}
                             </p>
-                            <button
-                                type="button"
-                                class="btn btn--ghost btn--sm"
+                            <Button
+                                variant="ghost"
+                                size="sm"
                                 onclick={cancelCleanup}
                                 disabled={cleanupBusy}
                             >
                                 Keep source
-                            </button>
+                            </Button>
                         {:else}
                             {#if cleanupKind === 'branch' && cleanupBranch}
                                 <p class="muted cleanup-note">
@@ -537,10 +542,11 @@
                                         an ancestor of <span class="mono">{cleanupBranch.base || 'HEAD'}</span>.
                                         A squash keeps the changes but not the branch commits.
                                     </p>
-                                    <label class="checkbox checkbox--danger">
-                                        <input type="checkbox" bind:checked={cleanupForce} disabled={cleanupBusy} />
-                                        Delete the branch and drop its unmerged commits
-                                    </label>
+                                    <div class="checkbox-danger">
+                                        <Checkbox bind:checked={cleanupForce} disabled={cleanupBusy}>
+                                            Delete the branch and drop its unmerged commits
+                                        </Checkbox>
+                                    </div>
                                 {/if}
                             {:else if cleanupKind === 'worktree' && cleanupWorktree}
                                 <p class="muted cleanup-note">
@@ -560,24 +566,25 @@
                                         <Icon name="warning" size={13} />
                                         The source worktree has uncommitted or untracked files.
                                     </p>
-                                    <label class="checkbox checkbox--danger">
-                                        <input type="checkbox" bind:checked={cleanupForce} disabled={cleanupBusy} />
-                                        Delete the worktree together with its uncommitted changes
-                                    </label>
+                                    <div class="checkbox-danger">
+                                        <Checkbox bind:checked={cleanupForce} disabled={cleanupBusy}>
+                                            Delete the worktree together with its uncommitted changes
+                                        </Checkbox>
+                                    </div>
                                 {/if}
                             {/if}
                             <div class="cleanup-actions">
-                                <button
-                                    type="button"
-                                    class="btn btn--ghost btn--sm"
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
                                     onclick={cancelCleanup}
                                     disabled={cleanupBusy}
                                 >
                                     Keep source
-                                </button>
-                                <button
-                                    type="button"
-                                    class="btn btn--danger btn--sm"
+                                </Button>
+                                <Button
+                                    variant="danger"
+                                    size="sm"
                                     onclick={confirmCleanup}
                                     disabled={!canCleanup}
                                 >
@@ -586,80 +593,86 @@
                                         : cleanupKind === 'worktree'
                                           ? 'Delete worktree and branch'
                                           : 'Delete branch'}
-                                </button>
+                                </Button>
                             </div>
                         {/if}
                     </div>
                 {/if}
+                </Alert>
             </div>
         {:else if loading}
             <p class="muted">Preparing the merge…</p>
         {:else if error}
-            <p class="notice notice--error">{error}</p>
+            <Alert tone="danger">{error}</Alert>
         {:else if pendingMerge}
-            <div class="notice notice--warn pending">
-                <strong>A merge or squash is pending on this target.</strong>
-                <p class="muted">
-                    Tachograph does not resolve conflicts or continue the operation. Finish it in a terminal,
-                    or abort it and retry here.
-                </p>
-                {#if conflicts.length > 0}
-                    <ul class="conflict-list mono">
-                        {#each conflicts as path (path)}
-                            <li>{path}</li>
-                        {/each}
-                    </ul>
-                {/if}
+            <div class="pending">
+                <Alert tone="warning">
+                    <strong>A merge or squash is pending on this target.</strong>
+                    <p class="muted">
+                        Tachograph does not resolve conflicts or continue the operation. Finish it in a terminal,
+                        or abort it and retry here.
+                    </p>
+                    {#if conflicts.length > 0}
+                        <ul class="conflict-list mono tr-selectable">
+                            {#each conflicts as path (path)}
+                                <li>{path}</li>
+                            {/each}
+                        </ul>
+                    {/if}
+                </Alert>
             </div>
         {:else if preview}
             <div class="summary">
-                <span class="chip chip--accent">{preview.ahead} {preview.ahead === 1 ? 'commit' : 'commits'}</span>
-                <span class="chip">behind {preview.behind}</span>
+                <Chip tone="accent">
+                    {preview.ahead} {preview.ahead === 1 ? 'commit' : 'commits'}
+                </Chip>
+                <Chip>behind {preview.behind}</Chip>
                 {#if preview.targetHead}
-                    <span class="chip mono">target {preview.targetHead.slice(0, 8)}</span>
+                    <Chip mono>target {preview.targetHead.slice(0, 8)}</Chip>
                 {/if}
                 {#if preview.truncated}
-                    <span class="chip chip--warn">truncated</span>
+                    <Chip tone="warning">truncated</Chip>
                 {/if}
             </div>
 
             {#if !preview.clean}
-                <p class="notice notice--warn">
+                <Alert tone="warning">
                     The target has uncommitted changes. Commit or stash them in a terminal first.
-                </p>
+                </Alert>
             {/if}
             {#if sourceState?.dirty}
-                <p class="notice notice--warn">
+                <Alert tone="warning">
                     The source worktree has uncommitted changes. Only its commits are merged.
-                </p>
+                </Alert>
             {/if}
             {#if preview.ahead === 0}
-                <p class="notice notice--warn">The source contributes no commits.</p>
+                <Alert tone="warning">The source contributes no commits.</Alert>
             {/if}
             {#if mode === 'ff-only' && !preview.canFastForward}
-                <p class="notice notice--warn">
+                <Alert tone="warning">
                     The target has commits the source does not have. Fast-forward is not possible.
-                </p>
+                </Alert>
             {/if}
             {#if preview.unrelated}
-                <div class="notice notice--warn unrelated">
-                    <p>These histories are unrelated. Accepting the merge is an explicit choice.</p>
-                    {#if allowUnrelatedHistories}
-                        <label class="checkbox">
-                            <input type="checkbox" bind:checked={allowUnrelated} disabled={busy} />
-                            Allow unrelated histories
-                        </label>
-                    {:else}
-                        <p class="muted">
-                            Unrelated histories are disabled in <span class="mono">git.allowUnrelatedHistories</span>.
-                            Enable it in the configuration to allow this merge.
-                        </p>
-                    {/if}
+                <div class="unrelated">
+                    <Alert tone="warning">
+                        <p>These histories are unrelated. Accepting the merge is an explicit choice.</p>
+                        {#if allowUnrelatedHistories}
+                            <Checkbox bind:checked={allowUnrelated} disabled={busy}>
+                                Allow unrelated histories
+                            </Checkbox>
+                        {:else}
+                            <p class="muted">
+                                Unrelated histories are disabled in <span class="mono">git.allowUnrelatedHistories</span>.
+                                Enable it in the configuration to allow this merge.
+                            </p>
+                        {/if}
+                    </Alert>
                 </div>
             {/if}
 
             {#if preview.commits.length > 0}
-                <div class="commit-list">
+                <div class="commit-list tr-selectable">
                     {#each preview.commits as commit (commit.hash)}
                         <div class="commit-row">
                             <span class="mono faint">{commit.hash.slice(0, 10)}</span>
@@ -674,42 +687,37 @@
             {#if mode !== 'ff-only'}
                 <label class="field">
                     <span class="field-label">Commit message</span>
-                    <textarea
-                        class="input message"
-                        rows="4"
+                    <Textarea
+                        class="message"
+                        rows={4}
                         bind:value={message}
                         oninput={() => (messageTouched = true)}
                         disabled={busy}
                         placeholder="Describe the integrated change"
-                    ></textarea>
+                        mono
+                    />
                 </label>
             {/if}
         {/if}
 
         {#if operationOutput}
-            <p class="muted mono operation-output">{operationOutput}</p>
+            <p class="muted mono operation-output tr-selectable">{operationOutput}</p>
         {/if}
         {#if operationError}
-            <p class="notice notice--error operation-error">{operationError}</p>
+            <div class="operation-error"><Alert tone="danger">{operationError}</Alert></div>
         {/if}
 
         <div class="actions">
             {#if resultCommit}
-                <button type="button" class="btn btn--primary btn--sm" onclick={close}>
-                    Done
-                </button>
+                <Button variant="primary" size="sm" onclick={close}>Done</Button>
             {:else if pendingMerge}
-                <button type="button" class="btn btn--ghost btn--sm" onclick={close} disabled={busy}>
-                    Close
-                </button>
-                <button type="button" class="btn btn--danger btn--sm" onclick={abort} disabled={busy}>
+                <Button variant="ghost" size="sm" onclick={close} disabled={busy}>Close</Button>
+                <Button variant="danger" size="sm" onclick={abort} disabled={busy}>
                     {busy ? 'Working…' : 'Abort merge'}
-                </button>
+                </Button>
             {:else}
-                <button type="button" class="btn btn--ghost btn--sm" onclick={close} disabled={busy}>
-                    Cancel
-                </button>
-                <button type="button" class="btn btn--primary btn--sm" onclick={submit} disabled={!canRun}>
+                <Button variant="ghost" size="sm" onclick={close} disabled={busy}>Cancel</Button>
+                <Button variant="primary" size="sm" onclick={submit} disabled={!canRun}>
                     {busy
                         ? 'Working…'
                         : mode === 'squash'
@@ -717,11 +725,11 @@
                           : mode === 'merge'
                             ? 'Create merge commit'
                             : 'Fast-forward target'}
-                </button>
+                </Button>
             {/if}
         </div>
     </div>
-</Modal>
+</Dialog>
 
 <style>
     .squash-body {
@@ -743,9 +751,10 @@
         gap: 2px;
     }
 
-    .mode-switch .btn.active {
-        background: var(--accent-soft);
-        color: var(--accent);
+    .mode-switch :global(.tr-btn.active),
+    .mode-switch :global(.tr-btn.active:hover) {
+        background: var(--tr-accent-soft);
+        color: var(--tr-accent);
     }
 
     .field {
@@ -756,7 +765,7 @@
     }
 
     .field-label {
-        color: var(--faint);
+        color: var(--tr-faint);
         font-size: 9.5px;
         text-transform: uppercase;
         letter-spacing: 0.05em;
@@ -787,8 +796,8 @@
         max-height: 180px;
         overflow-y: auto;
         scrollbar-gutter: stable;
-        border: 1px solid var(--line);
-        border-radius: var(--radius-sm);
+        border: 1px solid var(--tr-line);
+        border-radius: var(--tr-radius-sm);
     }
 
     .commit-row {
@@ -796,7 +805,7 @@
         gap: 8px;
         align-items: center;
         padding: 5px 8px;
-        border-bottom: 1px solid var(--line);
+        border-bottom: 1px solid var(--tr-line);
         font-size: 12px;
     }
 
@@ -804,10 +813,8 @@
         border-bottom: 0;
     }
 
-    .message {
+    .squash-body :global(.message) {
         min-height: 88px;
-        resize: vertical;
-        font-family: var(--font-mono);
         font-size: 11.5px;
         line-height: 1.45;
     }
@@ -816,13 +823,10 @@
         margin: 4px 0 0;
     }
 
-    .result {
+    .result :global(.tr-alert__text) {
+        display: flex;
         flex-direction: column;
-        align-items: stretch;
         gap: 6px;
-        border-color: transparent;
-        background: var(--success-soft);
-        color: var(--text);
     }
 
     .result-line {
@@ -845,7 +849,7 @@
         gap: 8px;
         margin-top: 2px;
         padding-top: 9px;
-        border-top: 1px solid var(--line);
+        border-top: 1px solid var(--tr-line);
     }
 
     .cleanup-offer {
@@ -862,10 +866,6 @@
         font-size: 11px;
     }
 
-    .cleanup-error {
-        margin: 0;
-    }
-
     .cleanup-actions {
         display: flex;
         flex-wrap: wrap;
@@ -878,7 +878,7 @@
         gap: 7px;
         align-items: flex-start;
         margin: 0;
-        color: var(--ok, var(--ink-2));
+        color: var(--tr-success);
         font-size: 11px;
         line-height: 1.45;
     }
@@ -888,30 +888,23 @@
         gap: 7px;
         align-items: flex-start;
         margin: 0;
-        color: var(--warning);
+        color: var(--tr-warning);
         font-size: 11px;
         line-height: 1.45;
     }
 
-    .clean-line :global(.ico),
-    .warning-line :global(.ico) {
+    .clean-line :global(.tr-icon),
+    .warning-line :global(.tr-icon) {
         margin-top: 1px;
     }
 
     .warning-line .mono {
-        color: var(--ink);
+        color: var(--tr-ink);
     }
 
-    .checkbox {
-        display: flex;
-        gap: 6px;
+    .checkbox-danger :global(.tr-checkbox) {
         align-items: flex-start;
-        font-size: 11.5px;
-        line-height: 1.4;
-    }
-
-    .checkbox--danger {
-        color: var(--danger);
+        color: var(--tr-danger);
     }
 
     .conflict-list {
@@ -924,21 +917,13 @@
         margin: 0 0 6px;
     }
 
-    .checkbox {
-        display: flex;
-        gap: 6px;
-        align-items: center;
-        font-size: 11.5px;
-    }
-
     .operation-output {
         margin: 0;
         font-size: 9.5px;
         white-space: pre-wrap;
     }
 
-    .operation-error {
-        margin: 0;
+    .operation-error :global(.tr-alert__text) {
         white-space: pre-wrap;
     }
 

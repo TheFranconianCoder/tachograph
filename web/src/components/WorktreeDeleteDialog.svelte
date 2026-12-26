@@ -1,5 +1,5 @@
 <script lang="ts">
-    import Modal from './ui/Modal.svelte';
+    import { Alert, Button, Checkbox, Dialog } from 'tool-roll';
     import Icon from './ui/Icon.svelte';
     import { deleteWorktree, fetchWorktreeDeletion } from '../lib/git';
     import type { GitOperation, GitWorktreeDeletion, GitWorktreeState } from '../lib/git';
@@ -89,7 +89,7 @@
     });
 </script>
 
-<Modal
+<Dialog
     open={true}
     title="Delete worktree"
     description={`${baseName(worktree.path)} · ${worktree.branch || 'detached'}`}
@@ -100,9 +100,9 @@
         {#if loading}
             <p class="muted note">Inspecting the worktree…</p>
         {:else if blocked}
-            <p class="notice notice--error">
+            <Alert tone="danger">
                 {preview?.reason || 'This worktree cannot be deleted.'}
-            </p>
+            </Alert>
         {:else if preview}
             <p class="muted note">
                 The worktree directory and its local branch
@@ -133,36 +133,28 @@
                     The worktree has uncommitted or untracked files.
                 </p>
                 {#if preview.conflicts.length > 0}
-                    <p class="muted mono conflict-list">
+                    <p class="muted mono conflict-list tr-selectable">
                         Unmerged paths: {preview.conflicts.join(', ')}
                     </p>
                 {/if}
-                <label class="checkbox">
-                    <input type="checkbox" bind:checked={force} disabled={busy} />
+                <Checkbox bind:checked={force} disabled={busy}>
                     Delete the worktree together with its uncommitted changes
-                </label>
+                </Checkbox>
             {/if}
         {/if}
 
         {#if error}
-            <p class="notice notice--error operation-error">{error}</p>
+            <div class="operation-error"><Alert tone="danger">{error}</Alert></div>
         {/if}
 
         <div class="actions">
-            <button type="button" class="btn btn--ghost btn--sm" onclick={close} disabled={busy}>
-                Cancel
-            </button>
-            <button
-                type="button"
-                class="btn btn--danger btn--sm"
-                onclick={submit}
-                disabled={!canDelete}
-            >
+            <Button variant="ghost" size="sm" onclick={close} disabled={busy}>Cancel</Button>
+            <Button variant="danger" size="sm" onclick={submit} disabled={!canDelete}>
                 {busy ? 'Deleting…' : 'Delete worktree and branch'}
-            </button>
+            </Button>
         </div>
     </div>
-</Modal>
+</Dialog>
 
 <style>
     .delete-body {
@@ -185,7 +177,7 @@
     }
 
     .facts dt {
-        color: var(--faint);
+        color: var(--tr-faint);
     }
 
     .facts dd {
@@ -198,17 +190,17 @@
         gap: 7px;
         align-items: flex-start;
         margin: 0;
-        color: var(--warning);
+        color: var(--tr-warning);
         font-size: 11px;
         line-height: 1.45;
     }
 
-    .warning-line :global(.ico) {
+    .warning-line :global(.tr-icon) {
         margin-top: 1px;
     }
 
     .warning-line .mono {
-        color: var(--ink);
+        color: var(--tr-ink);
     }
 
     .conflict-list {
@@ -219,16 +211,7 @@
         overflow-wrap: anywhere;
     }
 
-    .checkbox {
-        display: flex;
-        gap: 6px;
-        align-items: flex-start;
-        font-size: 11.5px;
-        line-height: 1.4;
-    }
-
-    .operation-error {
-        margin: 0;
+    .operation-error :global(.tr-alert__text) {
         white-space: pre-wrap;
     }
 
