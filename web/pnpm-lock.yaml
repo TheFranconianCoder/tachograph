@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       tool-roll:
-        specifier: github:TheFranconianCoder/tool-roll#v0.4.0
-        version: https://codeload.github.com/TheFranconianCoder/tool-roll/tar.gz/5ac35252beee04c168926bc41e05f418c5320a0d(svelte@5.63.0)
+        specifier: github:TheFranconianCoder/tool-roll#v0.5.2
+        version: https://codeload.github.com/TheFranconianCoder/tool-roll/tar.gz/07b0af68ae3a076665b36dfc03ecb9e00dea44d7(svelte@5.63.0)
     devDependencies:
       '@sveltejs/vite-plugin-svelte':
         specifier: ^7.4.0
@@ -673,9 +673,9 @@ packages:
     resolution: {integrity: sha512-wXR/dYpcqKmfWpEdZjiKJOwCNFndD0DMnrW/cYjVGttEkBfVgcLFHoNrlj47mjOVic9yyNu65alsgF4NQyTa2g==}
     engines: {node: '>=12.0.0'}
 
-  tool-roll@https://codeload.github.com/TheFranconianCoder/tool-roll/tar.gz/5ac35252beee04c168926bc41e05f418c5320a0d:
-    resolution: {gitHosted: true, integrity: sha512-tLP2WBWMqMWAYeVBcSxnVHE9eVrKSTIPuqb+KjS5tmPZoRlMEuOosCHeaRU7iWJWOvWkDgBS5zX67YKsOdHFMg==, tarball: https://codeload.github.com/TheFranconianCoder/tool-roll/tar.gz/5ac35252beee04c168926bc41e05f418c5320a0d}
-    version: 0.4.0
+  tool-roll@https://codeload.github.com/TheFranconianCoder/tool-roll/tar.gz/07b0af68ae3a076665b36dfc03ecb9e00dea44d7:
+    resolution: {gitHosted: true, integrity: sha512-0RXCpHUlt/nMyuo9MBOSrkE/aqvjF5IOgROJqj3UfMQEEo69faCZxuGDUgt9K7/kXsW3cxKjHp2hIBC0GfD6JA==, tarball: https://codeload.github.com/TheFranconianCoder/tool-roll/tar.gz/07b0af68ae3a076665b36dfc03ecb9e00dea44d7}
+    version: 0.5.2
     peerDependencies:
       svelte: ^5.0.0
 
@@ -1332,7 +1332,7 @@ snapshots:
       fdir: 6.5.0(picomatch@4.0.7)
       picomatch: 4.0.7
 
-  tool-roll@https://codeload.github.com/TheFranconianCoder/tool-roll/tar.gz/5ac35252beee04c168926bc41e05f418c5320a0d(svelte@5.63.0):
+  tool-roll@https://codeload.github.com/TheFranconianCoder/tool-roll/tar.gz/07b0af68ae3a076665b36dfc03ecb9e00dea44d7(svelte@5.63.0):
     dependencies:
       '@fontsource-variable/inter': 5.3.2
       '@fontsource/fira-code': 5.3.1

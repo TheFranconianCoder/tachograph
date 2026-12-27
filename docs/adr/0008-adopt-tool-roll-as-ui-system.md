@@ -15,7 +15,7 @@ visual rules and made Tool Roll improvements unavailable to Tachograph.
 ## Rules & Solutions
 
 - **Tool Roll is the source of truth.** `web/package.json` depends on the pinned Tool Roll
-  release (`github:TheFranconianCoder/tool-roll#v0.4.0`), `web/src/main.ts` imports
+  release (`github:TheFranconianCoder/tool-roll#v0.5.2`), `web/src/main.ts` imports
   `tool-roll/style.css`, and components consume `--tr-*` tokens. Tachograph must not declare its
   own colour palette, radius scale or font family definitions.
 - **Fonts come from Tool Roll's stack.** Tool Roll's stylesheet loads self-hosted Inter Variable

@@ -36,7 +36,7 @@
     );
 </script>
 
-<div class={className}>
+<div class={`tr-select-adapter ${className}`}>
     <ToolRollSelect
         {value}
         options={mapped}
@@ -46,3 +46,23 @@
         {onchange}
     />
 </div>
+
+<style>
+    .tr-select-adapter :global(.tr-select-menu__trigger) {
+        position: relative;
+        display: block;
+        padding-right: 30px;
+        overflow: hidden;
+        line-height: 32px;
+        text-align: left;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .tr-select-adapter :global(.tr-select-menu__trigger .tr-select-menu__chevron) {
+        position: absolute;
+        top: 50%;
+        right: 9px;
+        margin-top: -6.5px;
+    }
+</style>

@@ -1854,20 +1854,19 @@
     }
 
     .header-compare .field {
-        flex: 1;
-        flex-direction: row;
-        min-width: 150px;
-        max-width: 300px;
+        display: grid;
+        flex: 0 1 220px;
+        grid-template-columns: 2.5rem minmax(0, 1fr);
+        column-gap: 6px;
         align-items: center;
-        gap: 6px;
+        width: 220px;
     }
 
     .header-compare .field-label {
         white-space: nowrap;
     }
 
-    .header-compare .field :global(.tr-select) {
-        flex: 1;
+    .header-compare .field :global(.tr-select-adapter) {
         min-width: 0;
     }
 

@@ -795,7 +795,7 @@
 
     <div class="page">
         <PageHeader
-            title="Tachograph"
+            title="Overview"
             eyebrow="Local history · Worktrees · Desktop"
             description="The local history recorder for every worktree. Snapshots live in a separate Git history store, one timeline per worktree."
         >
