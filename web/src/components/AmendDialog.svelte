@@ -210,8 +210,8 @@
 
         <div class="actions">
             <Button variant="ghost" size="sm" onclick={close} disabled={busy}>Cancel</Button>
-            <Button variant="danger" size="sm" onclick={submit} disabled={!canAmend}>
-                {busy ? 'Amending…' : 'Amend commit'}
+            <Button variant="danger" size="sm" loading={busy} onclick={submit} disabled={!canAmend}>
+                Amend commit
             </Button>
         </div>
     </div>

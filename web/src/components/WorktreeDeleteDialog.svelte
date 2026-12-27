@@ -149,8 +149,8 @@
 
         <div class="actions">
             <Button variant="ghost" size="sm" onclick={close} disabled={busy}>Cancel</Button>
-            <Button variant="danger" size="sm" onclick={submit} disabled={!canDelete}>
-                {busy ? 'Deleting…' : 'Delete worktree and branch'}
+            <Button variant="danger" size="sm" loading={busy} onclick={submit} disabled={!canDelete}>
+                Delete worktree and branch
             </Button>
         </div>
     </div>

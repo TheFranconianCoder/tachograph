@@ -601,7 +601,7 @@
                                     loading={reverting}
                                     onclick={() => void requestRevert()}
                                 >
-                                    {reverting ? 'Reverting…' : 'Revert'}
+                                    Revert
                                 </Button>
                             {/if}
                         </span>
@@ -661,7 +661,7 @@
                                         size="sm"
                                         loading={labelSaving}
                                     >
-                                        {labelSaving ? 'Saving…' : 'Save'}
+                                        Save
                                     </Button>
                                     <Button
                                         variant="ghost"
@@ -852,15 +852,11 @@
         inset: 0;
         z-index: 40;
         background: rgb(0 0 0 / 52%);
+        backdrop-filter: blur(3px);
     }
 
-    /* In the installed PWA the OS draws its window controls over the titlebar
-     * area. Keep that strip free so the drawer's close button stays below the
-     * controls and the titlebar remains draggable. */
-    :global(html[data-wco='1']) .drawer-backdrop {
-        top: env(titlebar-area-height, 0px);
-    }
-
+    /* The backdrop covers the titlebar so it blurs with the page; the drawer
+     * itself stays below the window controls overlay. */
     :global(html[data-wco='1']) .drawer {
         top: calc(env(titlebar-area-height, 0px) + 10px);
     }

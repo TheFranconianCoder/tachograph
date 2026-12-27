@@ -223,8 +223,8 @@
 
         <div class="actions">
             <Button variant="ghost" size="sm" onclick={close} disabled={busy}>Cancel</Button>
-            <Button variant="primary" size="sm" onclick={submit} disabled={!canCombine}>
-                {busy ? 'Combining…' : 'Combine commits'}
+            <Button variant="primary" size="sm" loading={busy} onclick={submit} disabled={!canCombine}>
+                Combine commits
             </Button>
         </div>
     </div>

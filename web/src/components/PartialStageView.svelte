@@ -174,8 +174,9 @@
             <Button
                 variant="ghost"
                 size="sm"
+                loading={loading}
+                disabled={busy}
                 onclick={() => (reload += 1)}
-                disabled={loading || busy}
             >
                 Reload
             </Button>
@@ -287,12 +288,8 @@
             <Button variant="ghost" size="sm" onclick={onClose} disabled={busy}>
                 Close
             </Button>
-            <Button variant="primary" size="sm" onclick={submit} disabled={!canApply}>
-                {#if busy}
-                    Working…
-                {:else}
-                    {action} {selectedCount} {selectedCount === 1 ? 'line' : 'lines'}
-                {/if}
+            <Button variant="primary" size="sm" loading={busy} onclick={submit} disabled={!canApply}>
+                {action} {selectedCount} {selectedCount === 1 ? 'line' : 'lines'}
             </Button>
         </div>
     </div>

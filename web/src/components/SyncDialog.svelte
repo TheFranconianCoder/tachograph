@@ -159,10 +159,8 @@
 
         <div class="actions">
             <Button variant="ghost" size="sm" onclick={close} disabled={busy}>Cancel</Button>
-            <Button variant="primary" size="sm" onclick={submit} disabled={!canRun}>
-                {#if busy}
-                    Working…
-                {:else if kind === 'pull'}
+            <Button variant="primary" size="sm" loading={busy} onclick={submit} disabled={!canRun}>
+                {#if kind === 'pull'}
                     Pull
                 {:else if publish}
                     Publish

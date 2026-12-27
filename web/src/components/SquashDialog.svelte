@@ -506,10 +506,10 @@
                                 <Button
                                     variant="ghost"
                                     size="sm"
-                                    disabled={cleanupLoading}
+                                    loading={cleanupLoading}
                                     onclick={() => void prepareCleanup()}
                                 >
-                                    {cleanupLoading ? 'Inspecting…' : 'Delete source branch'}
+                                    Delete source branch
                                 </Button>
                             </div>
                         {:else if cleanupBlocked}
@@ -585,14 +585,13 @@
                                 <Button
                                     variant="danger"
                                     size="sm"
+                                    loading={cleanupBusy}
                                     onclick={confirmCleanup}
                                     disabled={!canCleanup}
                                 >
-                                    {cleanupBusy
-                                        ? 'Deleting…'
-                                        : cleanupKind === 'worktree'
-                                          ? 'Delete worktree and branch'
-                                          : 'Delete branch'}
+                                    {cleanupKind === 'worktree'
+                                        ? 'Delete worktree and branch'
+                                        : 'Delete branch'}
                                 </Button>
                             </div>
                         {/if}
@@ -712,19 +711,17 @@
                 <Button variant="primary" size="sm" onclick={close}>Done</Button>
             {:else if pendingMerge}
                 <Button variant="ghost" size="sm" onclick={close} disabled={busy}>Close</Button>
-                <Button variant="danger" size="sm" onclick={abort} disabled={busy}>
-                    {busy ? 'Working…' : 'Abort merge'}
+                <Button variant="danger" size="sm" loading={busy} onclick={abort} disabled={busy}>
+                    Abort merge
                 </Button>
             {:else}
                 <Button variant="ghost" size="sm" onclick={close} disabled={busy}>Cancel</Button>
-                <Button variant="primary" size="sm" onclick={submit} disabled={!canRun}>
-                    {busy
-                        ? 'Working…'
-                        : mode === 'squash'
-                          ? 'Squash into target'
-                          : mode === 'merge'
-                            ? 'Create merge commit'
-                            : 'Fast-forward target'}
+                <Button variant="primary" size="sm" loading={busy} onclick={submit} disabled={!canRun}>
+                    {mode === 'squash'
+                        ? 'Squash into target'
+                        : mode === 'merge'
+                          ? 'Create merge commit'
+                          : 'Fast-forward target'}
                 </Button>
             {/if}
         </div>

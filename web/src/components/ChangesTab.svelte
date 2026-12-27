@@ -92,6 +92,7 @@
     let draftRestored = false;
     let submitting = $state(false);
     let pendingOperation = $state('');
+    let activeAction = $state('');
     let operationStartError = $state('');
     let operationResult = $state<GitOperation | null>(null);
     let detailsOpen = $state(false);
@@ -285,8 +286,12 @@
         return file.oldPath ? `${file.oldPath} → ${file.path}` : file.path;
     }
 
-    async function runOperation(operation: Promise<{ operation: GitOperation }>): Promise<void> {
+    async function runOperation(
+        action: string,
+        operation: Promise<{ operation: GitOperation }>
+    ): Promise<void> {
         submitting = true;
+        activeAction = action;
         operationStartError = '';
         operationResult = null;
         error = null;
@@ -295,28 +300,29 @@
             pendingOperation = result.operation.id;
         } catch (cause) {
             submitting = false;
+            activeAction = '';
             operationStartError = cause instanceof Error ? cause.message : 'the Git operation could not be started';
         }
     }
 
     function stage(file: GitChangeFile): void {
         if (busy) return;
-        void runOperation(stageFiles(worktree, [file.path]));
+        void runOperation(`stage:${file.path}`, stageFiles(worktree, [file.path]));
     }
 
     function unstage(file: GitChangeFile): void {
         if (busy) return;
-        void runOperation(unstageFiles(worktree, [file.path]));
+        void runOperation(`unstage:${file.path}`, unstageFiles(worktree, [file.path]));
     }
 
     function stageAll(): void {
         if (busy || !hasUnstaged) return;
-        void runOperation(stageFiles(worktree, [], true));
+        void runOperation('stage-all', stageFiles(worktree, [], true));
     }
 
     function unstageAll(): void {
         if (busy || stagedCount === 0) return;
-        void runOperation(unstageFiles(worktree, [], true));
+        void runOperation('unstage-all', unstageFiles(worktree, [], true));
     }
 
     async function revert(file: GitChangeFile, staged: boolean): Promise<void> {
@@ -331,12 +337,15 @@
             danger: true,
         });
         if (!confirmed) return;
-        void runOperation(revertFile(worktree, file.path, file.oldPath ?? '', staged));
+        void runOperation(
+            `revert:${file.path}:${staged}`,
+            revertFile(worktree, file.path, file.oldPath ?? '', staged)
+        );
     }
 
     function commit(): void {
         if (!canCommit) return;
-        void runOperation(commitChanges(worktree, message));
+        void runOperation('commit', commitChanges(worktree, message));
     }
 
     // Grow the commit message with its content up to eight lines, then scroll.
@@ -418,6 +427,7 @@
         if (!operation || !terminalStates.has(operation.state)) return;
         pendingOperation = '';
         submitting = false;
+        activeAction = '';
         operationStartError = '';
         operationResult = operation;
         if (operation.state === 'succeeded') {
@@ -483,6 +493,7 @@
                     <Button
                         variant="ghost"
                         size="sm"
+                        loading={activeAction === 'stage-all'}
                         disabled={busy || !hasUnstaged}
                         onclick={stageAll}
                     >
@@ -493,6 +504,7 @@
                     <Button
                         variant="ghost"
                         size="sm"
+                        loading={activeAction === 'unstage-all'}
                         disabled={busy || stagedCount === 0}
                         onclick={unstageAll}
                     >
@@ -502,10 +514,11 @@
                 <Button
                     variant="ghost"
                     size="sm"
-                    disabled={loading || refreshing || busy}
+                    loading={loading || refreshing}
+                    disabled={busy}
                     onclick={() => void refresh()}
                 >
-                    <Icon name="refresh" size={12} class={loading || refreshing ? 'spin' : ''} />
+                    <Icon name="refresh" size={12} />
                     Refresh
                 </Button>
             </div>
@@ -549,6 +562,7 @@
                                 <Button
                                     variant="ghost"
                                     size="sm"
+                                    loading={activeAction === `unstage:${file.path}`}
                                     disabled={busy}
                                     onclick={() => unstage(file)}
                                 >
@@ -560,6 +574,7 @@
                                     <Button
                                         variant="ghost"
                                         size="sm"
+                                        loading={activeAction === `revert:${file.path}:true`}
                                         disabled={busy}
                                         onclick={() => void revert(file, true)}
                                     >
@@ -588,6 +603,7 @@
                                 <Button
                                     variant="ghost"
                                     size="sm"
+                                    loading={activeAction === `stage:${file.path}`}
                                     disabled={busy}
                                     onclick={() => stage(file)}
                                 >
@@ -599,6 +615,7 @@
                                     <Button
                                         variant="ghost"
                                         size="sm"
+                                        loading={activeAction === `revert:${file.path}:false`}
                                         disabled={busy}
                                         onclick={() => void revert(file, false)}
                                     >
@@ -627,6 +644,7 @@
                                 <Button
                                     variant="ghost"
                                     size="sm"
+                                    loading={activeAction === `stage:${file.path}`}
                                     disabled={busy}
                                     onclick={() => stage(file)}
                                 >
@@ -711,10 +729,11 @@
                         <Button
                             variant="primary"
                             size="sm"
+                            loading={activeAction === 'commit'}
                             disabled={!canCommit}
                             onclick={commit}
                         >
-                            {busy ? 'Working…' : 'Commit staged'}
+                            Commit staged
                         </Button>
                     </Tooltip>
                 </div>
@@ -784,10 +803,11 @@
                             <Button
                                 variant="ghost"
                                 size="sm"
+                                loading={fetching}
                                 disabled={!canFetch}
                                 onclick={onFetch}
                             >
-                                <Icon name="refresh" size={12} class={fetching ? 'spin' : ''} />
+                                <Icon name="refresh" size={12} />
                                 Fetch
                             </Button>
                         </Tooltip>
@@ -894,6 +914,7 @@
                 onClose={() => (partialFor = null)}
                 onStarted={(id) => {
                     submitting = false;
+                    activeAction = '';
                     operationStartError = '';
                     operationResult = null;
                     pendingOperation = id;

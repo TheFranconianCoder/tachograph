@@ -6,19 +6,20 @@
     interface Props {
         status: Status | null;
         busy: boolean;
+        loading: boolean;
         onToggleRecording: () => void;
         onToggleAutostart: (enabled: boolean) => void;
     }
 
-    const { status, busy, onToggleRecording, onToggleAutostart }: Props = $props();
+    const { status, busy, loading, onToggleRecording, onToggleAutostart }: Props = $props();
 </script>
 
 <section class="recorder-card">
     <Button
         variant="secondary"
         fullWidth
-        loading={busy}
-        disabled={!status}
+        loading={loading}
+        disabled={!status || busy}
         onclick={onToggleRecording}
     >
         <Icon name={status?.paused ? 'play' : 'pause'} size={15} />

@@ -927,15 +927,11 @@
                             <Button
                                 variant="ghost"
                                 size="sm"
-                                disabled={loading || refreshingHistory}
+                                loading={loading || refreshingHistory}
                                 ariaLabel="Refresh the commit graph"
                                 onclick={() => void refreshHistory()}
                             >
-                                <Icon
-                                    name="refresh"
-                                    size={12}
-                                    class={loading || refreshingHistory ? 'spin' : ''}
-                                />
+                                <Icon name="refresh" size={12} />
                                 {#if !compactGraph}Refresh{/if}
                             </Button>
                         </Tooltip>
@@ -944,10 +940,11 @@
                                 <Button
                                     variant="ghost"
                                     size="sm"
-                                    disabled={!fetchWorktree || Boolean(runningFetch)}
+                                    loading={Boolean(runningFetch)}
+                                    disabled={!fetchWorktree}
                                     onclick={() => void startFetch()}
                                 >
-                                    <Icon name="refresh" size={12} class={runningFetch ? 'spin' : ''} />
+                                    <Icon name="refresh" size={12} />
                                     Fetch
                                 </Button>
                             </Tooltip>
@@ -1017,10 +1014,10 @@
                                     variant="ghost"
                                     size="sm"
                                     fullWidth
-                                    disabled={loadingMore}
+                                    loading={loadingMore}
                                     onclick={() => void loadGraph(false)}
                                 >
-                                    {loadingMore ? 'Loading…' : compactGraph ? 'Older' : 'Load older commits'}
+                                    {compactGraph ? 'Older' : 'Load older commits'}
                                 </Button>
                             </div>
                         {/if}
@@ -1151,10 +1148,11 @@
                                                 <Button
                                                     variant="danger"
                                                     size="sm"
+                                                    loading={deleteBusy}
                                                     disabled={!canDeleteCommit}
                                                     onclick={() => void requestDeleteCommit(detailHash)}
                                                 >
-                                                    {deleteBusy ? 'Deleting…' : 'Delete orphaned commit'}
+                                                    Delete orphaned commit
                                                 </Button>
                                             </Tooltip>
                                         {/if}
@@ -1313,14 +1311,11 @@
                             <Button
                                 variant="ghost"
                                 size="sm"
-                                disabled={!inventory || refreshingBranches}
+                                loading={refreshingBranches}
+                                disabled={!inventory}
                                 onclick={() => void refreshBranches()}
                             >
-                                <Icon
-                                    name="refresh"
-                                    size={12}
-                                    class={refreshingBranches ? 'spin' : ''}
-                                />
+                                <Icon name="refresh" size={12} />
                                 Refresh
                             </Button>
                         </Tooltip>
@@ -1354,10 +1349,11 @@
                             <Button
                                 variant="ghost"
                                 size="sm"
-                                disabled={!fetchWorktree || Boolean(runningFetch) || (inventory?.remotes?.length ?? 0) === 0}
+                                loading={Boolean(runningFetch)}
+                                disabled={!fetchWorktree || (inventory?.remotes?.length ?? 0) === 0}
                                 onclick={() => void startFetch()}
                             >
-                                <Icon name="refresh" size={12} class={runningFetch ? 'spin' : ''} />
+                                <Icon name="refresh" size={12} />
                                 Fetch all
                             </Button>
                         </Tooltip>
@@ -1800,12 +1796,11 @@
         inset: 0;
         z-index: 40;
         background: rgb(0 0 0 / 52%);
+        backdrop-filter: blur(3px);
     }
 
-    :global(html[data-wco='1']) .drawer-backdrop {
-        top: env(titlebar-area-height, 0px);
-    }
-
+    /* The backdrop covers the titlebar so it blurs with the page; the drawer
+     * itself stays below the window controls overlay. */
     :global(html[data-wco='1']) .drawer {
         top: calc(env(titlebar-area-height, 0px) + 10px);
     }

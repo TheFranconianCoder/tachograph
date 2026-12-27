@@ -5,6 +5,8 @@
         roots: string[];
         patterns: string[];
         busy: boolean;
+        addingRoot: boolean;
+        addingPattern: boolean;
         scanning: boolean;
         rootInput: string;
         patternInput: string;
@@ -21,6 +23,8 @@
         roots,
         patterns,
         busy,
+        addingRoot,
+        addingPattern,
         scanning,
         rootInput = $bindable(''),
         patternInput = $bindable(''),
@@ -89,6 +93,7 @@
                 type="submit"
                 variant="primary"
                 size="sm"
+                loading={addingRoot}
                 disabled={busy || !rootInput.trim()}
             >
                 <Icon name="plus" size={14} />
@@ -145,6 +150,7 @@
                     type="submit"
                     variant="primary"
                     size="sm"
+                    loading={addingPattern}
                     disabled={busy || !patternInput.trim()}
                 >
                     <Icon name="plus" size={14} />

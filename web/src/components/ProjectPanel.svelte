@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Card, IconButton, Tooltip } from 'tool-roll';
+    import { Button, Card, Icon, IconButton, Tooltip } from 'tool-roll';
 
     import Lamp from './ui/Lamp.svelte';
     import DirtyMarker from './ui/DirtyMarker.svelte';
@@ -176,13 +176,16 @@
                 </Tooltip>
                 {#if main && state === 'idle'}
                     <Tooltip text="Start watching this project and record changes immediately">
-                        <IconButton
-                            icon="play"
-                            label="Start watching this project"
+                        <Button
+                            variant="ghost"
                             size="sm"
-                            disabled={Boolean(activating[main.path])}
+                            class="state-play"
+                            loading={Boolean(activating[main.path])}
+                            ariaLabel="Start watching this project"
                             onclick={() => onActivateWorktree(main)}
-                        />
+                        >
+                            <Icon name="play" size={13} />
+                        </Button>
                     </Tooltip>
                 {/if}
             </span>
@@ -217,5 +220,11 @@
     .worktree-row__main :global(.tr-tooltip-anchor),
     .worktree-row__meta :global(.tr-tooltip-anchor) {
         align-self: center;
+    }
+
+    .worktree-state :global(.tr-btn.state-play) {
+        width: 25px;
+        height: 25px;
+        padding: 0;
     }
 </style>

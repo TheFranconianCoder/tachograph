@@ -37,7 +37,8 @@
     let rootInput = $state('');
     let patternInput = $state('');
     let filterQuery = $state('');
-    let busy = $state(false);
+    let busyAction = $state('');
+    const busy = $derived(busyAction !== '');
     let copiedPath = $state<string | null>(null);
     let now = $state(Date.now());
     let connection = $state<ConnectionState>('connecting');
@@ -613,7 +614,7 @@
     async function addRoot(): Promise<void> {
         const path = rootInput.trim();
         if (!path || busy) return;
-        busy = true;
+        busyAction = 'root-add';
         actionError = null;
         try {
             await request('/api/v1/roots', { method: 'POST', body: JSON.stringify({ path }) });
@@ -621,27 +622,27 @@
         } catch (cause) {
             actionError = cause instanceof Error ? cause.message : 'could not add root';
         } finally {
-            busy = false;
+            busyAction = '';
         }
     }
 
     async function removeRoot(path: string): Promise<void> {
         if (busy) return;
-        busy = true;
+        busyAction = 'root-remove';
         actionError = null;
         try {
             await request('/api/v1/roots', { method: 'DELETE', body: JSON.stringify({ path }) });
         } catch (cause) {
             actionError = cause instanceof Error ? cause.message : 'could not remove root';
         } finally {
-            busy = false;
+            busyAction = '';
         }
     }
 
     async function addPattern(): Promise<void> {
         const pattern = patternInput.trim();
         if (!pattern || busy) return;
-        busy = true;
+        busyAction = 'pattern-add';
         actionError = null;
         try {
             await request('/api/v1/patterns', {
@@ -652,13 +653,13 @@
         } catch (cause) {
             actionError = cause instanceof Error ? cause.message : 'could not add the pattern';
         } finally {
-            busy = false;
+            busyAction = '';
         }
     }
 
     async function removePattern(pattern: string): Promise<void> {
         if (busy) return;
-        busy = true;
+        busyAction = 'pattern-remove';
         actionError = null;
         try {
             await request('/api/v1/patterns', {
@@ -668,26 +669,26 @@
         } catch (cause) {
             actionError = cause instanceof Error ? cause.message : 'could not remove the pattern';
         } finally {
-            busy = false;
+            busyAction = '';
         }
     }
 
     async function scanNow(): Promise<void> {
         if (busy) return;
-        busy = true;
+        busyAction = 'scan';
         actionError = null;
         try {
             await request('/api/v1/scan', { method: 'POST' });
         } catch (cause) {
             actionError = cause instanceof Error ? cause.message : 'could not start scan';
         } finally {
-            busy = false;
+            busyAction = '';
         }
     }
 
     async function toggleAutostart(enabled: boolean): Promise<void> {
         if (busy) return;
-        busy = true;
+        busyAction = 'autostart';
         actionError = null;
         try {
             await request('/api/v1/autostart', {
@@ -698,13 +699,13 @@
             actionError =
                 cause instanceof Error ? cause.message : 'could not change autostart';
         } finally {
-            busy = false;
+            busyAction = '';
         }
     }
 
     async function toggleActiveOnly(): Promise<void> {
         if (busy) return;
-        busy = true;
+        busyAction = 'active-only';
         actionError = null;
         try {
             await request('/api/v1/projects/active-only', {
@@ -715,13 +716,13 @@
             actionError =
                 cause instanceof Error ? cause.message : 'could not change the project filter';
         } finally {
-            busy = false;
+            busyAction = '';
         }
     }
 
     async function toggleRecording(): Promise<void> {
         if (busy) return;
-        busy = true;
+        busyAction = 'recording';
         actionError = null;
         try {
             const path = status?.paused
@@ -732,7 +733,7 @@
             actionError =
                 cause instanceof Error ? cause.message : 'could not change recording state';
         } finally {
-            busy = false;
+            busyAction = '';
         }
     }
 
@@ -831,7 +832,9 @@
                         {roots}
                         patterns={status?.worktreePatterns ?? []}
                         {busy}
-                        scanning={status?.scanning ?? false}
+                        addingRoot={busyAction === 'root-add'}
+                        addingPattern={busyAction === 'pattern-add'}
+                        scanning={(status?.scanning ?? false) || busyAction === 'scan'}
                         bind:rootInput
                         bind:patternInput
                         {actionError}
@@ -850,6 +853,7 @@
                     <RecorderActionsCard
                         {status}
                         {busy}
+                        loading={busyAction === 'recording'}
                         onToggleRecording={toggleRecording}
                         onToggleAutostart={toggleAutostart}
                     />
@@ -881,6 +885,7 @@
                         <Button
                             variant={activeOnly ? 'secondary' : 'ghost'}
                             size="sm"
+                            loading={busyAction === 'active-only'}
                             disabled={busy}
                             onclick={toggleActiveOnly}
                         >

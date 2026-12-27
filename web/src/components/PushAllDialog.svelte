@@ -192,12 +192,8 @@
 
         <div class="actions">
             <Button variant="ghost" size="sm" onclick={close} disabled={busy}>Cancel</Button>
-            <Button variant="primary" size="sm" onclick={submit} disabled={!canPush}>
-                {#if busy}
-                    Pushing…
-                {:else}
-                    Push {selected.length} {selected.length === 1 ? 'branch' : 'branches'}
-                {/if}
+            <Button variant="primary" size="sm" loading={busy} onclick={submit} disabled={!canPush}>
+                Push {selected.length} {selected.length === 1 ? 'branch' : 'branches'}
             </Button>
         </div>
     </div>
