@@ -65,4 +65,9 @@
         right: 9px;
         margin-top: -6.5px;
     }
+
+    /* Keep option labels and hints readable even under narrow triggers. */
+    .tr-select-adapter :global(.tr-select-menu__popover) {
+        min-width: 240px;
+    }
 </style>

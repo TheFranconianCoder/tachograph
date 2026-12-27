@@ -1855,11 +1855,11 @@
 
     .header-compare .field {
         display: grid;
-        flex: 0 1 220px;
+        flex: 0 1 300px;
         grid-template-columns: 2.5rem minmax(0, 1fr);
         column-gap: 6px;
         align-items: center;
-        width: 220px;
+        width: 300px;
     }
 
     .header-compare .field-label {
