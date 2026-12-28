@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestEnsureAndSnapshot(t *testing.T) {
@@ -608,5 +609,57 @@ func TestInitializationStateWaitsForFirstFiles(t *testing.T) {
 	}
 	if recorder.Initializing() {
 		t.Fatal("quiet check did not close the initialization window")
+	}
+}
+
+func TestSnapshotRecoversStaleHistoryIndexLock(t *testing.T) {
+	ctx := t.Context()
+	base := t.TempDir()
+	project := filepath.Join(base, "project")
+	worktree := filepath.Join(base, "worktree")
+	store := New(filepath.Join(base, "history"))
+
+	if err := os.MkdirAll(project, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mustGit(t, project, "init", "-b", "main")
+	mustGit(t, project, "config", "user.name", "Test")
+	mustGit(t, project, "config", "user.email", "test@example.com")
+	mustGit(t, project, "config", "commit.gpgsign", "false")
+	mustGit(t, project, "commit", "--allow-empty", "-m", "base")
+	mustGit(t, project, "worktree", "add", "-b", "feature", worktree)
+	writeFile(t, filepath.Join(worktree, "a.txt"), "one\n")
+
+	recorder, err := store.Ensure(ctx, worktree)
+	if err != nil {
+		t.Fatalf("Ensure: %v", err)
+	}
+	lockPath := recorder.placeholderIndexLockPath()
+	if lockPath == "" {
+		t.Fatal("placeholder index lock path is empty")
+	}
+
+	// A fresh lock defers the snapshot instead of failing with exit status 128.
+	if err := os.WriteFile(lockPath, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := recorder.Snapshot(ctx); !errors.Is(err, ErrWorktreeBusy) {
+		t.Fatalf("fresh lock snapshot error = %v, want ErrWorktreeBusy", err)
+	}
+	if _, err := os.Stat(lockPath); err != nil {
+		t.Fatalf("fresh lock was removed: %v", err)
+	}
+
+	// Once the lock is older than the snapshot timeout, it is stale and the
+	// next snapshot removes it and stages the worktree again.
+	old := time.Now().Add(-staleHistoryIndexLockAge - time.Second)
+	if err := os.Chtimes(lockPath, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := recorder.Snapshot(ctx); err != nil {
+		t.Fatalf("stale lock snapshot error = %v", err)
+	}
+	if _, err := os.Stat(lockPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("stale lock still exists: %v", err)
 	}
 }

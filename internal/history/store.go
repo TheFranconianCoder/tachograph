@@ -13,6 +13,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -38,6 +39,11 @@ const (
 	initLegacyGap       = 10 * time.Second
 	initLegacySpan      = 2 * time.Minute
 	initLegacyMaxPrefix = 32
+
+	// A history index lock older than this is treated as left behind by an
+	// interrupted Git process. Snapshots time out after 30 seconds, so a
+	// longer-lived lock cannot belong to an active Tachograph snapshot.
+	staleHistoryIndexLockAge = 30 * time.Second
 )
 
 // ErrNoChanges means the worktree is identical to its last snapshot.
@@ -313,6 +319,9 @@ func (r *Recorder) Snapshot(ctx context.Context) (Snapshot, error) {
 	if r.initPending.Load() && r.worktreeBusy() {
 		return Snapshot{}, ErrWorktreeBusy
 	}
+	if err := r.recoverStaleHistoryIndexLock(); err != nil {
+		return Snapshot{}, err
+	}
 	// A missing baseline means this snapshot would be the first one. The first
 	// snapshot after creating a worktree is always the hidden source copy, even
 	// when the checkout already produced a tracked modification.
@@ -493,6 +502,47 @@ func (r *Recorder) setInitRef(ctx context.Context, hash string) error {
 	return nil
 }
 
+// placeholderIndexLockPath returns the index lock owned by the history
+// placeholder worktree, or an empty string when its Git directory is unknown.
+func (r *Recorder) placeholderIndexLockPath() string {
+	if r.Placeholder == "" {
+		return ""
+	}
+	gitDir := gitDirForWorktree(r.Placeholder)
+	if gitDir == "" {
+		return ""
+	}
+
+	return filepath.Join(gitDir, "index.lock")
+}
+
+// recoverStaleHistoryIndexLock handles a lock left in the history placeholder
+// after an interrupted Git command. Recent locks are treated as busy so a
+// concurrent process can finish; old locks are removed before the next stage.
+func (r *Recorder) recoverStaleHistoryIndexLock() error {
+	lockPath := r.placeholderIndexLockPath()
+	if lockPath == "" {
+		return nil
+	}
+	info, err := os.Stat(lockPath)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("inspect history index lock: %w", err)
+	}
+	age := time.Since(info.ModTime())
+	if age < staleHistoryIndexLockAge {
+		return ErrWorktreeBusy
+	}
+	if err := os.Remove(lockPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("remove stale history index lock: %w", err)
+	}
+	slog.Warn("removed stale history index lock", "path", lockPath, "age", age)
+
+	return nil
+}
+
 // worktreeBusy reports whether another Git process still owns the worktree's
 // index. Checking the lock file is cheap and avoids staging a checkout that is
 // still in progress. A stale lock is ignored after initBusyWindow.
@@ -629,7 +679,7 @@ func parseNumstat(output string) *ChangeStats {
 // and the add is retried once, so one broken embedded repo cannot block the whole
 // worktree.
 func (r *Recorder) stageWorktree(ctx context.Context) error {
-	_, stderr, err := runGitRaw(ctx, r.Placeholder, "add", "-A", "--ignore-errors")
+	_, stderr, err := r.stageAll(ctx)
 	if err == nil {
 		return nil
 	}
@@ -642,12 +692,33 @@ func (r *Recorder) stageWorktree(ctx context.Context) error {
 		return fmt.Errorf("exclude nested repository: %w", err)
 	}
 
-	_, stderr, err = runGitRaw(ctx, r.Placeholder, "add", "-A", "--ignore-errors")
+	_, stderr, err = r.stageAll(ctx)
 	if err != nil {
 		return fmt.Errorf("stage worktree: %w (%s)", err, strings.TrimSpace(stderr))
 	}
 
 	return nil
+}
+
+// stageAll runs git add and removes the history index lock if the command was
+// cancelled after creating it. This keeps a timeout from poisoning every later
+// snapshot with a stale lock.
+func (r *Recorder) stageAll(ctx context.Context) (string, string, error) {
+	lockPath := r.placeholderIndexLockPath()
+	hadLock := false
+	if lockPath != "" {
+		if _, err := os.Stat(lockPath); err == nil {
+			hadLock = true
+		}
+	}
+	stdout, stderr, err := runGitRaw(ctx, r.Placeholder, "add", "-A", "--ignore-errors")
+	if err != nil && ctx.Err() != nil && !hadLock && lockPath != "" {
+		if removeErr := os.Remove(lockPath); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
+			slog.Warn("could not remove interrupted history index lock", "path", lockPath, "err", removeErr)
+		}
+	}
+
+	return stdout, stderr, err
 }
 
 // quotedRepositoryPaths extracts the paths Git quotes in errors such as
