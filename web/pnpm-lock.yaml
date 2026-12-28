@@ -12,8 +12,8 @@ importers:
         specifier: 3.1.0
         version: 3.1.0
       tool-roll:
-        specifier: github:TheFranconianCoder/tool-roll#v0.6.0
-        version: https://codeload.github.com/TheFranconianCoder/tool-roll/tar.gz/a282cd85653ebdf587ceb239e4408d0ec018f7ad(svelte@5.63.0)
+        specifier: github:TheFranconianCoder/tool-roll#v0.6.1
+        version: https://codeload.github.com/TheFranconianCoder/tool-roll/tar.gz/cc82922e1fc2758fddd729b792028fa208a4b307(svelte@5.63.0)
     devDependencies:
       '@sveltejs/vite-plugin-svelte':
         specifier: ^7.4.0
@@ -679,9 +679,9 @@ packages:
     resolution: {integrity: sha512-wXR/dYpcqKmfWpEdZjiKJOwCNFndD0DMnrW/cYjVGttEkBfVgcLFHoNrlj47mjOVic9yyNu65alsgF4NQyTa2g==}
     engines: {node: '>=12.0.0'}
 
-  tool-roll@https://codeload.github.com/TheFranconianCoder/tool-roll/tar.gz/a282cd85653ebdf587ceb239e4408d0ec018f7ad:
-    resolution: {gitHosted: true, integrity: sha512-2ry+CgGJBLaXLw+NRPNPEaHPIU0md+Q64hQoY2jrD6+ZLjWwLb7R2JALshYGGwFaxLWL4yBbL//sBeP6UMzdsg==, tarball: https://codeload.github.com/TheFranconianCoder/tool-roll/tar.gz/a282cd85653ebdf587ceb239e4408d0ec018f7ad}
-    version: 0.6.0
+  tool-roll@https://codeload.github.com/TheFranconianCoder/tool-roll/tar.gz/cc82922e1fc2758fddd729b792028fa208a4b307:
+    resolution: {gitHosted: true, integrity: sha512-Ug6rirHw8b3biv1RzzJvPIbW/9dvTcs8QPPajpx5qgM/LPPS7fHo+NtHW9W+Mre7rAviwHh3fH8fC7BBeVQA9g==, tarball: https://codeload.github.com/TheFranconianCoder/tool-roll/tar.gz/cc82922e1fc2758fddd729b792028fa208a4b307}
+    version: 0.6.1
     peerDependencies:
       svelte: ^5.0.0
 
@@ -1340,7 +1340,7 @@ snapshots:
       fdir: 6.5.0(picomatch@4.0.7)
       picomatch: 4.0.7
 
-  tool-roll@https://codeload.github.com/TheFranconianCoder/tool-roll/tar.gz/a282cd85653ebdf587ceb239e4408d0ec018f7ad(svelte@5.63.0):
+  tool-roll@https://codeload.github.com/TheFranconianCoder/tool-roll/tar.gz/cc82922e1fc2758fddd729b792028fa208a4b307(svelte@5.63.0):
     dependencies:
       '@fontsource-variable/inter': 5.3.2
       '@fontsource/fira-code': 5.3.1
