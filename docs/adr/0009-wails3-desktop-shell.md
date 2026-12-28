@@ -46,6 +46,11 @@ terminal interrupt could not reliably stop the Wails event loop.
 - Release packaging follows Steward: raw Linux binaries in `bin/`, a Windows executable with
   embedded icon and manifest, and a universal `Tachograph.app` zip; `task release:checksums`
   writes `bin/SHA256SUMS`.
+- Self-update follows Steward: the tray supervisor runs the six-hour GitHub release check and
+  caches state, while the GUI child initializes the native Wails updater with the GitHub Releases
+  provider and handles install locally. `updater.HandleHelperMode()` runs before startup, a
+  successful install hands off through `updater-restarting` and the reopen marker so the relaunched
+  tray opens a fresh GUI, and the tray closes IPC before the helper swaps the binary or app bundle.
 
 ## Consequences
 

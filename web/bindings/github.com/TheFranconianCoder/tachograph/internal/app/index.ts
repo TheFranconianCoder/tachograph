@@ -12,6 +12,7 @@ export type {
     LifecycleRunStatus,
     ProjectStatus,
     Status,
+    UpdateStatus,
     WorktreeRef,
     WorktreeSetupStatus,
     WorktreeStatus

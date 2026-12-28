@@ -40,6 +40,9 @@ type Status struct {
 	WorktreeSetup    WorktreeSetupStatus `json:"worktreeSetup"`
 	WorktreePatterns []string            `json:"worktreePatterns"`
 	Autostart        bool                `json:"autostart"`
+	CheckForUpdates  bool                `json:"checkForUpdates"`
+	OpenOnStart      bool                `json:"openOnStart"`
+	Update           UpdateStatus        `json:"update"`
 	ActiveOnly       bool                `json:"activeOnly"`
 	Roots            []string            `json:"roots"`
 	Git              GitConfig           `json:"git"`
@@ -69,6 +72,8 @@ func (a *App) status() Status {
 	}
 	scanError := a.scanError
 	activeOnly := a.cfg.UI.ActiveOnly
+	openOnStart := a.cfg.UI.Open
+	checkForUpdates := a.cfg.CheckForUpdates
 	gitConfig := a.cfg.Git
 	a.mu.RUnlock()
 
@@ -101,6 +106,9 @@ func (a *App) status() Status {
 		WorktreeSetup:    a.worktreeSetupStatus(),
 		WorktreePatterns: patterns,
 		Autostart:        a.autostartSnapshot(),
+		CheckForUpdates:  checkForUpdates,
+		OpenOnStart:      openOnStart,
+		Update:           a.updateStatus(),
 		ActiveOnly:       activeOnly,
 		Roots:            roots,
 		Git:              gitConfig,
@@ -178,6 +186,10 @@ func (a *App) handler() http.Handler {
 	mux.HandleFunc("PUT /api/v1/lifecycle", a.handleWorktreeSetup)
 	mux.HandleFunc("POST /api/v1/lifecycle/apply", a.handleApplyWorktreeSetup)
 	mux.HandleFunc("PUT /api/v1/autostart", a.handleAutostart)
+	mux.HandleFunc("PUT /api/v1/ui/open", a.handleOpenOnStart)
+	mux.HandleFunc("POST /api/v1/update/check", a.handleUpdateCheck)
+	mux.HandleFunc("PUT /api/v1/update/check", a.handleUpdateCheckSetting)
+	mux.HandleFunc("POST /api/v1/open-url", a.handleOpenURL)
 	mux.HandleFunc("POST /api/v1/recording/pause", a.handlePause)
 	mux.HandleFunc("POST /api/v1/recording/resume", a.handleResume)
 	mux.HandleFunc("POST /api/v1/recording/poll", a.handlePoll)

@@ -82,6 +82,27 @@ export interface GitSettings {
     outputPreviewLimit: number;
 }
 
+export interface UpdateStatus {
+    lastCheck?: string;
+    lastError?: string;
+    current: string;
+    releaseVerified: boolean;
+    available: boolean;
+    version?: string;
+    releaseUrl?: string;
+    notes?: string;
+    publishedAt?: string;
+    assetName?: string;
+}
+
+export interface UpdateResult {
+    success: boolean;
+    output: string;
+    error?: string;
+    warnings?: string[];
+    restartScheduled: boolean;
+}
+
 export interface Status {
     name: string;
     version: string;
@@ -93,6 +114,9 @@ export interface Status {
     worktreeSetup?: WorktreeSetup;
     worktreePatterns?: string[];
     autostart?: boolean;
+    checkForUpdates?: boolean;
+    openOnStart?: boolean;
+    update?: UpdateStatus;
     activeOnly: boolean;
     roots: string[];
     git?: GitSettings;

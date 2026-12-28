@@ -61,6 +61,7 @@ service for `--headless` or socket use.
 | `hibernateLoop` | every 15 seconds or faster | Stop watcher processes for projects that have been quiet longer than `watcher.hibernateAfterMs`. |
 | `flushActivityLoop` | every 15 seconds | Persist the last-active map and the newest cumulative diffstats per worktree. |
 | `compactionLoop` | at most one minute after startup, then every `history.compaction.interval` | Thin old snapshots and reclaim objects. |
+| update loop | at start, then every 6 hours (configurable via `checkForUpdates`) | Check GitHub Releases, cache the update state and mark the tray when an update is available. |
 
 The `gogpu/systray` tray and the per-user IPC socket live in the supervisor process. Closing the
 desktop window ends the GUI child process; the recorder and control service continue in the
@@ -88,10 +89,12 @@ and stdio GUI child split.
    tray to open or focus the GUI.
 4. The control server and all background loops start; `RunTray` installs the Linux XDG desktop
    entry/icon when needed and creates the system tray.
-5. `RunTray` opens the Wails GUI child unless `--no-open` is set or `ui.open` is false. The child
-   runs `RunGUIProcess`, serving the embedded frontend and binding `WailsService` to the
-   supervisor's stdio RPC transport. The supervisor handles each request against the same
-   in-process API handler used by the loopback listener; no HTTP connection is involved.
+5. `RunTray` opens the Wails GUI child unless `--no-open` is set or `ui.open` is false, or when the
+   reopen marker from a completed self-update is present. The child runs `RunGUIProcess`, serving
+   the embedded frontend, binding `WailsService` to the supervisor's stdio RPC transport and
+   initializing Wails' native updater with the GitHub Releases provider. The supervisor handles
+   each request against the same in-process API handler used by the loopback listener; no HTTP
+   connection is involved.
 6. The GUI shows a small loading state until its first status request succeeds; a failed request
    shows a short error card with Retry.
 7. `task dev` / `wails3 dev` runs the Wails GUI directly with an in-process backend on port
@@ -101,6 +104,30 @@ and stdio GUI child split.
 8. Shutdown stops the GUI child, closes the IPC endpoint, removes the tray, closes the operation
    manager, stops watcher processes, and shuts the control server down with a three-second grace
    period.
+
+---
+
+## Updates and self-update
+
+The tray supervisor owns the update check loop and the JSON state cache at
+`$XDG_STATE_HOME/tachograph/updates.json` (Windows: the per-user cache directory). When
+`checkForUpdates` is enabled, it looks up the latest Tachograph GitHub release at startup and every
+six hours via the GitHub Releases provider, verifies whether the running version has a published
+tag, and stores the result including release notes, URL, asset name and any error. The tray menu
+shows the check state, offers **Check for updates**, and switches to the orange update icon and an
+**Update available** item when a newer release exists. Manual checks are forced and run immediately;
+`GET /api/v1/status` carries the cached update state.
+
+The GUI child initializes all Wails updater wiring from Steward: `updater.HandleHelperMode()` runs
+before any application startup, `app.Updater.Init` uses the GitHub Releases provider with checksum
+verification against `SHA256SUMS`, macOS maps to `darwin/universal`, and the built-in updater window
+is disabled (`WindowNone`). `WailsService` handles `POST /api/v1/update/install` locally in the GUI
+process instead of forwarding it to the tray supervisor. On success the service writes the reopen
+marker, emits `updater-restarting` over stdout, and asks the Wails updater to spawn its helper
+process. The tray supervisor closes the IPC endpoint and waits for the GUI child to exit before
+shutting down, so the helper can replace the binary or `Tachograph.app` bundle and relaunch
+Tachograph. The relaunched tray consumes `reopen-gui-after-update` and opens the GUI. A failed
+restart emits `updater-restart-failed` and the supervisor reopens the IPC endpoint.
 
 ---
 
@@ -192,6 +219,7 @@ and uses `git status --porcelain=v2 --branch` plus the presence of `SQUASH_MSG`,
 | Group | Examples |
 | --- | --- |
 | Service | `/status`, `/health`, `/open`, `/quit` |
+| Updates | `/update/check` (GET status via `/status`, `POST` force check, `PUT` automatic check toggle), `/update/install` (GUI-local in the desktop app), `/open-url`, `/ui/open` |
 | Discovery | `/projects`, `/roots`, `/patterns`, `/scan`, `/lifecycle` |
 | Timeline | `/timeline`, `/snapshot`, `/range`, `/worktree-diff`, `/snapshot/label`, `/revert` |
 | Git | `/git`, `/git/graph`, `/git/compare`, `/git/commit`, `/git/changes`, `/git/stage`, `/git/revert`, `/git/ignore`, `/git/push`, `/git/merge`, `/git/squash`, `/git/combine`, `/git/operations/cancel`, `/git/operations/output` |

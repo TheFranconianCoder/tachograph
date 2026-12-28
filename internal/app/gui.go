@@ -18,8 +18,11 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
+	wailsupdater "github.com/wailsapp/wails/v3/pkg/updater"
 
 	"github.com/TheFranconianCoder/tachograph/internal/desktop"
+	tachoupdater "github.com/TheFranconianCoder/tachograph/internal/updater"
+	"github.com/TheFranconianCoder/tachograph/internal/version"
 	"github.com/TheFranconianCoder/tachograph/internal/web"
 )
 
@@ -139,6 +142,37 @@ func (c *guiClient) writeLine(payload []byte) error {
 	return err
 }
 
+func (c *guiClient) emitEvent(event desktop.GUIEvent) error {
+	payload, err := json.Marshal(event)
+	if err != nil {
+		return err
+	}
+
+	return c.writeLine(payload)
+}
+
+type guiUpdateNotifier struct {
+	client *guiClient
+}
+
+func (n *guiUpdateNotifier) UpdaterRestarting() {
+	if n.client == nil {
+		return
+	}
+	if err := n.client.emitEvent(desktop.GUIEvent{Event: "updater-restarting"}); err != nil {
+		log.Printf("emit updater-restarting: %v", err)
+	}
+}
+
+func (n *guiUpdateNotifier) UpdaterRestartFailed() {
+	if n.client == nil {
+		return
+	}
+	if err := n.client.emitEvent(desktop.GUIEvent{Event: "updater-restart-failed"}); err != nil {
+		log.Printf("emit updater-restart-failed: %v", err)
+	}
+}
+
 func (c *guiClient) resolve(message guiMessage) bool {
 	c.mu.Lock()
 	responseCh, ok := c.pending[message.ID]
@@ -170,7 +204,7 @@ func (c *guiClient) close(err error) {
 	}
 }
 
-func newDesktopApp(service *WailsService) (*application.App, *application.WebviewWindow) {
+func newDesktopApp(service *WailsService, provider wailsupdater.Provider, adapter *tachoupdater.WailsAdapter) (*application.App, *application.WebviewWindow) {
 	wailsApp := application.New(application.Options{
 		Name:        "Tachograph",
 		Description: "Local history recorder for every worktree",
@@ -189,6 +223,7 @@ func newDesktopApp(service *WailsService) (*application.App, *application.Webvie
 			ApplicationID: desktop.ApplicationID,
 		},
 	})
+	initUpdater(wailsApp, provider, adapter)
 
 	window := wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "Tachograph",
@@ -209,6 +244,29 @@ func newDesktopApp(service *WailsService) (*application.App, *application.Webvie
 	return wailsApp, window
 }
 
+// initUpdater configures Wails' native updater on the GUI application and
+// binds the adapter used by the local install endpoint.
+func initUpdater(wailsApp *application.App, provider wailsupdater.Provider, adapter *tachoupdater.WailsAdapter) {
+	if provider == nil {
+		return
+	}
+	platform, arch := tachoupdater.Platform()
+	if err := wailsApp.Updater.Init(wailsupdater.Config{
+		CurrentVersion: version.String(),
+		Providers:      []wailsupdater.Provider{provider},
+		Window:         wailsupdater.WindowNone,
+		Platform:       platform,
+		Arch:           arch,
+	}); err != nil {
+		log.Printf("Tachograph updater unavailable: %v", err)
+
+		return
+	}
+	if adapter != nil {
+		adapter.Set(wailsApp.Updater)
+	}
+}
+
 // RunGUIProcess starts the Wails window as a child of the tray supervisor. The
 // window owns no recorder state: it sends validated API requests and receives
 // status snapshots over its stdio pipes, and exits when the window closes, so
@@ -221,7 +279,12 @@ func RunGUIProcess() error {
 
 	client := newGUIClient(os.Stdout)
 	defer client.close(errors.New("tachograph GUI stopped"))
-	wailsApp, window := newDesktopApp(NewStdioWailsService(client.call))
+	token := tachoupdater.ResolveGitHubToken()
+	adapter := tachoupdater.NewWailsAdapter()
+	guiUpdater, provider := buildUpdateService(token, adapter, reopenMarker{}, &guiUpdateNotifier{client: client}, trayEnvironment{})
+	service := NewStdioWailsService(client.call)
+	service.setSelfUpdater(guiUpdater)
+	wailsApp, window := newDesktopApp(service, provider, adapter)
 
 	ready := make(chan struct{})
 	pending := &guiStatusBuffer{}
@@ -262,6 +325,10 @@ func RunStandaloneGUI(cfg Config, cfgPath string, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	token := tachoupdater.ResolveGitHubToken()
+	adapter := tachoupdater.NewWailsAdapter()
+	instanceUpdater, provider := buildUpdateService(token, adapter, reopenMarker{}, nil, trayEnvironment{})
+	instance.setUpdater(instanceUpdater)
 	serveErr, err := instance.start(ctx)
 	if err != nil {
 		return err
@@ -274,7 +341,7 @@ func RunStandaloneGUI(cfg Config, cfgPath string, logger *slog.Logger) error {
 		instance.shutdown()
 	}()
 
-	wailsApp, _ := newDesktopApp(NewWailsService(instance))
+	wailsApp, _ := newDesktopApp(NewWailsService(instance), provider, adapter)
 	ready := make(chan struct{})
 	pending := &guiStatusBuffer{}
 	var readyOnce sync.Once

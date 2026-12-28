@@ -826,6 +826,11 @@
     onclose={closeWindow}
 >
     {#snippet profile()}
+        {#if status?.update?.available}
+            <Tooltip text={`Tachograph ${status.update.version ?? ''} is available`}>
+                <Chip tone="accent" dot>Update {status.update.version ?? ''}</Chip>
+            </Tooltip>
+        {/if}
         <Tooltip text={connectionTitle}>
             <Chip tone={connectionTone} mono dot>{connection}</Chip>
         </Tooltip>
@@ -1079,9 +1084,11 @@
     open={settingsOpen}
     {status}
     theme={themeMode}
+    {now}
     autostartBusy={busyAction === 'autostart'}
     onThemeChange={changeTheme}
     onToggleAutostart={toggleAutostart}
+    onRefreshStatus={readStatus}
     onClose={() => (settingsOpen = false)}
 />
 

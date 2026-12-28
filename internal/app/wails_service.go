@@ -8,26 +8,41 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+
+	"github.com/TheFranconianCoder/tachograph/internal/updater"
 )
 
 // WailsService is the Wails-bound bridge for the desktop GUI. It forwards the
 // existing validated API requests either to an in-process app (tests and
 // embedded use) or to the tray supervisor over the GUI child's stdio transport.
 type WailsService struct {
-	app       *App
-	handler   http.Handler
-	transport func(method, path, body string) (string, error)
+	app         *App
+	handler     http.Handler
+	transport   func(method, path, body string) (string, error)
+	selfUpdater *updater.Service
 }
 
 // NewWailsService creates the desktop bridge around a running app.
 func NewWailsService(app *App) *WailsService {
-	return &WailsService{app: app, handler: app.handler()}
+	service := &WailsService{app: app, handler: app.handler()}
+	service.setSelfUpdater(app.updates)
+
+	return service
 }
 
 // NewStdioWailsService creates the desktop bridge for a GUI child process that
 // sends requests to the tray supervisor over its stdio pipes.
 func NewStdioWailsService(transport func(method, path, body string) (string, error)) *WailsService {
 	return &WailsService{transport: transport}
+}
+
+// setSelfUpdater enables the native self-update install endpoint in the GUI
+// process. The supervisor rejects installs because it owns no Wails updater.
+func (s *WailsService) setSelfUpdater(service *updater.Service) {
+	if s == nil || service == nil || !service.CanInstall() {
+		return
+	}
+	s.selfUpdater = service
 }
 
 // Invoke executes one API request and returns the JSON response.
@@ -42,6 +57,21 @@ func (s *WailsService) Invoke(method, path, body string) (string, error) {
 	method = strings.ToUpper(strings.TrimSpace(method))
 	if method == "" {
 		method = http.MethodGet
+	}
+	if method == http.MethodPost && path == "/api/v1/update/install" {
+		if s.selfUpdater == nil {
+			return "", errors.New("tachograph updater is not available in this process")
+		}
+		result, err := s.selfUpdater.InstallSelfUpdate()
+		if err != nil {
+			return "", err
+		}
+		payload, err := json.Marshal(result)
+		if err != nil {
+			return "", err
+		}
+
+		return string(payload), nil
 	}
 	if s.handler != nil {
 		return s.invokeLocal(method, path, body)

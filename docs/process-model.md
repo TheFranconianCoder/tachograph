@@ -8,8 +8,8 @@ process owns which state and how the pieces communicate.
 
 | Role | Entry point | Owns | Does not own |
 | --- | --- | --- | --- |
-| Tray supervisor | `tachograph` / `tachograph app` (detached on Linux terminals unless `--foreground`) | Config, history store, recorder supervisor, Git engine and operations, watcher, loopback control API, tray icon/menu, IPC endpoint, autostart/desktop entry, GUI child lifetime | Wails window or webview |
-| Wails GUI child | `tachograph --gui` launched with `TACHOGRAPH_TRAY=1` | Wails window, embedded/Vite frontend, generated `WailsService` binding, status event delivery | Recorder, history, Git execution, filesystem state beyond rendering |
+| Tray supervisor | `tachograph` / `tachograph app` (detached on Linux terminals unless `--foreground`) | Config, history store, recorder supervisor, Git engine and operations, watcher, loopback control API, update check loop/state, tray icon/menu, IPC endpoint, autostart/desktop entry, GUI child lifetime | Wails window or webview, native updater download/swap |
+| Wails GUI child | `tachograph --gui` launched with `TACHOGRAPH_TRAY=1` | Wails window, embedded/Vite frontend, generated `WailsService` binding, status event delivery, native Wails updater instance | Recorder, history, Git execution, filesystem state beyond rendering |
 | Headless / socket service | `tachograph --headless` or `tachograph --socket <path>` | The same `App` service and background loops, exposed on loopback HTTP or a Unix socket | Tray, IPC endpoint, GUI child |
 | CLI client | `tachograph status`, `open`, `apply`, Git subcommands, etc. | Command validation and output | Service state; it calls the running service over loopback HTTP |
 | Standalone development GUI | `tachograph --gui --port 19211` with `TACHOGRAPH_TRAY` unset, used by `task dev` | Wails window and an **in-process** `App` backend (recorder, history, loops, loopback API on port 19211) | Tray, IPC endpoint, desktop entry, autostart, GUI child, login-shell PATH rewrite |
@@ -44,6 +44,7 @@ limit is 64 MiB (`desktop.MaxMessageSize`).
 | Direction | Frame | Fields |
 | --- | --- | --- |
 | Child stdout → supervisor stdin-reader | API request | `type: "request"`, `id`, `method`, `path`, `body` |
+| Child stdout → supervisor stdin-reader | GUI event | `event: "updates"`, `"updater-restarting"`, or `"updater-restart-failed"` (optional `count`) |
 | Supervisor → child stdin | API response | `type: "response"`, `id`, `ok`, `body` or `error` |
 | Supervisor → child stdin | Status snapshot | `type: "status"`, `status` (complete `Status` document) |
 | Supervisor → child stdin | Focus window | `type: "focus"` |
@@ -66,6 +67,10 @@ limit is 64 MiB (`desktop.MaxMessageSize`).
   between the two processes.
 - If the supervisor disappears, the child's stdin reaches EOF and the child quits instead of remaining as an
   orphan.
+- On self-update the GUI handles `POST /api/v1/update/install` locally, writes the reopen marker, emits
+  `updater-restarting`, and hands off to Wails' helper. The supervisor closes the IPC endpoint and shuts down
+  once the GUI child exits; the relaunched tray consumes `reopen-gui-after-update` and opens a fresh GUI.
+  `updater-restart-failed` makes the supervisor reopen the IPC endpoint.
 
 ### Other channels
 
@@ -143,6 +148,7 @@ wails3 dev (task dev)
 | Concern | Files |
 | --- | --- |
 | Entry and mode selection | `cmd/tachograph/main.go`, `cmd/tachograph/commands.go` |
+| Update checks and self-update | `internal/updater/`, `internal/app/updater.go`, `internal/app/gui.go`, `internal/app/desktop.go` |
 | Tray supervisor and lifecycle | `internal/app/desktop.go`, `internal/app/app.go` |
 | GUI child and stdio client | `internal/app/gui.go` |
 | Local and stdio `WailsService` | `internal/app/wails_service.go` |

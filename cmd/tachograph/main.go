@@ -26,9 +26,14 @@ import (
 	"github.com/TheFranconianCoder/tachograph/internal/ipc"
 	"github.com/TheFranconianCoder/tachograph/internal/shell"
 	"github.com/TheFranconianCoder/tachograph/internal/tui"
+	wailsupdater "github.com/wailsapp/wails/v3/pkg/updater"
 )
 
 func main() {
+	// Wails re-execs this binary with sentinel env vars to swap an update in
+	// place and relaunch it. Handle that before any tray/GUI startup.
+	wailsupdater.HandleHelperMode()
+
 	desktop.SetApplicationUserModelID(desktop.ApplicationID)
 	for _, arg := range os.Args[1:] {
 		if arg == desktop.GUIFlag {

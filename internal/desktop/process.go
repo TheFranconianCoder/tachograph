@@ -30,6 +30,7 @@ type GUIProcess struct {
 	onRequest RequestHandler
 	onStart   func()
 	onExit    func()
+	onEvent   func(GUIEvent)
 }
 
 // NewGUIProcess creates a supervisor for the Wails GUI child executable. The
@@ -42,6 +43,14 @@ func NewGUIProcess(exe string, onRequest RequestHandler, onStart, onExit func())
 		onStart:   onStart,
 		onExit:    onExit,
 	}
+}
+
+// SetEventHandler installs the callback for JSON lifecycle events emitted by
+// the GUI child on stdout.
+func (p *GUIProcess) SetEventHandler(onEvent func(GUIEvent)) {
+	p.mu.Lock()
+	p.onEvent = onEvent
+	p.mu.Unlock()
 }
 
 // Open launches the GUI or focuses it when it is already running.
@@ -148,6 +157,17 @@ func (p *GUIProcess) readOutput(stdout io.Reader) {
 			var request RPCRequest
 			if err := json.Unmarshal([]byte(line), &request); err == nil && request.Type == MessageRequest && request.ID != 0 {
 				go p.handleRequest(request)
+
+				continue
+			}
+			var event GUIEvent
+			if err := json.Unmarshal([]byte(line), &event); err == nil && event.Event != "" {
+				p.mu.Lock()
+				handler := p.onEvent
+				p.mu.Unlock()
+				if handler != nil {
+					handler(event)
+				}
 
 				continue
 			}

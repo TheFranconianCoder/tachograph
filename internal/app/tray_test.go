@@ -92,17 +92,24 @@ func TestTrayIconHasDistinctStateAssets(t *testing.T) {
 	idle := trayStateIcon(trayStateIdle)
 	polling := trayStateIcon(trayStatePolling)
 	watching := trayStateIcon(trayStateWatching)
+	update := trayStateIcon(trayStateUpdate)
 
 	for state, icon := range map[string][]byte{
 		trayStateIdle:     idle,
 		trayStatePolling:  polling,
 		trayStateWatching: watching,
+		trayStateUpdate:   update,
 	} {
 		if len(icon) == 0 {
 			t.Errorf("%s icon is empty", state)
 		}
 	}
-	if bytes.Equal(idle, polling) || bytes.Equal(idle, watching) || bytes.Equal(polling, watching) {
-		t.Error("tray state icons are not distinct")
+	icons := [][]byte{idle, polling, watching, update}
+	for i := range icons {
+		for j := i + 1; j < len(icons); j++ {
+			if bytes.Equal(icons[i], icons[j]) {
+				t.Error("tray state icons are not distinct")
+			}
+		}
 	}
 }

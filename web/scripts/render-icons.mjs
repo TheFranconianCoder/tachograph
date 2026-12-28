@@ -31,6 +31,7 @@ const TRAY_STATES = {
     idle: '#94a3b8',
     polling: '#60a5fa',
     watching: '#4ade80',
+    update: '#f97316',
 };
 
 const sharp = require('sharp');

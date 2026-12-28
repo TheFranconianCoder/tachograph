@@ -74,6 +74,9 @@ export interface Status {
     "worktreeSetup": WorktreeSetupStatus;
     "worktreePatterns": string[] | null;
     "autostart": boolean;
+    "checkForUpdates": boolean;
+    "openOnStart": boolean;
+    "update": UpdateStatus;
     "activeOnly": boolean;
     "roots": string[] | null;
     "git": GitConfig;
@@ -94,6 +97,22 @@ export interface Status {
     "scanning": boolean;
     "lastScan"?: string;
     "scanError"?: string;
+}
+
+/**
+ * UpdateStatus is the public self-update state exposed through /api/v1/status.
+ */
+export interface UpdateStatus {
+    "lastCheck"?: string;
+    "lastError"?: string;
+    "current": string;
+    "releaseVerified": boolean;
+    "available": boolean;
+    "version"?: string;
+    "releaseUrl"?: string;
+    "notes"?: string;
+    "publishedAt"?: string;
+    "assetName"?: string;
 }
 
 /**

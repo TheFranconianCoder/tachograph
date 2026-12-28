@@ -33,3 +33,42 @@ func StateDir() string {
 func LogFile() string {
 	return filepath.Join(StateDir(), "tachograph.log")
 }
+
+// UpdateStateFile returns the JSON file that caches update checks.
+func UpdateStateFile() string {
+	return filepath.Join(StateDir(), "updates.json")
+}
+
+// ReopenMarkerFile returns the marker consumed by a freshly swapped update so
+// the relaunched tray reopens the GUI that initiated the update.
+func ReopenMarkerFile() string {
+	return filepath.Join(StateDir(), "reopen-gui-after-update")
+}
+
+// WriteReopenMarker records that the next tray start should open the GUI.
+func WriteReopenMarker() error {
+	path := ReopenMarkerFile()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+
+	return os.WriteFile(path, []byte("1\n"), 0o600)
+}
+
+// ConsumeReopenMarker removes and reports the reopen marker.
+func ConsumeReopenMarker() bool {
+	path := ReopenMarkerFile()
+	if _, err := os.Stat(path); err != nil {
+		return false
+	}
+	//nolint:errcheck // best-effort removal of the marker
+	_ = os.Remove(path)
+
+	return true
+}
+
+// ClearReopenMarker removes the reopen marker after a failed update restart.
+func ClearReopenMarker() {
+	//nolint:errcheck // best-effort removal of the marker
+	_ = os.Remove(ReopenMarkerFile())
+}

@@ -36,8 +36,11 @@ type Config struct {
 	Git       GitConfig      `yaml:"git"`
 	// Autostart keeps a per-user login entry for the tray app. The entry starts
 	// the app without opening the UI.
-	Autostart bool     `yaml:"autostart"`
-	Roots     []string `yaml:"roots"`
+	Autostart bool `yaml:"autostart"`
+	// CheckForUpdates looks up the latest Tachograph GitHub release every six
+	// hours and marks the tray when a newer version is available.
+	CheckForUpdates bool     `yaml:"checkForUpdates"`
+	Roots           []string `yaml:"roots"`
 }
 
 // GitConfig controls the project Git workflow. The first release only supports
@@ -168,7 +171,8 @@ func DefaultConfig() Config {
 			OutputLimit:             defaultGitOutputLimit,
 			OutputPreviewLimit:      defaultGitPreviewLimit,
 		},
-		Autostart: false,
+		Autostart:       false,
+		CheckForUpdates: true,
 		History: HistoryConfig{
 			Compaction: CompactionConfig{
 				Enabled:     true,

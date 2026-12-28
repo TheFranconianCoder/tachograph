@@ -44,5 +44,6 @@ require (
 	github.com/sahilm/fuzzy v0.1.3 // indirect
 	github.com/spf13/pflag v1.1.0 // indirect
 	github.com/xo/terminfo v1.3.1 // indirect
+	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 )

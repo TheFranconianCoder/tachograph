@@ -9,6 +9,9 @@ ui:
 # without opening the UI; failures are logged and never keep the app from
 # running.
 autostart: false
+# Check GitHub Releases for updates every 6 hours and mark the tray when one is
+# available. Set to false to disable the background check.
+checkForUpdates: true
 watcher:
   # auto: use watchexec when it is installed, poll otherwise.
   # watchexec: require watchexec (the app refuses to start without it).

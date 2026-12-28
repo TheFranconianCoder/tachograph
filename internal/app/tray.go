@@ -10,15 +10,19 @@ const (
 	trayStateIdle     = "idle"
 	trayStatePolling  = "polling"
 	trayStateWatching = "watching"
+	trayStateUpdate   = "update"
 )
 
 // traySummary is the aggregate recorder state shown by the tray icon.
 type traySummary struct {
-	State    string
-	Paused   bool
-	Watching int
-	Polling  int
-	Idle     int
+	State           string
+	Paused          bool
+	Watching        int
+	Polling         int
+	Idle            int
+	UpdateAvailable bool
+	UpdateVersion   string
+	UpdateFailed    bool
 }
 
 // trayIcon carries the active desktop tray adapter. The tray supervisor installs
@@ -41,11 +45,15 @@ func (a *App) refreshTray() {
 	}
 	summary := a.traySummary()
 	tooltip := trayTooltip(summary)
+	iconState := summary.State
+	if summary.UpdateAvailable {
+		iconState = trayStateUpdate
+	}
 	a.tray.mu.Lock()
 	update := a.tray.update
 	a.tray.mu.Unlock()
 	if update != nil {
-		update(summary.State, tooltip)
+		update(iconState, tooltip)
 	}
 }
 
@@ -55,6 +63,10 @@ func (a *App) refreshTray() {
 func (a *App) traySummary() traySummary {
 	paused := a.supervisor != nil && a.supervisor.Paused()
 	summary := traySummary{Paused: paused}
+	updateState := a.updateState()
+	summary.UpdateAvailable = updateState.Self.Available
+	summary.UpdateVersion = updateState.Self.Version
+	summary.UpdateFailed = updateState.LastError != ""
 	for _, project := range a.projectsSnapshot() {
 		for _, worktree := range project.Worktrees {
 			switch worktree.Watcher {
@@ -90,6 +102,17 @@ func trayTooltip(summary traySummary) string {
 		state = "watching"
 	case summary.State == trayStatePolling:
 		state = "polling"
+	}
+
+	if summary.UpdateAvailable {
+		if summary.UpdateVersion != "" {
+			return "Tachograph " + version.String() + " — update " + summary.UpdateVersion + " available"
+		}
+
+		return "Tachograph " + version.String() + " — update available"
+	}
+	if summary.UpdateFailed {
+		return "Tachograph " + version.String() + " — update check failed"
 	}
 
 	return "Tachograph " + version.String() + " — " + state

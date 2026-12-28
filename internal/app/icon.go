@@ -19,9 +19,14 @@ var trayIconPollingPNG []byte
 //go:embed icon-watching.png
 var trayIconWatchingPNG []byte
 
-// trayIcon returns the icon bytes for a recorder state.
+//go:embed icon-update.png
+var trayIconUpdatePNG []byte
+
+// trayIcon returns the icon bytes for a recorder state or update availability.
 func trayStateIcon(state string) []byte {
 	switch state {
+	case trayStateUpdate:
+		return trayIconUpdatePNG
 	case trayStateWatching:
 		return trayIconWatchingPNG
 	case trayStatePolling:

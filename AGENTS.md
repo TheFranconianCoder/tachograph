@@ -44,7 +44,7 @@ The current release is `v2.0.1`, with the following feature set:
   output permanently visible.
 - **Discovery.** Roots, worktree patterns, existing history stores as the durable registry, and
   lifecycle actions (copy patterns and a setup step) for new worktrees.
-- **Desktop shell.** Tray supervisor with a supervised Wails3 GUI child process, autostart, `tachograph open`, `tachograph status`, `tachograph shell`.
+- **Desktop shell.** Tray supervisor with a supervised Wails3 GUI child process, autostart, `tachograph open`, `tachograph status`, `tachograph shell`, and the native Wails updater matching Steward.
 - **Delivery.** Release artifacts are built from `main` with the packaging tasks: Linux binaries
   (`tachograph-linux-amd64`, `tachograph-linux-arm64`), Windows executables
   (`tachograph-windows-amd64.exe`, `tachograph-windows-arm64.exe`), a macOS bundle zip
@@ -82,7 +82,7 @@ Tests are Go only; Go changes pass gofumpt, golangci-lint and `go vet`, and the 
 
 ## House rules
 
-- **Local first.** The control API binds `127.0.0.1` only. The Wails GUI child talks to the tray supervisor exclusively over its stdio pipes (newline-delimited JSON requests, responses, commands and status frames), while the loopback API remains for headless/CLI control. There is no cloud, no telemetry and no background network operation.
+- **Local first.** The control API binds `127.0.0.1` only. The Wails GUI child talks to the tray supervisor exclusively over its stdio pipes (newline-delimited JSON requests, responses, commands and status frames), while the loopback API remains for headless/CLI control. There is no cloud and no telemetry; network access is limited to explicit Git actions and the six-hour GitHub release check (plus user-triggered update downloads) while `checkForUpdates` is enabled.
 - **The project's Git history stays untouched.** Snapshots live in a dedicated history repository;
   the project's branches, index and reflog are never used for recording.
 - **Orchestrate, do not reimplement.** Git, `watchexec`, `delta` and `difftastic` are invoked as
@@ -112,6 +112,7 @@ Tests are Go only; Go changes pass gofumpt, golangci-lint and `go vet`, and the 
 | Transport | Wails `Invoke` binding over supervisor stdio RPC + `tachograph:status` event; loopback `net/http` only for headless/CLI | typed desktop IPC, no browser UI |
 | UI | Svelte 5 + Vite + TypeScript + Tool Roll → `internal/web/dist` → `go:embed` | one binary; shared studio design system |
 | Desktop shell | Tray supervisor (`gogpu/systray`) + supervised Wails3 GUI child over stdio RPC | native window and tray on Win/macOS/Linux |
+| Updates | Native Wails updater with the GitHub Releases provider; checks every 6 hours, state in `$XDG_STATE_HOME/tachograph/updates.json` | self-update matching Steward |
 | CLI and TUI | Cobra subcommands in the same binary; `bubbletea` for the worktree picker | one binary, no second language |
 | Config | YAML (`~/.config/tachograph/config.yaml`) + `config.example.yaml` | visible, editable, documented |
 | Snapshot store | a separate Git repository per project, one linked worktree per recorded worktree | Git does the storage; no new format |
@@ -132,7 +133,8 @@ runtime, a cloud service, and a snapshot format of our own. Git is the store; Wa
 ```text
 cmd/tachograph/         process entry point and CLI
 internal/app/           composition root, tray supervisor, Wails GUI child, headless control API, background loops
-internal/desktop/       GUI child supervision and Linux desktop entry
+internal/desktop/       GUI child supervision, stdio events, reopen handling and Linux desktop entry
+internal/updater/       GitHub release checks, cached update state and Wails updater adapter
 internal/discovery/     find repositories and worktrees
 internal/history/       Git-backed snapshot store and timeline
 internal/recorder/      per-worktree snapshot schedule
@@ -211,6 +213,11 @@ task hooks              # install the lefthook Git hooks
 
 ## Gotchas
 
+- **Updates are checked by the tray supervisor and installed by the GUI process.** The tray owns
+  the six-hour check loop and cached state; the GUI initializes Wails' updater with the GitHub
+  provider and handles `/api/v1/update/install` locally. A successful install writes
+  `$XDG_STATE_HOME/tachograph/reopen-gui-after-update`, emits `updater-restarting`, waits for the
+  tray to close IPC and exit, and the relaunched tray consumes the marker to reopen the GUI.
 - **The app takes its PATH from the login shell.** Started from a launcher or autostart, the
   session PATH lacks mise shims and `~/.local/bin`, so Git hooks (`lefthook` → `task` → `go`/`pnpm`)
   and optional tools are not found. The app resolves the login shell once at startup

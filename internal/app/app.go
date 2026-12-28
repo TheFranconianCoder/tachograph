@@ -27,6 +27,7 @@ import (
 	"github.com/TheFranconianCoder/tachograph/internal/recorder"
 	"github.com/TheFranconianCoder/tachograph/internal/shellenv"
 	"github.com/TheFranconianCoder/tachograph/internal/snapshotgate"
+	"github.com/TheFranconianCoder/tachograph/internal/updater"
 	"github.com/TheFranconianCoder/tachograph/internal/version"
 	"github.com/TheFranconianCoder/tachograph/internal/watcher"
 )
@@ -62,6 +63,9 @@ type App struct {
 	supervisor   *recorder.Supervisor
 	watchers     *watcher.Manager
 	tray         *trayIcon
+	updates      *updater.Service
+	updateMu     sync.Mutex
+	updateMenu   func()
 
 	statusMu    sync.Mutex
 	statusTimer *time.Timer

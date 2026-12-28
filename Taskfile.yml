@@ -204,6 +204,7 @@ tasks:
       - internal/app/icon-idle.png
       - internal/app/icon-polling.png
       - internal/app/icon-watching.png
+      - internal/app/icon-update.png
 
   dev:frontend:
     desc: Run the Vite frontend dev server

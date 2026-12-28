@@ -21,8 +21,9 @@ graph, and gives every worktree its own timeline.
 > events with an adaptive poll fallback. The project Git drawer adds changes, staging, commits, a
 > commit graph, branch comparison, fetch/pull/push, squash merge and tip-commit combine. The
 > frontend runs in a native Wails3 window with a system tray; there is no PWA or browser install.
-> Release binaries are built for Linux, macOS and Windows. The architecture and the Git workflow
-> are documented in [`docs/`](docs/README.md).
+> Release binaries are built for Linux, macOS and Windows, and the desktop app can install newer
+> releases in place and restart itself. The architecture and the Git workflow are documented in
+> [`docs/`](docs/README.md).
 
 ---
 
@@ -36,7 +37,7 @@ both.
 
 - **Automatic** — no commit discipline required to be protected.
 - **Worktree-aware** — one recorder and one timeline per worktree.
-- **Local** — loopback only, no cloud, no telemetry.
+- **Local** — loopback only, no cloud, no telemetry; only explicit Git actions and the update check reach the network.
 - **Inspectable** — diffs and per-file history.
 - **Restorable** — put a file or a whole worktree back without touching the project's Git history.
 - **Useful on arrival** — copy local files such as `.env` from the main worktree and run a setup step
@@ -129,6 +130,18 @@ rm -rf "$HOME/.local/state/tachograph"
 ```
 
 Use `~/Applications/Tachograph.app` instead when Tachograph was installed there.
+
+### Self updates
+
+Tachograph checks GitHub Releases every 6 hours when `checkForUpdates` is enabled, and **Check now**
+in Settings runs the lookup immediately. Choosing **Install** downloads the asset matching the
+running platform, verifies it against `SHA256SUMS`, replaces the binary or `Tachograph.app` bundle in
+place, and restarts Tachograph with the tray. For macOS the asset is the `.zip` with `Tachograph.app`
+as its single top-level entry; for Windows the raw `.exe` is updated in place. The installed binary
+or app bundle must remain writable by the user.
+
+A successful update closes the tray supervisor before the helper swaps the binary and relaunches
+Tachograph, and the new tray reopens the GUI that started the update.
 
 ### Publishing a release
 
@@ -823,7 +836,9 @@ desktop app writes the matching XDG `.desktop` entry and a 512 px hicolor icon u
 
 The tray icon carries the aggregate recorder state as a colored badge: gray for **idle** (nothing
 is live or recording is paused), blue for **polling**, and green for **watching** (watchexec is
-live). Watching wins over polling when worktrees are in both states.
+live). Watching wins over polling when worktrees are in both states. When a Tachograph update is
+available, the tray shows an orange update badge and an **Update available** menu item until it is
+installed.
 
 ---
 
@@ -839,6 +854,7 @@ ui:
   open: true
   activeOnly: false
 autostart: false
+checkForUpdates: true
 watcher:
   engine: auto
   debounceMs: 1500

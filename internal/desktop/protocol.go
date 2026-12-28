@@ -22,6 +22,13 @@ type RPCRequest struct {
 	Body   string `json:"body,omitempty"`
 }
 
+// GUIEvent is one newline-delimited lifecycle event emitted by the GUI child
+// for the tray supervisor (for example an updater restart handoff).
+type GUIEvent struct {
+	Event string `json:"event"`
+	Count int    `json:"count,omitempty"`
+}
+
 // RPCResponse is one newline-delimited API response written by the supervisor.
 type RPCResponse struct {
 	Type  string `json:"type"`

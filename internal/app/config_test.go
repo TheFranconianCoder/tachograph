@@ -161,3 +161,22 @@ func TestLoadConfigRejectsInvalidCompactionDuration(t *testing.T) {
 		t.Fatal("LoadConfig accepted an invalid duration")
 	}
 }
+
+func TestLoadConfigCheckForUpdatesDefaultAndPersistence(t *testing.T) {
+	if !DefaultConfig().CheckForUpdates {
+		t.Fatal("default checkForUpdates must be true")
+	}
+	path := t.TempDir() + "/config.yaml"
+	cfg := DefaultConfig()
+	cfg.CheckForUpdates = false
+	if err := SaveConfig(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := LoadConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.CheckForUpdates {
+		t.Fatal("explicit checkForUpdates=false was not preserved")
+	}
+}
