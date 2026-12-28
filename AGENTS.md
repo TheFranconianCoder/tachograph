@@ -193,8 +193,9 @@ task hooks              # install the lefthook Git hooks
   the work lands; lasting decisions move to an ADR. The product plan stays.
 - **Releases are built from `main` with the packaging tasks** (`task package:linux`,
   `task build:windows`, `task package:macos:zip`, `task release:checksums`) and uploaded from
-  `bin/` to the GitHub release for `v<VERSION>`. The binary version is stamped at build time
-  through `internal/version` (`-ldflags`); never hand-edit a version constant.
+  `bin/` to the GitHub release for `v<VERSION>`. The `.opencode/skills/wails-release/` skill walks
+  through the full release flow. The binary version is stamped at build time through
+  `internal/version` (`-ldflags`); never hand-edit a version constant.
 - **Run `task check` before calling work done.** The lefthook pre-push hook runs the same gate.
 - **A test that starts Git uses `internal/testutil.GitEnv`**, directly or through `TestMain`, and
   never inherits the developer's signing, editor or hooks (ADR 0004). A fixture that creates a tag
