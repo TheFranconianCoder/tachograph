@@ -1,3 +1,5 @@
+import { apiCall } from './api';
+
 export interface TimelineEntry {
     hash: string;
     time: string;
@@ -35,11 +37,6 @@ export interface SnapshotDetail {
     truncated?: boolean;
 }
 
-async function errorMessage(response: Response): Promise<string> {
-    const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-    return payload?.error ?? `request failed with ${response.status}`;
-}
-
 export async function fetchTimeline(
     path: string,
     limit = 50,
@@ -52,11 +49,7 @@ export async function fetchTimeline(
         offset: String(offset),
     });
     if (file) params.set('file', file);
-    const response = await fetch(`/api/v1/timeline?${params}`, {
-        headers: { accept: 'application/json' },
-    });
-    if (!response.ok) throw new Error(await errorMessage(response));
-    return (await response.json()) as TimelinePage;
+    return apiCall<TimelinePage>('GET', `/api/v1/timeline?${params}`);
 }
 
 export async function fetchRange(
@@ -68,11 +61,7 @@ export async function fetchRange(
 ): Promise<SnapshotDetail> {
     const params = new URLSearchParams({ path, from, to, theme });
     for (const file of files) params.append('file', file);
-    const response = await fetch(`/api/v1/range?${params}`, {
-        headers: { accept: 'application/json' },
-    });
-    if (!response.ok) throw new Error(await errorMessage(response));
-    return (await response.json()) as SnapshotDetail;
+    return apiCall<SnapshotDetail>('GET', `/api/v1/range?${params}`);
 }
 
 export async function fetchWorktreeDiff(
@@ -82,11 +71,7 @@ export async function fetchWorktreeDiff(
 ): Promise<SnapshotDetail> {
     const params = new URLSearchParams({ path, theme });
     for (const file of files) params.append('file', file);
-    const response = await fetch(`/api/v1/worktree-diff?${params}`, {
-        headers: { accept: 'application/json' },
-    });
-    if (!response.ok) throw new Error(await errorMessage(response));
-    return (await response.json()) as SnapshotDetail;
+    return apiCall<SnapshotDetail>('GET', `/api/v1/worktree-diff?${params}`);
 }
 
 export async function fetchSnapshot(
@@ -97,11 +82,7 @@ export async function fetchSnapshot(
 ): Promise<SnapshotDetail> {
     const params = new URLSearchParams({ path, hash, theme });
     for (const file of files) params.append('file', file);
-    const response = await fetch(`/api/v1/snapshot?${params}`, {
-        headers: { accept: 'application/json' },
-    });
-    if (!response.ok) throw new Error(await errorMessage(response));
-    return (await response.json()) as SnapshotDetail;
+    return apiCall<SnapshotDetail>('GET', `/api/v1/snapshot?${params}`);
 }
 
 export interface RevertResult {
@@ -117,13 +98,7 @@ export async function revertSnapshots(
     to: string,
     files: string[] = []
 ): Promise<RevertResult> {
-    const response = await fetch('/api/v1/revert', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ path, from, to, files }),
-    });
-    if (!response.ok) throw new Error(await errorMessage(response));
-    return (await response.json()) as RevertResult;
+    return apiCall<RevertResult>('POST', '/api/v1/revert', { path, from, to, files });
 }
 
 export async function setSnapshotLabel(
@@ -131,12 +106,10 @@ export async function setSnapshotLabel(
     hash: string,
     label: string
 ): Promise<string> {
-    const response = await fetch('/api/v1/snapshot/label', {
-        method: 'PUT',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ path, hash, label }),
+    const payload = await apiCall<{ label?: string }>('PUT', '/api/v1/snapshot/label', {
+        path,
+        hash,
+        label,
     });
-    if (!response.ok) throw new Error(await errorMessage(response));
-    const payload = (await response.json()) as { label?: string };
     return payload.label ?? '';
 }

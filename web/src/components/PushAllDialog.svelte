@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Alert, Button, Dialog } from 'tool-roll';
+    import { Alert, Button, Checkbox, Dialog } from 'tool-roll';
     import { fetchPushAllPreview, pushAllWorktrees } from '../lib/git';
     import type { GitOperation, GitPushAllPreview, GitPushCandidate } from '../lib/git';
     import { baseName } from '../lib/format';
@@ -29,6 +29,14 @@
 
     function close(): void {
         if (!busy) onClose();
+    }
+
+    function toggleCandidate(path: string, checked: boolean): void {
+        if (checked) {
+            if (!selected.includes(path)) selected = [...selected, path];
+            return;
+        }
+        selected = selected.filter(item => item !== path);
     }
 
     function candidateLabel(item: GitPushCandidate): string {
@@ -135,15 +143,19 @@
             {:else}
                 <ul class="candidate-list">
                     {#each preview.worktrees as item (item.path)}
-                        <li  class={["candidate", (!item.eligible) && "blocked"]}>
-                            <label class="candidate__choice">
-                                <input
-                                    type="checkbox"
-                                    bind:group={selected}
-                                    value={item.path}
+                        <li class={["candidate", (!item.eligible) && "blocked"]}>
+                            <span
+                                class="candidate__choice"
+                                onchange={event =>
+                                    toggleCandidate(
+                                        item.path,
+                                        (event.target as HTMLInputElement).checked
+                                    )}
+                            >
+                                <Checkbox
+                                    checked={selected.includes(item.path)}
                                     disabled={!item.eligible || busy}
-                                />
-                                <span class="candidate__main">
+                                >
                                     <span class="candidate__name">
                                         <span class="mono">{candidateLabel(item)}</span>
                                         <span class={`ref ${item.eligible ? 'ref--local' : 'ref--danger'}`}>
@@ -156,8 +168,8 @@
                                     <span class="candidate__path mono faint truncate" title={item.path}>
                                         {baseName(item.path)}
                                     </span>
-                                </span>
-                            </label>
+                                </Checkbox>
+                            </span>
                             <span class="candidate__meta mono faint">
                                 {#if item.eligible}
                                     {#if item.upstream}
@@ -249,21 +261,24 @@
     .candidate__choice {
         display: flex;
         flex: 1;
-        gap: 8px;
+        min-width: 0;
+    }
+
+    .candidate__choice :global(.tr-checkbox) {
+        flex: 1;
         align-items: flex-start;
         min-width: 0;
-        cursor: pointer;
     }
 
-    .candidate.blocked .candidate__choice {
-        cursor: default;
-    }
-
-    .candidate__main {
-        display: flex;
-        flex-direction: column;
+    .candidate__choice :global(.tr-checkbox__text) {
+        flex: 1;
         gap: 2px;
         min-width: 0;
+        line-height: 1.35;
+    }
+
+    .candidate.blocked :global(.tr-checkbox) {
+        cursor: default;
     }
 
     .candidate__name {

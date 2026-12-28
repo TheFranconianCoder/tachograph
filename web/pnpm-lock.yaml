@@ -8,9 +8,12 @@ importers:
 
   .:
     dependencies:
+      '@wailsio/runtime':
+        specifier: 3.1.0
+        version: 3.1.0
       tool-roll:
-        specifier: github:TheFranconianCoder/tool-roll#v0.5.2
-        version: https://codeload.github.com/TheFranconianCoder/tool-roll/tar.gz/07b0af68ae3a076665b36dfc03ecb9e00dea44d7(svelte@5.63.0)
+        specifier: github:TheFranconianCoder/tool-roll#v0.6.0
+        version: https://codeload.github.com/TheFranconianCoder/tool-roll/tar.gz/a282cd85653ebdf587ceb239e4408d0ec018f7ad(svelte@5.63.0)
     devDependencies:
       '@sveltejs/vite-plugin-svelte':
         specifier: ^7.4.0
@@ -389,6 +392,9 @@ packages:
   '@ungap/structured-clone@1.4.1':
     resolution: {integrity: sha512-Xbfi8Fb8nlnv2fxnjYiTB2lBaeXxMK6v7n+mQsSAZ6F1I8GA8Bv5j01/rjIPswXU2tRL34ZdWBqMYDpGxPpNcA==}
 
+  '@wailsio/runtime@3.1.0':
+    resolution: {integrity: sha512-noEAedvRyO8TLCrqhGwzrp+mbMxAIDa2rYmdJQOzvJV9MxgaZeXAJGNBiMiKMTSSy4ESOtQi4VH/5heSzi6ZmA==}
+
   acorn@8.19.2:
     resolution: {integrity: sha512-UlXz1bm+5jr58+6wbIbp2doUeFW8j+aQzLQjdP5o3jymYJ4GzQcYgqEKrMXG+4GSaQ3UB6pF6TmtxQwLmLq6gA==}
     engines: {node: '>=0.4.0'}
@@ -673,9 +679,9 @@ packages:
     resolution: {integrity: sha512-wXR/dYpcqKmfWpEdZjiKJOwCNFndD0DMnrW/cYjVGttEkBfVgcLFHoNrlj47mjOVic9yyNu65alsgF4NQyTa2g==}
     engines: {node: '>=12.0.0'}
 
-  tool-roll@https://codeload.github.com/TheFranconianCoder/tool-roll/tar.gz/07b0af68ae3a076665b36dfc03ecb9e00dea44d7:
-    resolution: {gitHosted: true, integrity: sha512-0RXCpHUlt/nMyuo9MBOSrkE/aqvjF5IOgROJqj3UfMQEEo69faCZxuGDUgt9K7/kXsW3cxKjHp2hIBC0GfD6JA==, tarball: https://codeload.github.com/TheFranconianCoder/tool-roll/tar.gz/07b0af68ae3a076665b36dfc03ecb9e00dea44d7}
-    version: 0.5.2
+  tool-roll@https://codeload.github.com/TheFranconianCoder/tool-roll/tar.gz/a282cd85653ebdf587ceb239e4408d0ec018f7ad:
+    resolution: {gitHosted: true, integrity: sha512-2ry+CgGJBLaXLw+NRPNPEaHPIU0md+Q64hQoY2jrD6+ZLjWwLb7R2JALshYGGwFaxLWL4yBbL//sBeP6UMzdsg==, tarball: https://codeload.github.com/TheFranconianCoder/tool-roll/tar.gz/a282cd85653ebdf587ceb239e4408d0ec018f7ad}
+    version: 0.6.0
     peerDependencies:
       svelte: ^5.0.0
 
@@ -1025,6 +1031,8 @@ snapshots:
 
   '@ungap/structured-clone@1.4.1': {}
 
+  '@wailsio/runtime@3.1.0': {}
+
   acorn@8.19.2: {}
 
   aria-query@5.3.1: {}
@@ -1332,7 +1340,7 @@ snapshots:
       fdir: 6.5.0(picomatch@4.0.7)
       picomatch: 4.0.7
 
-  tool-roll@https://codeload.github.com/TheFranconianCoder/tool-roll/tar.gz/07b0af68ae3a076665b36dfc03ecb9e00dea44d7(svelte@5.63.0):
+  tool-roll@https://codeload.github.com/TheFranconianCoder/tool-roll/tar.gz/a282cd85653ebdf587ceb239e4408d0ec018f7ad(svelte@5.63.0):
     dependencies:
       '@fontsource-variable/inter': 5.3.2
       '@fontsource/fira-code': 5.3.1

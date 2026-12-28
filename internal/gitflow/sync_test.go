@@ -364,5 +364,6 @@ func cloneRemote(t *testing.T, fx fixture) string {
 	git(t, clone, "config", "user.name", "Test")
 	git(t, clone, "config", "user.email", "test@example.com")
 	git(t, clone, "config", "commit.gpgsign", "false")
+
 	return clone
 }

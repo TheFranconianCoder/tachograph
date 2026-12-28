@@ -40,7 +40,7 @@ func TestGitReadAPI(t *testing.T) {
 
 	get := func(path string, query url.Values) (int, map[string]any) {
 		t.Helper()
-		response, err := http.Get(server.URL + path + "?" + query.Encode())
+		response, err := testHTTPGet(t, server.URL+path+"?"+query.Encode())
 		if err != nil {
 			t.Fatalf("GET %s: %v", path, err)
 		}
@@ -49,6 +49,7 @@ func TestGitReadAPI(t *testing.T) {
 		if err := json.NewDecoder(response.Body).Decode(&payload); err != nil {
 			t.Fatalf("decode %s: %v", path, err)
 		}
+
 		return response.StatusCode, payload
 	}
 
@@ -135,13 +136,14 @@ func TestGitWriteAPI(t *testing.T) {
 
 	get := func(path string, query url.Values) (int, []byte) {
 		t.Helper()
-		response, err := http.Get(server.URL + path + "?" + query.Encode())
+		response, err := testHTTPGet(t, server.URL+path+"?"+query.Encode())
 		if err != nil {
 			t.Fatalf("GET %s: %v", path, err)
 		}
 		defer response.Body.Close()
 		var payload bytes.Buffer
 		_, _ = payload.ReadFrom(response.Body)
+
 		return response.StatusCode, payload.Bytes()
 	}
 	post := func(path string, body any) (int, gitflow.Operation) {
@@ -150,7 +152,7 @@ func TestGitWriteAPI(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		response, err := http.Post(server.URL+path, "application/json", bytes.NewReader(payload))
+		response, err := testHTTPPost(t, server.URL+path, "application/json", bytes.NewReader(payload))
 		if err != nil {
 			t.Fatalf("POST %s: %v", path, err)
 		}
@@ -159,6 +161,7 @@ func TestGitWriteAPI(t *testing.T) {
 			Operation gitflow.Operation `json:"operation"`
 		}
 		_ = json.NewDecoder(response.Body).Decode(&result)
+
 		return response.StatusCode, result.Operation
 	}
 
@@ -268,7 +271,7 @@ func TestGitChangesLinkedWorktree(t *testing.T) {
 	defer server.Close()
 
 	testWrite(t, filepath.Join(linked, "linked.txt"), "linked\n")
-	response, err := http.Get(server.URL + "/api/v1/git/changes?" + url.Values{"path": {linked}}.Encode())
+	response, err := testHTTPGet(t, server.URL+"/api/v1/git/changes?"+url.Values{"path": {linked}}.Encode())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -288,7 +291,7 @@ func TestGitChangesLinkedWorktree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	response, err = http.Post(server.URL+"/api/v1/git/stage", "application/json", bytes.NewReader(payload))
+	response, err = testHTTPPost(t, server.URL+"/api/v1/git/stage", "application/json", bytes.NewReader(payload))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -340,7 +343,7 @@ func TestGitWorktreeDeleteAPI(t *testing.T) {
 	server := httptest.NewServer(a.handler())
 	defer server.Close()
 
-	response, err := http.Get(server.URL + "/api/v1/git/worktree/delete?" + url.Values{"path": {linked}}.Encode())
+	response, err := testHTTPGet(t, server.URL+"/api/v1/git/worktree/delete?"+url.Values{"path": {linked}}.Encode())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -361,7 +364,7 @@ func TestGitWorktreeDeleteAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	response, err = http.Post(server.URL+"/api/v1/git/worktree/delete", "application/json", bytes.NewReader(payload))
+	response, err = testHTTPPost(t, server.URL+"/api/v1/git/worktree/delete", "application/json", bytes.NewReader(payload))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -386,7 +389,7 @@ func TestGitWorktreeDeleteAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	response, err = http.Post(server.URL+"/api/v1/git/worktree/delete", "application/json", bytes.NewReader(payload))
+	response, err = testHTTPPost(t, server.URL+"/api/v1/git/worktree/delete", "application/json", bytes.NewReader(payload))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -435,7 +438,7 @@ func TestGitBranchDeleteAPI(t *testing.T) {
 	defer server.Close()
 
 	testGit(t, repo, "branch", "merged-topic")
-	response, err := http.Get(server.URL + "/api/v1/git/branch/delete?" + url.Values{"project": {id}, "branch": {"merged-topic"}}.Encode())
+	response, err := testHTTPGet(t, server.URL+"/api/v1/git/branch/delete?"+url.Values{"project": {id}, "branch": {"merged-topic"}}.Encode())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -455,7 +458,7 @@ func TestGitBranchDeleteAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	response, err = http.Post(server.URL+"/api/v1/git/branch/delete", "application/json", bytes.NewReader(payload))
+	response, err = testHTTPPost(t, server.URL+"/api/v1/git/branch/delete", "application/json", bytes.NewReader(payload))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -481,7 +484,7 @@ func TestGitBranchDeleteAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	response, err = http.Post(server.URL+"/api/v1/git/branch/delete", "application/json", bytes.NewReader(payload))
+	response, err = testHTTPPost(t, server.URL+"/api/v1/git/branch/delete", "application/json", bytes.NewReader(payload))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -530,7 +533,7 @@ func TestGitPushAllAPI(t *testing.T) {
 	server := httptest.NewServer(a.handler())
 	defer server.Close()
 
-	response, err := http.Get(server.URL + "/api/v1/git/push-all?" + url.Values{"project": {id}}.Encode())
+	response, err := testHTTPGet(t, server.URL+"/api/v1/git/push-all?"+url.Values{"project": {id}}.Encode())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -550,7 +553,7 @@ func TestGitPushAllAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	response, err = http.Post(server.URL+"/api/v1/git/push-all", "application/json", bytes.NewReader(payload))
+	response, err = testHTTPPost(t, server.URL+"/api/v1/git/push-all", "application/json", bytes.NewReader(payload))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -577,7 +580,7 @@ func TestGitPushAllAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	response, err = http.Post(server.URL+"/api/v1/git/push-all", "application/json", bytes.NewReader(payload))
+	response, err = testHTTPPost(t, server.URL+"/api/v1/git/push-all", "application/json", bytes.NewReader(payload))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -610,7 +613,7 @@ func TestGitPartialPatchAPI(t *testing.T) {
 	defer server.Close()
 
 	testWrite(t, filepath.Join(repo, "a.txt"), "base\none\ntwo\n")
-	response, err := http.Get(server.URL + "/api/v1/git/patch?" + url.Values{"path": {repo}, "file": {"a.txt"}, "staged": {"false"}}.Encode())
+	response, err := testHTTPGet(t, server.URL+"/api/v1/git/patch?"+url.Values{"path": {repo}, "file": {"a.txt"}, "staged": {"false"}}.Encode())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -647,7 +650,7 @@ func TestGitPartialPatchAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	response, err = http.Post(server.URL+"/api/v1/git/patch", "application/json", bytes.NewReader(payload))
+	response, err = testHTTPPost(t, server.URL+"/api/v1/git/patch", "application/json", bytes.NewReader(payload))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -669,7 +672,7 @@ func TestGitPartialPatchAPI(t *testing.T) {
 		t.Errorf("index content = %q", indexed)
 	}
 
-	response, err = http.Get(server.URL + "/api/v1/git/patch?" + url.Values{"path": {repo}, "file": {"a.txt"}, "staged": {"maybe"}}.Encode())
+	response, err = testHTTPGet(t, server.URL+"/api/v1/git/patch?"+url.Values{"path": {repo}, "file": {"a.txt"}, "staged": {"maybe"}}.Encode())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -694,6 +697,7 @@ func waitAPIstate(t *testing.T, manager *gitflow.Manager, id string) gitflow.Ope
 		time.Sleep(5 * time.Millisecond)
 	}
 	t.Fatalf("operation %s did not finish", id)
+
 	return gitflow.Operation{}
 }
 
@@ -719,7 +723,7 @@ func TestGitSquashAPI(t *testing.T) {
 	server := httptest.NewServer(a.handler())
 	defer server.Close()
 
-	response, err := http.Get(server.URL + "/api/v1/git/squash?" + url.Values{"path": {repo}, "source": {"feature"}}.Encode())
+	response, err := testHTTPGet(t, server.URL+"/api/v1/git/squash?"+url.Values{"path": {repo}, "source": {"feature"}}.Encode())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -743,7 +747,7 @@ func TestGitSquashAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	response, err = http.Post(server.URL+"/api/v1/git/squash", "application/json", bytes.NewReader(payload))
+	response, err = testHTTPPost(t, server.URL+"/api/v1/git/squash", "application/json", bytes.NewReader(payload))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -769,7 +773,7 @@ func TestGitSquashAPI(t *testing.T) {
 		t.Errorf("parents = %v, want no merge commit", parents)
 	}
 
-	if response, err := http.Get(server.URL + "/api/v1/git/squash?" + url.Values{"path": {repo}}.Encode()); err != nil {
+	if response, err := testHTTPGet(t, server.URL+"/api/v1/git/squash?"+url.Values{"path": {repo}}.Encode()); err != nil {
 		t.Fatal(err)
 	} else {
 		defer response.Body.Close()
@@ -777,7 +781,7 @@ func TestGitSquashAPI(t *testing.T) {
 			t.Errorf("missing source status = %d, want 400", response.StatusCode)
 		}
 	}
-	if response, err := http.Get(server.URL + "/api/v1/git/squash?" + url.Values{"path": {repo}, "source": {"missing"}}.Encode()); err != nil {
+	if response, err := testHTTPGet(t, server.URL+"/api/v1/git/squash?"+url.Values{"path": {repo}, "source": {"missing"}}.Encode()); err != nil {
 		t.Fatal(err)
 	} else {
 		defer response.Body.Close()
@@ -809,7 +813,7 @@ func TestGitMergeAPI(t *testing.T) {
 	server := httptest.NewServer(a.handler())
 	defer server.Close()
 
-	response, err := http.Get(server.URL + "/api/v1/git/merge?" + url.Values{"path": {repo}, "source": {"feature"}}.Encode())
+	response, err := testHTTPGet(t, server.URL+"/api/v1/git/merge?"+url.Values{"path": {repo}, "source": {"feature"}}.Encode())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -834,7 +838,7 @@ func TestGitMergeAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	response, err = http.Post(server.URL+"/api/v1/git/merge", "application/json", bytes.NewReader(payload))
+	response, err = testHTTPPost(t, server.URL+"/api/v1/git/merge", "application/json", bytes.NewReader(payload))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -888,7 +892,7 @@ func TestGitCombineAPI(t *testing.T) {
 	defer server.Close()
 
 	query := url.Values{"path": {repo}, "commit": {head, previous}}
-	response, err := http.Get(server.URL + "/api/v1/git/combine?" + query.Encode())
+	response, err := testHTTPGet(t, server.URL+"/api/v1/git/combine?"+query.Encode())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -912,7 +916,7 @@ func TestGitCombineAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	response, err = http.Post(server.URL+"/api/v1/git/combine", "application/json", bytes.NewReader(payload))
+	response, err = testHTTPPost(t, server.URL+"/api/v1/git/combine", "application/json", bytes.NewReader(payload))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -938,7 +942,7 @@ func TestGitCombineAPI(t *testing.T) {
 		t.Errorf("parents = %v, want one parent", parents)
 	}
 
-	if response, err := http.Get(server.URL + "/api/v1/git/combine?" + url.Values{"path": {repo}}.Encode()); err != nil {
+	if response, err := testHTTPGet(t, server.URL+"/api/v1/git/combine?"+url.Values{"path": {repo}}.Encode()); err != nil {
 		t.Fatal(err)
 	} else {
 		defer response.Body.Close()
@@ -982,7 +986,7 @@ func TestGitSyncAPI(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		response, err := http.Post(server.URL+path, "application/json", bytes.NewReader(payload))
+		response, err := testHTTPPost(t, server.URL+path, "application/json", bytes.NewReader(payload))
 		if err != nil {
 			t.Fatalf("POST %s: %v", path, err)
 		}
@@ -1000,6 +1004,7 @@ func TestGitSyncAPI(t *testing.T) {
 		if err := json.NewDecoder(response.Body).Decode(&result); err != nil {
 			t.Fatal(err)
 		}
+
 		return waitAPIoperation(t, a.operations, result.Operation.ID)
 	}
 
@@ -1039,7 +1044,7 @@ func TestGitSyncAPI(t *testing.T) {
 		t.Errorf("remote HEAD = %s, want %s", remoteHead, localHead)
 	}
 
-	response, err := http.Post(server.URL+"/api/v1/git/pull", "application/json",
+	response, err := testHTTPPost(t, server.URL+"/api/v1/git/pull", "application/json",
 		strings.NewReader(`{"path":"`+repo+`","strategy":"merge"}`))
 	if err != nil {
 		t.Fatal(err)
@@ -1110,7 +1115,7 @@ func TestGitPullCreatesCheckpoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	response, err := http.Post(server.URL+"/api/v1/git/pull", "application/json", bytes.NewReader(payload))
+	response, err := testHTTPPost(t, server.URL+"/api/v1/git/pull", "application/json", bytes.NewReader(payload))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1193,7 +1198,7 @@ func TestGitDeleteOrphanAPI(t *testing.T) {
 	server := httptest.NewServer(a.handler())
 	defer server.Close()
 
-	response, err := http.Get(server.URL + "/api/v1/git/graph?" + url.Values{"project": {id}}.Encode())
+	response, err := testHTTPGet(t, server.URL+"/api/v1/git/graph?"+url.Values{"project": {id}}.Encode())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1216,7 +1221,7 @@ func TestGitDeleteOrphanAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	response, err = http.Post(server.URL+"/api/v1/git/commit/delete", "application/json", bytes.NewReader(payload))
+	response, err = testHTTPPost(t, server.URL+"/api/v1/git/commit/delete", "application/json", bytes.NewReader(payload))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1265,6 +1270,7 @@ func waitAPIoperation(t *testing.T, manager *gitflow.Manager, id string) gitflow
 		time.Sleep(5 * time.Millisecond)
 	}
 	t.Fatalf("operation %s did not finish", id)
+
 	return gitflow.Operation{}
 }
 
@@ -1286,5 +1292,6 @@ func testGitRepo(t *testing.T) string {
 	testGit(t, repo, "add", "-A")
 	testGit(t, repo, "commit", "-m", "feature work")
 	testGit(t, repo, "checkout", "main")
+
 	return repo
 }

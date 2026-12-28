@@ -67,6 +67,7 @@ func (e *Engine) WorktreeDeletion(ctx context.Context, worktreePath string) (Wor
 	}
 	if deletion.Main {
 		deletion.Reason = ErrMainWorktree.Error()
+
 		return deletion, nil
 	}
 	if entry.Branch == "" {
@@ -76,6 +77,7 @@ func (e *Engine) WorktreeDeletion(ctx context.Context, worktreePath string) (Wor
 	for _, candidate := range entries {
 		if samePath(candidate.Path, project.MainWorktree) {
 			base = candidate.Branch
+
 			break
 		}
 	}
@@ -83,6 +85,7 @@ func (e *Engine) WorktreeDeletion(ctx context.Context, worktreePath string) (Wor
 	if base != "" {
 		deletion.Unmerged = e.countCommits(ctx, dir, base, entry.Branch)
 	}
+
 	return deletion, nil
 }
 
@@ -130,6 +133,7 @@ func (e *Engine) DeleteWorktree(ctx context.Context, worktreePath string, force 
 		return result, fmt.Errorf("removed the worktree but could not delete branch %s: %w", preview.Branch, err)
 	}
 	result.Output = joinOutput(result.Output, output)
+
 	return result, nil
 }
 
@@ -160,6 +164,7 @@ func (e *Engine) BranchDeletion(ctx context.Context, projectPath, branch string)
 		if entry.Branch == branch {
 			deletion.WorktreePath = entry.Path
 			deletion.Reason = ErrBranchCheckedOut.Error()
+
 			return deletion, nil
 		}
 	}
@@ -178,6 +183,7 @@ func (e *Engine) BranchDeletion(ctx context.Context, projectPath, branch string)
 	if deletion.Unmerged > 0 {
 		deletion.Merged = false
 	}
+
 	return deletion, nil
 }
 
@@ -206,6 +212,7 @@ func (e *Engine) DeleteBranch(ctx context.Context, projectPath, branch string, f
 	if err != nil {
 		return Result{Branch: branch}, fmt.Errorf("delete branch %s: %w", branch, err)
 	}
+
 	return Result{
 		State:  "succeeded",
 		Branch: branch,
@@ -222,6 +229,7 @@ func (e *Engine) deletionTarget(ctx context.Context, worktreePath string) (Proje
 	if err != nil {
 		return ProjectRef{}, "", err
 	}
+
 	return project, dir, nil
 }
 
@@ -231,6 +239,7 @@ func findWorktree(entries []worktreeEntry, path string) (worktreeEntry, bool) {
 			return entry, true
 		}
 	}
+
 	return worktreeEntry{}, false
 }
 
@@ -248,6 +257,7 @@ func (e *Engine) branchDeletionBase(ctx context.Context, dir, branch string) str
 	if err != nil {
 		return ""
 	}
+
 	return strings.TrimSpace(output)
 }
 
@@ -271,5 +281,6 @@ func (e *Engine) countCommits(ctx context.Context, dir, base, branch string) int
 		}
 		count = count*10 + int(r-'0')
 	}
+
 	return count
 }

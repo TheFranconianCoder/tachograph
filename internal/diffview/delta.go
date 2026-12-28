@@ -23,6 +23,7 @@ func runDelta(ctx context.Context, binary, input, theme string, tabWidth int) (s
 	if err := command.Run(); err != nil {
 		return "", fmt.Errorf("delta: %w (%s)", err, strings.TrimSpace(stderr.String()))
 	}
+
 	return stdout.String(), nil
 }
 
@@ -56,6 +57,7 @@ func deltaArgs(theme string, tabWidth int) []string {
 			"--line-numbers-zero-style", `"#a29c91"`,
 		)
 	}
+
 	return append(args,
 		"--dark",
 		"--minus-style", `syntax "#2a1a1e"`,

@@ -23,24 +23,7 @@ import (
 func currentProject(port int) (shell.Candidate, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	var (
-		status shell.Status
-		err    error
-	)
-	if activeConfigPath != "" {
-		var base string
-		base, _, err = serviceBase(activeConfigPath)
-		if err != nil {
-			return shell.Candidate{}, fmt.Errorf("portier status: %w", err)
-		}
-		if base != "" {
-			status, err = shell.FetchURL(ctx, base)
-		} else {
-			status, err = shell.Fetch(ctx, port)
-		}
-	} else {
-		status, err = shell.Fetch(ctx, port)
-	}
+	status, err := shell.Fetch(ctx, port)
 	if err != nil {
 		return shell.Candidate{}, err
 	}
@@ -55,6 +38,7 @@ func currentProject(port int) (shell.Candidate, error) {
 	if current.ProjectID == "" {
 		return shell.Candidate{}, errors.New("the running Tachograph did not report a project id; restart the app")
 	}
+
 	return current, nil
 }
 
@@ -84,11 +68,13 @@ func gitGet(port int, path string, query url.Values, target any) error {
 		if json.Unmarshal(body, &failure) == nil && failure.Error != "" {
 			return errors.New(failure.Error)
 		}
+
 		return fmt.Errorf("request returned %s: %s", response.Status, strings.TrimSpace(string(body)))
 	}
 	if err := json.Unmarshal(body, target); err != nil {
 		return fmt.Errorf("decode %s response: %w", path, err)
 	}
+
 	return nil
 }
 
@@ -98,6 +84,7 @@ func printJSON(value any) error {
 		return err
 	}
 	fmt.Println(string(pretty))
+
 	return nil
 }
 
@@ -137,6 +124,7 @@ func runGraph(opts graphOptions) error {
 		}
 		fmt.Printf("%s● %s %s%s%s\n", strings.Repeat("  ", commit.Lane), shortHash(commit.Hash), commit.Subject, refs, signatureMarker(commit.Signature))
 	}
+
 	return nil
 }
 
@@ -226,6 +214,7 @@ func runCompare(opts compareOptions, positional []string) error {
 		fmt.Println()
 		fmt.Println(compare.Diff)
 	}
+
 	return nil
 }
 
@@ -258,12 +247,14 @@ func runChanges(opts changesOptions, positional []string) error {
 		return printJSON(changes)
 	}
 	printChanges(changes)
+
 	return nil
 }
 
 func printChanges(changes []gitflow.ChangeFile) {
 	if len(changes) == 0 {
 		fmt.Println("no changes")
+
 		return
 	}
 	var staged, unstaged, untracked []gitflow.ChangeFile
@@ -327,6 +318,7 @@ func runChangeOperation(kind string, opts changeOptions, files []string) error {
 		return err
 	}
 	fmt.Println(firstLine(finished.Output))
+
 	return nil
 }
 
@@ -373,12 +365,14 @@ func runCommit(opts commitOptions) error {
 			verb = "amended"
 		}
 		fmt.Printf("%s %s %s\n", verb, shortHash(finished.Commit), subject)
+
 		return nil
 	}
 	if finished.Error != "" {
 		return errors.New(finished.Error)
 	}
 	fmt.Println(firstLine(finished.Output))
+
 	return nil
 }
 
@@ -412,6 +406,7 @@ func startGitOperation(port int, path string, body any) (gitflow.Operation, erro
 		if json.Unmarshal(data, &failure) == nil && failure.Error != "" {
 			return gitflow.Operation{}, errors.New(failure.Error)
 		}
+
 		return gitflow.Operation{}, fmt.Errorf("request returned %s: %s", response.Status, strings.TrimSpace(string(data)))
 	}
 	var result struct {
@@ -420,6 +415,7 @@ func startGitOperation(port int, path string, body any) (gitflow.Operation, erro
 	if err := json.Unmarshal(data, &result); err != nil {
 		return gitflow.Operation{}, fmt.Errorf("decode %s response: %w", path, err)
 	}
+
 	return result.Operation, nil
 }
 
@@ -445,6 +441,7 @@ func waitGitOperation(port int, id string) (gitflow.Operation, error) {
 				if message == "" {
 					message = operation.State
 				}
+
 				return gitflow.Operation{}, errors.New(message)
 			}
 		}
@@ -462,6 +459,7 @@ func failureMessage(port int, operation gitflow.Operation) string {
 	if err := gitGet(port, "/api/v1/git/operations/output", url.Values{"id": {operation.ID}}, &detail); err == nil {
 		return strings.TrimSpace(detail.Output)
 	}
+
 	return strings.TrimSpace(operation.Output)
 }
 
@@ -470,6 +468,7 @@ func firstLine(value string) string {
 	if index := strings.IndexByte(value, '\n'); index >= 0 {
 		value = value[:index]
 	}
+
 	return value
 }
 
@@ -520,6 +519,7 @@ func runSquash(opts squashOptions, positional []string) error {
 			return printJSON(finished)
 		}
 		fmt.Println(firstLine(finished.Output))
+
 		return nil
 	}
 
@@ -533,6 +533,7 @@ func runSquash(opts squashOptions, positional []string) error {
 			return printJSON(preview)
 		}
 		printSquashPreview(preview)
+
 		return nil
 	}
 
@@ -557,9 +558,11 @@ func runSquash(opts squashOptions, positional []string) error {
 		if finished.Checkpoint != "" {
 			fmt.Printf("checkpoint %s\n", shortHash(finished.Checkpoint))
 		}
+
 		return nil
 	}
 	fmt.Println(firstLine(finished.Output))
+
 	return nil
 }
 
@@ -602,6 +605,7 @@ func runTag(opts tagOptions, positional []string) error {
 		return printJSON(finished)
 	}
 	fmt.Println(strings.TrimSpace(finished.Output))
+
 	return nil
 }
 
@@ -633,6 +637,7 @@ func runTagPush(opts tagPushOptions, positional []string) error {
 		return printJSON(finished)
 	}
 	fmt.Println(strings.TrimSpace(finished.Output))
+
 	return nil
 }
 
@@ -688,6 +693,7 @@ func runMerge(opts mergeOptions, positional []string) error {
 			return printJSON(finished)
 		}
 		fmt.Println(firstLine(finished.Output))
+
 		return nil
 	}
 
@@ -701,6 +707,7 @@ func runMerge(opts mergeOptions, positional []string) error {
 			return printJSON(preview)
 		}
 		printSquashPreview(preview)
+
 		return nil
 	}
 
@@ -733,9 +740,11 @@ func runMerge(opts mergeOptions, positional []string) error {
 		if finished.Checkpoint != "" {
 			fmt.Printf("checkpoint %s\n", shortHash(finished.Checkpoint))
 		}
+
 		return nil
 	}
 	fmt.Println(firstLine(finished.Output))
+
 	return nil
 }
 
@@ -789,6 +798,7 @@ func runCombine(opts combineOptions, hashes []string) error {
 			return printJSON(preview)
 		}
 		printCombinePreview(preview)
+
 		return nil
 	}
 
@@ -813,9 +823,11 @@ func runCombine(opts combineOptions, hashes []string) error {
 		if finished.Checkpoint != "" {
 			fmt.Printf("checkpoint %s\n", shortHash(finished.Checkpoint))
 		}
+
 		return nil
 	}
 	fmt.Println(firstLine(finished.Output))
+
 	return nil
 }
 
@@ -860,6 +872,7 @@ func runFetch(opts syncOptions) error {
 	}
 	fmt.Println(firstLine(finished.Output))
 	printSyncDetails(finished)
+
 	return nil
 }
 
@@ -888,6 +901,7 @@ func runPull(opts syncOptions) error {
 	}
 	fmt.Println(firstLine(finished.Output))
 	printSyncDetails(finished)
+
 	return nil
 }
 
@@ -917,6 +931,7 @@ func runPush(opts pushOptions) error {
 	}
 	fmt.Println(firstLine(finished.Output))
 	printSyncDetails(finished)
+
 	return nil
 }
 
@@ -948,6 +963,7 @@ func shortHash(hash string) string {
 	if len(hash) > 10 {
 		return hash[:10]
 	}
+
 	return hash
 }
 
@@ -955,6 +971,7 @@ func refSuffix(refs []string) string {
 	if len(refs) == 0 {
 		return ""
 	}
+
 	return " (" + strings.Join(refs, ", ") + ")"
 }
 
@@ -962,6 +979,7 @@ func moreSuffix(more bool) string {
 	if more {
 		return " (more available)"
 	}
+
 	return ""
 }
 

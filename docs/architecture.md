@@ -1,16 +1,20 @@
 # Architecture
 
-Tachograph is a single, CGO-free Go binary that runs a local, tray-resident service and serves an
-embedded Svelte PWA on loopback. It records the states between Git commits for every worktree without
-writing snapshot branches into the project repository.
+Tachograph is a single, CGO-free Wails3 desktop binary with a tray-resident recorder and an embedded
+Svelte frontend. The tray supervisor owns recording, the tray and the loopback control API; the
+Wails window runs as a supervised child process, talks to the supervisor over its stdio pipes and
+receives `tachograph:status` events. It records the states between Git commits for every worktree
+without writing snapshot branches into the project repository.
 
 The architecture follows from one constraint: the project's Git history must stay untouched. The
 recorder therefore owns a separate Git repository per project, and every other subsystem either feeds
-that recorder or reads its data.
+that recorder or reads its data. The exact process split and wire protocols are described in
+[Process model and communication](process-model.md).
 
 ```text
 cmd/tachograph
-└── internal/app                 composition root, HTTP server, tray, loops
+└── internal/app                 composition root, tray supervisor, Wails GUI child, control API, loops
+    ├── desktop                 GUI child supervision, desktop entry and application identity
     ├── discovery                find repositories and worktrees
     ├── history                  Git-backed snapshot store and timeline
     ├── recorder                 per-worktree snapshot schedule
@@ -18,57 +22,85 @@ cmd/tachograph
     ├── snapshotgate             snapshot/read vs. Git-write locks
     ├── gitflow                  project Git workflow through the Git CLI
     ├── diffview / difft         delta, difftastic, or git diff
-    ├── stream                   SSE broadcast hub
-    └── web                      embedded PWA
+    └── web                      embedded frontend assets
 ```
 
 ---
 
 ## Design principles
 
-- **Local first.** The server binds `127.0.0.1` only. There is no cloud, no telemetry, and no
-  background network operation.
+- **Local first.** The control API binds `127.0.0.1` only and serves headless/CLI clients. The
+  Wails GUI child never connects to it: API requests and responses, commands and status frames
+  travel over the child's stdin/stdout pipes. There is no cloud, no telemetry, and no background
+  network operation.
 - **Separate storage.** Snapshots live in a dedicated history repository. The project's branches,
   index, and reflog are never used for recording.
 - **Orchestrate, do not reimplement.** Git, `watchexec`, `delta`, and `difftastic` are invoked as
   external tools. Tachograph keeps their behavior instead of approximating it.
 - **One coordinator.** A single process owns discovery, scheduling, writes, and status. The UI is a
   client of that process, not a second source of truth.
-- **Full snapshots over deltas.** Every SSE frame is a complete status document, and every snapshot
-  is a complete tree. A slow or reconnecting client never needs a replay.
+- **Full snapshots over deltas.** Every Wails status event is a complete status document, and every
+  snapshot is a complete tree. A slow client never needs a replay.
 
 ---
 
 ## Process model
 
-`internal/app.App.Run` starts one HTTP listener and a fixed set of background loops. The process is
-either headless (`--headless`) or blocks in the platform tray loop.
+`internal/app.RunTray` starts the tray supervisor: it owns the tray icon (`gogpu/systray`), the
+recorder, the loopback control listener and a fixed set of background loops. The Wails GUI is a
+separate child process started with `--gui` by `internal/desktop.GUIProcess`; it is launched on
+demand and exits when its window closes. `internal/app.App.Run` starts only the headless control
+service for `--headless` or socket use.
 
 | Loop | Cadence | Responsibility |
 | --- | --- | --- |
 | `scanLoop` | every 2 minutes, plus once at startup | Discover projects and worktrees, ensure history stores, apply lifecycle actions, refresh status. |
 | `worktreeWatchLoop` | every 2 seconds | Detect changes below each project's `<common-dir>/worktrees` directory and trigger a debounced rescan. |
 | `supervisor.Run` | event driven | Snapshot the worktrees whose scheduled poll is due, or that received a watcher trigger. |
-| `dirtyLoop` | every 10 seconds while an SSE client is connected | Run `git status` and read operation markers for the source checkout. |
+| `dirtyLoop` | every 10 seconds while a desktop status consumer is connected | Run `git status` and read operation markers for the source checkout. |
 | `hibernateLoop` | every 15 seconds or faster | Stop watcher processes for projects that have been quiet longer than `watcher.hibernateAfterMs`. |
 | `flushActivityLoop` | every 15 seconds | Persist the last-active map and the newest cumulative diffstats per worktree. |
 | `compactionLoop` | at most one minute after startup, then every `history.compaction.interval` | Thin old snapshots and reclaim objects. |
 
-The tray loop is separate from the service. When the tray is unavailable, for example on a headless
-host, the app logs a warning and keeps serving.
+The `gogpu/systray` tray and the per-user IPC socket live in the supervisor process. Closing the
+desktop window ends the GUI child process; the recorder and control service continue in the
+supervisor, and opening the tray again starts a fresh GUI child process. A later launch talks to the
+running tray over the IPC socket to open or focus the GUI. Started from an interactive terminal on
+Linux, the tray supervisor detaches into its own session and logs to
+`$XDG_STATE_HOME/tachograph/tachograph.log` unless `--foreground` is passed. `SIGINT`/`SIGTERM` and
+tray Quit stop the child, remove the tray and shut the supervisor down.
+
+`task dev` is the deliberate development exception, matching Steward's direct `--gui` entry point:
+the Wails GUI runs as the primary process with an in-process `App` backend and no tray, IPC socket,
+desktop entry or separate GUI child. Its loopback service listens on port `19211` for CLI checks,
+and the backend is invoked in-process through `WailsService`; production keeps the tray supervisor
+and stdio GUI child split.
 
 ### Startup sequence
 
 1. `app.New` adopts the login shell's `PATH` (ADR 0003) and then loads the config, resolves the
    history root, the diff renderer, the Git engine, and the watcher binary. The adopt step is what
    lets a launcher-started app run Git hooks and find mise-managed tools.
-2. It creates the snapshot gate, the recorder supervisor, the Git operation manager, and the SSE hub.
-3. `Run` writes a default config when none exists, reconciles the autostart entry, and binds
-   `127.0.0.1:<server.port>`.
-4. The HTTP server and all background loops start.
-5. The UI opens unless `--no-open` is set or `ui.open` is false.
-6. Shutdown closes the operation manager, stops the watcher processes, and shuts the HTTP server down
-   with a three-second grace period.
+2. It creates the snapshot gate, the recorder supervisor, and the Git operation manager.
+3. `RunTray` / `Run` writes a default config when none exists, reconciles the autostart entry
+   (except in the standalone development GUI), and binds `127.0.0.1:<server.port>` for the control
+   API. The desktop path first takes the per-user IPC endpoint; a later launch asks the running
+   tray to open or focus the GUI.
+4. The control server and all background loops start; `RunTray` installs the Linux XDG desktop
+   entry/icon when needed and creates the system tray.
+5. `RunTray` opens the Wails GUI child unless `--no-open` is set or `ui.open` is false. The child
+   runs `RunGUIProcess`, serving the embedded frontend and binding `WailsService` to the
+   supervisor's stdio RPC transport. The supervisor handles each request against the same
+   in-process API handler used by the loopback listener; no HTTP connection is involved.
+6. The GUI shows a small loading state until its first status request succeeds; a failed request
+   shows a short error card with Retry.
+7. `task dev` / `wails3 dev` runs the Wails GUI directly with an in-process backend on port
+   `19211`; it skips the tray, IPC endpoint, desktop entry, autostart changes and terminal detach.
+   The GUI waits for `FRONTEND_DEVSERVER_URL` itself before creating the Wails app, then closes the
+   embedded app when the window closes so the Wails dev session stops like Steward's.
+8. Shutdown stops the GUI child, closes the IPC endpoint, removes the tray, closes the operation
+   manager, stops watcher processes, and shuts the control server down with a three-second grace
+   period.
 
 ---
 
@@ -120,15 +152,19 @@ with the status, so a timeline deep link can resolve a project the filter hides.
 recorder state, watcher engine, diff tool, roots, patterns, projects, worktrees, Git operations,
 scan state, and configuration summaries.
 
-The UI opens exactly one SSE connection to `GET /api/v1/events`:
+The desktop UI receives complete status snapshots through the Wails event `tachograph:status`:
 
-- Every connection starts with a complete status snapshot.
-- A reconnect fetches a fresh snapshot, so no delta is missed.
-- The server sends a heartbeat comment every 20 seconds.
-- `notifyStatus` coalesces updates for 120 ms, so a scan that snapshots twenty worktrees produces one
-  frame instead of twenty.
-- The hub stores only the newest queued message per subscriber. A slow client skips intermediate
-  states instead of building a backlog.
+- The frontend reads one snapshot through the `WailsService.Invoke` binding on mount and after a
+  manual refresh. In the GUI child the binding frames each request as one JSON line on stdout and
+  correlates the supervisor's response by request ID from stdin. The supervisor executes the same
+  validated API handler in-process and writes the response back to stdin.
+- `notifyStatus` updates the tray and coalesces backend changes for 120 ms, so a scan that snapshots
+  twenty worktrees produces one event instead of twenty. The supervisor writes each coalesced frame
+  as one JSON line to the GUI child's stdin; the child re-emits it as the `tachograph:status` Wails
+  event.
+- Every event carries the complete current `Status`; the frontend replaces its state instead of
+  applying incremental patches.
+- The same status document backs `GET /api/v1/status` for the headless/CLI control API.
 
 The frontend replaces its whole state with each frame. There are no partial patches that could drift.
 
@@ -155,7 +191,7 @@ and uses `git status --porcelain=v2 --branch` plus the presence of `SQUASH_MSG`,
 
 | Group | Examples |
 | --- | --- |
-| Service | `/status`, `/health`, `/events` |
+| Service | `/status`, `/health`, `/open`, `/quit` |
 | Discovery | `/projects`, `/roots`, `/patterns`, `/scan`, `/lifecycle` |
 | Timeline | `/timeline`, `/snapshot`, `/range`, `/worktree-diff`, `/snapshot/label`, `/revert` |
 | Git | `/git`, `/git/graph`, `/git/compare`, `/git/commit`, `/git/changes`, `/git/stage`, `/git/revert`, `/git/ignore`, `/git/push`, `/git/merge`, `/git/squash`, `/git/combine`, `/git/operations/cancel`, `/git/operations/output` |
@@ -170,19 +206,22 @@ All mutating requests go through `guardRequests`:
 Timeline and revert paths are resolved against the durable history registry
 (`recorderForPath`). The API cannot read an arbitrary Git repository by path.
 
-The embedded PWA is served from the same origin. Unknown paths without a file extension fall back to
-`index.html`, so client-side routes survive a reload. Hashed assets are cached immutably; HTML and
-other files are not cached.
+The loopback listener serves headless/CLI control commands only. The Wails GUI child never calls
+it: its `WailsService.Invoke` requests travel over the child's stdio pipes and are dispatched to the
+same API handler inside the tray supervisor. The GUI child never serves web files itself: Wails
+serves the embedded `internal/web` assets to the webview. No public static web UI or PWA manifest is
+served.
 
 ---
 
 ## Frontend
 
-The UI lives in `web/` and is built into `internal/web/dist` with `go:embed`.
+The UI lives in `web/` and is built into `internal/web/dist` with `go:embed`; Wails serves it as the
+desktop window assets and exposes generated bindings in `web/bindings`.
 
 - Svelte 5 runes hold one `Status` object as the application state.
-- `EventStream` owns the only SSE connection, with exponential backoff, jitter, a heartbeat watchdog,
-  and a `wake()` path for focus, visibility, and online events.
+- The Wails `tachograph:status` event delivers complete status snapshots; API actions use the
+  generated `WailsService.Invoke` binding.
 - The router maps URLs to views. Timeline selections, file filters, Git tabs, commit comparisons,
   focused branches, and combine selections are all URL state, so reload, back/forward, and shared
   links work.
@@ -190,11 +229,10 @@ The UI lives in `web/` and is built into `internal/web/dist` with `go:embed`.
   and scroll position until the replacement arrives. Loading placeholders appear only when a view
   has no content yet; a changed selection may reset the diff scroll to the top.
 - Commit message drafts are kept in `localStorage`, keyed by worktree and branch, so leaving the
-  Changes tab for another view or worktree, or reloading the PWA, does not discard a message.
+  Changes tab for another view or worktree, or reloading the frontend, does not discard a message.
   A successful commit, or clearing the text, removes the draft.
-- Only one UI window is active. A second window announces itself over `BroadcastChannel`, focuses the
-  existing window, and closes itself when the browser allows it.
-- The installed PWA uses the Window Controls Overlay; a browser tab keeps the normal topbar.
+- The single Wails window is frameless and uses Tool Roll's native window controls. Closing it ends
+  the GUI child process; the tray supervisor remains running, and reopening it creates a new child.
 - The UI uses the shared Tool Roll component library and design tokens
   (`tool-roll/style.css`; Inter and Fira Code come from Tool Roll's bundled `@fontsource`
   dependencies); `AppLayout` is the application shell (no sidebar; brand
@@ -221,6 +259,7 @@ publish/push and forge pull-request actions without a detour through the Branche
 | `$XDG_DATA_HOME/tachograph/history/<project>/labels.json` | Snapshot labels, keyed by full commit hash. |
 | `$XDG_DATA_HOME/tachograph/git/<project-id>-graph-v1.json` | Cached project commit graph. |
 | `$XDG_STATE_HOME/tachograph/activity.json` | Last-active timestamps and cumulative diffstats per worktree. |
+| `$XDG_STATE_HOME/tachograph/tachograph.log` | Tray supervisor log when detached from an interactive terminal. |
 
 `history.root` and `--data-dir` can move the history tree. The graph cache is optional and is rebuilt
 when missing or invalid.
@@ -250,34 +289,35 @@ half-finished index, checkout, pull, or squash. Fetch and push only move refs an
 - Snapshot work has a 30-second timeout; the Git engine defaults to two minutes; the source status
   check uses five seconds.
 - Rendered patches are capped at 256 KiB and 500 files. Git operation output is bounded by
-  `git.outputPreviewLimit` (16 KiB) in the status document and the SSE stream, while the full output
+  `git.outputPreviewLimit` (16 KiB) in the status document and status events, while the full output
   up to `git.outputLimit` (256 KiB) is served only through `GET /api/v1/git/operations/output`.
   Credentials in URLs are redacted in both.
 - Scan errors are collected per root and repository, logged, and exposed as `scanError`; one broken
   path does not hide the rest.
-- The UI reconnects SSE with backoff and rebuilds a half-open connection when no heartbeat or data
-  arrives for 60 seconds.
+- The Wails frontend receives status updates through its event bridge and refreshes the status document on demand.
 
 ---
 
 ## Quality gates
 
-`task check` is the definition of done: the Go format check, `go vet`, `go test ./...` and
-`task web:check` (Svelte and TypeScript types). The PWA has no unit-test suite yet; a behavior that
-belongs to the frontend is verified by the type check and by the Go API tests that back it.
+`task check` is the definition of done: the `gofumpt` format check, `golangci-lint`, `go vet`,
+`go test` with the Wails purego tags and `task web:check` (Svelte and TypeScript types, including
+Wails bindings). The frontend has no unit-test suite yet; a behavior that belongs to the frontend is
+verified by the type check and by the Go tests that back it.
 
 | Gate | Command | What it proves |
 | --- | --- | --- |
-| Format | `task format:check` | Every Go file is `gofmt`-clean (`task format` rewrites) |
-| Vet | `go vet ./...` | Standard-analysis findings |
-| Tests | `go test ./...` | Discovery, history, recorder, Git flow, diff rendering and the API |
+| Format | `task format:check` | Every Go file is `gofumpt`-clean (`task format` rewrites) |
+| Lint | `task lint:go` | `golangci-lint` (`.golangci.yml`) with the Wails purego build tags |
+| Vet | `go vet -tags "production,purego,nofakecgo" ./...` | Standard-analysis findings |
+| Tests | `task test:go` | Discovery, history, recorder, Git flow, diff rendering and the API |
 | Web check | `task web:check` | Svelte and TypeScript types |
 | Supply chain | `task audit` | CycloneDX SBOM (syft), vulnerabilities (grype), licenses (grant) |
 
 `task audit` fails on high and critical vulnerabilities (`.grype.yaml`) and on a license outside
 `.grant.yaml`. The tool versions are pinned in `mise.toml`; `mise install` provisions them.
-`task hooks` installs the lefthook hooks: pre-commit formats and vets Go files, type-checks the web
-app and audits a changed `go.mod`/`go.sum`; pre-push runs `task check`.
+`task hooks` installs the lefthook hooks: pre-commit formats, lints and vets Go files, type-checks
+the web app and audits a changed `go.mod`/`go.sum`; pre-push runs `task check`.
 
 Releases are cut from `main` with the `release` skill; the version is stamped into
 `internal/version` at build time. Nothing is committed and no tag is moved by the release.

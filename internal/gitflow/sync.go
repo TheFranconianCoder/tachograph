@@ -40,7 +40,10 @@ func (e *Engine) Fetch(ctx context.Context, worktreePath string, prune bool) (Re
 
 	var before map[string]string
 	if prune {
-		before, _ = e.remoteTrackingRefs(ctx, dir)
+		before, err = e.remoteTrackingRefs(ctx, dir)
+		if err != nil {
+			return Result{}, fmt.Errorf("list tracking refs: %w", err)
+		}
 	}
 	args := []string{"fetch", "--all"}
 	if prune {
@@ -67,6 +70,7 @@ func (e *Engine) Fetch(ctx context.Context, worktreePath string, prune bool) (Re
 	if len(removed) > 0 {
 		summary += fmt.Sprintf(", removed %d stale %s", len(removed), plural(len(removed), "ref", "refs"))
 	}
+
 	return Result{
 		State:       "succeeded",
 		Output:      joinOutput(summary, output),
@@ -102,17 +106,11 @@ func (e *Engine) Pull(ctx context.Context, worktreePath, strategy string) (Resul
 	if !clean {
 		return Result{Branch: branch, State: "dirty"}, ErrWorktreeDirty
 	}
-	upstream, err := e.upstreamName(ctx, dir)
-	if err != nil {
-		return Result{Branch: branch}, err
-	}
+	upstream := e.upstreamName(ctx, dir)
 	if upstream == "" {
 		return Result{Branch: branch, State: "no-upstream"}, ErrNoUpstream
 	}
-	remote, err := e.branchRemote(ctx, dir, branch, upstream)
-	if err != nil {
-		return Result{Branch: branch, Upstream: upstream}, err
-	}
+	remote := e.branchRemote(ctx, dir, branch, upstream)
 	remotes, err := e.remotes(ctx, dir)
 	if err != nil {
 		return Result{Branch: branch, Upstream: upstream}, err
@@ -128,16 +126,19 @@ func (e *Engine) Pull(ctx context.Context, worktreePath, strategy string) (Resul
 	output, err := e.runCombined(ctx, dir, "fetch", remote, "--prune")
 	if err != nil {
 		result.Output = output
+
 		return result, fmt.Errorf("fetch before pull: %w", err)
 	}
 	upstreamHash, err := e.upstreamCommit(ctx, dir)
 	if err != nil {
 		result.Output = output
+
 		return result, err
 	}
 	ahead, behind, err := e.aheadBehind(ctx, dir, "HEAD", upstreamHash)
 	if err != nil {
 		result.Output = output
+
 		return result, err
 	}
 	result.Ahead = ahead
@@ -148,6 +149,7 @@ func (e *Engine) Pull(ctx context.Context, worktreePath, strategy string) (Resul
 	}
 	if ahead > 0 {
 		result.State = "diverged"
+
 		return result, &DivergedError{Ahead: ahead, Behind: behind}
 	}
 
@@ -155,11 +157,13 @@ func (e *Engine) Pull(ctx context.Context, worktreePath, strategy string) (Resul
 	if err != nil {
 		result.State = "failed"
 		result.Output = joinOutput(result.Output, mergeOutput)
+
 		return result, fmt.Errorf("fast-forward pull: %w", err)
 	}
 	head, err := e.headCommit(ctx, dir)
 	if err != nil {
 		result.State = "failed"
+
 		return result, err
 	}
 	result.State = "fast-forward"
@@ -167,6 +171,7 @@ func (e *Engine) Pull(ctx context.Context, worktreePath, strategy string) (Resul
 	result.Ahead = 0
 	result.Behind = 0
 	result.Output = joinOutput(result.Output, mergeOutput)
+
 	return result, nil
 }
 
@@ -184,10 +189,7 @@ func (e *Engine) Push(ctx context.Context, worktreePath string, publish bool, re
 	if err != nil {
 		return Result{}, err
 	}
-	upstream, err := e.upstreamName(ctx, dir)
-	if err != nil {
-		return Result{}, err
-	}
+	upstream := e.upstreamName(ctx, dir)
 	remotes, err := e.remotes(ctx, dir)
 	if err != nil {
 		return Result{}, err
@@ -197,10 +199,7 @@ func (e *Engine) Push(ctx context.Context, worktreePath string, publish bool, re
 	}
 
 	result := Result{State: "succeeded", Branch: branch, Upstream: upstream}
-	configuredRemote, err := e.branchRemote(ctx, dir, branch, upstream)
-	if err != nil {
-		return result, err
-	}
+	configuredRemote := e.branchRemote(ctx, dir, branch, upstream)
 	remote = strings.TrimSpace(remote)
 	if remote == "" {
 		remote = configuredRemote
@@ -221,15 +220,13 @@ func (e *Engine) Push(ctx context.Context, worktreePath string, publish bool, re
 	}
 	if !publish && upstream == "" {
 		result.State = "no-upstream"
+
 		return result, ErrNoUpstream
 	}
 
 	targetRef := "refs/heads/" + branch
 	if !publish {
-		targetRef, err = e.branchMergeRef(ctx, dir, branch, upstream)
-		if err != nil {
-			return result, err
-		}
+		targetRef = e.branchMergeRef(ctx, dir, branch, upstream)
 	}
 	if upstream != "" {
 		if upstreamHash, hashErr := e.upstreamCommit(ctx, dir); hashErr == nil {
@@ -251,15 +248,19 @@ func (e *Engine) Push(ctx context.Context, worktreePath string, publish bool, re
 		switch {
 		case isPushRejected(output):
 			result.State = "rejected"
+
 			return result, fmt.Errorf("%w: fetch and integrate the remote changes in a terminal; Tachograph never force-pushes", ErrPushRejected)
 		case isPushHookRejected(output):
 			result.State = "rejected"
+
 			return result, fmt.Errorf("%w: inspect the hook output or run the same command in tachograph shell; Tachograph never bypasses Git hooks", ErrPushHookRejected)
 		case isAuthFailure(output):
 			result.State = "failed"
+
 			return result, fmt.Errorf("%w: run the same command in tachograph shell or a terminal", ErrAuthRequired)
 		default:
 			result.State = "failed"
+
 			return result, fmt.Errorf("push: %w", err)
 		}
 	}
@@ -269,7 +270,7 @@ func (e *Engine) Push(ctx context.Context, worktreePath string, publish bool, re
 		return result, err
 	}
 	if publish {
-		if updated, upstreamErr := e.upstreamName(ctx, dir); upstreamErr == nil && updated != "" {
+		if updated := e.upstreamName(ctx, dir); updated != "" {
 			result.Upstream = updated
 		}
 	}
@@ -277,6 +278,7 @@ func (e *Engine) Push(ctx context.Context, worktreePath string, publish bool, re
 	result.Ahead = 0
 	result.Behind = 0
 	result.Output = joinOutput(pushSummary(branch, remote, output), output)
+
 	return result, nil
 }
 
@@ -291,8 +293,10 @@ func (e *Engine) runCombined(ctx context.Context, dir string, args ...string) (s
 		if output == "" {
 			output = err.Error()
 		}
+
 		return output, fmt.Errorf("git %s: %w", strings.Join(args, " "), err)
 	}
+
 	return output, nil
 }
 
@@ -315,6 +319,7 @@ func normalizeSyncOutput(stdout, stderr string) string {
 		}
 		kept = append(kept, line)
 	}
+
 	return strings.TrimSpace(strings.Join(kept, "\n"))
 }
 
@@ -325,6 +330,7 @@ func joinOutput(parts ...string) string {
 			kept = append(kept, strings.TrimSpace(part))
 		}
 	}
+
 	return strings.Join(kept, "\n")
 }
 
@@ -345,6 +351,7 @@ func pushSummary(branch, remote, output string) string {
 	if strings.Contains(strings.ToLower(output), "everything up-to-date") {
 		return fmt.Sprintf("everything up to date with %s", remote)
 	}
+
 	return fmt.Sprintf("pushed %s to %s", branch, remote)
 }
 
@@ -361,6 +368,7 @@ func isPushRejected(output string) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -386,6 +394,7 @@ func isPushHookRejected(output string) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -404,6 +413,7 @@ func isAuthFailure(output string) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -412,17 +422,19 @@ func (e *Engine) currentBranch(ctx context.Context, dir string) (string, error) 
 	if err != nil || code != 0 || strings.TrimSpace(output) == "" {
 		return "", ErrDetachedHead
 	}
+
 	return strings.TrimSpace(output), nil
 }
 
-// upstreamName returns the configured upstream in short form. A missing
-// upstream is not an error: the callers decide whether it is allowed.
-func (e *Engine) upstreamName(ctx context.Context, dir string) (string, error) {
+// upstreamName returns the configured upstream in short form, or an empty
+// string when the branch has none.
+func (e *Engine) upstreamName(ctx context.Context, dir string) string {
 	output, err := e.read(ctx, dir, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
 	if err != nil {
-		return "", nil
+		return ""
 	}
-	return strings.TrimSpace(output), nil
+
+	return strings.TrimSpace(output)
 }
 
 func (e *Engine) upstreamCommit(ctx context.Context, dir string) (string, error) {
@@ -430,25 +442,27 @@ func (e *Engine) upstreamCommit(ctx context.Context, dir string) (string, error)
 	if err != nil || strings.TrimSpace(output) == "" {
 		return "", ErrNoUpstream
 	}
+
 	return strings.TrimSpace(output), nil
 }
 
-func (e *Engine) branchRemote(ctx context.Context, dir, branch, upstream string) (string, error) {
+func (e *Engine) branchRemote(ctx context.Context, dir, branch, upstream string) string {
 	remote, err := e.read(ctx, dir, "config", "--get", "branch."+branch+".remote")
 	if err != nil {
 		remote = ""
 	}
 	remote = strings.TrimSpace(remote)
 	if remote != "" && remote != "." {
-		return remote, nil
+		return remote
 	}
 	if index := strings.Index(upstream, "/"); index > 0 {
-		return upstream[:index], nil
+		return upstream[:index]
 	}
-	return "", nil
+
+	return ""
 }
 
-func (e *Engine) branchMergeRef(ctx context.Context, dir, branch, upstream string) (string, error) {
+func (e *Engine) branchMergeRef(ctx context.Context, dir, branch, upstream string) string {
 	merge, err := e.read(ctx, dir, "config", "--get", "branch."+branch+".merge")
 	if err != nil {
 		merge = ""
@@ -458,12 +472,14 @@ func (e *Engine) branchMergeRef(ctx context.Context, dir, branch, upstream strin
 		if !strings.HasPrefix(merge, "refs/") {
 			merge = "refs/heads/" + merge
 		}
-		return merge, nil
+
+		return merge
 	}
 	if index := strings.Index(upstream, "/"); index >= 0 && index+1 < len(upstream) {
-		return "refs/heads/" + upstream[index+1:], nil
+		return "refs/heads/" + upstream[index+1:]
 	}
-	return "refs/heads/" + branch, nil
+
+	return "refs/heads/" + branch
 }
 
 func (e *Engine) aheadBehind(ctx context.Context, dir, local, remote string) (int, int, error) {
@@ -475,6 +491,7 @@ func (e *Engine) aheadBehind(ctx context.Context, dir, local, remote string) (in
 	if len(fields) != 2 {
 		return 0, 0, fmt.Errorf("compare with upstream: unexpected output %q", output)
 	}
+
 	return parseInt(fields[0]), parseInt(fields[1]), nil
 }
 
@@ -494,11 +511,13 @@ func (e *Engine) remoteTrackingRefs(ctx context.Context, dir string) (map[string
 		}
 		refs[fields[0]] = fields[1]
 	}
+
 	return refs, nil
 }
 
 func validRemoteName(name string) bool {
 	name = strings.TrimSpace(name)
+
 	return name != "" && !strings.HasPrefix(name, "-") &&
 		!strings.ContainsAny(name, " \t\r\n\x00") && !hasControl(name)
 }
@@ -509,6 +528,7 @@ func containsString(values []string, value string) bool {
 			return true
 		}
 	}
+
 	return false
 }
 

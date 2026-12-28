@@ -103,6 +103,7 @@ func (e *Engine) DeleteOrphanCommit(ctx context.Context, projectPath, hash strin
 	}
 	removed = uniqueStrings(removed)
 	e.invalidateGraphCache(ctx, dir)
+
 	return Result{
 		State:   "succeeded",
 		Output:  joinOutput(append(deleted, dropped...)...),
@@ -166,6 +167,7 @@ func (e *Engine) keepRefTips(ctx context.Context, dir string) map[string]string 
 		}
 		refs[strings.TrimSpace(fields[1])] = strings.TrimSpace(fields[0])
 	}
+
 	return refs
 }
 
@@ -180,6 +182,7 @@ func removableKeepRefs(refs []string, hash string) []string {
 			removable = append(removable, ref)
 		}
 	}
+
 	return removable
 }
 
@@ -203,6 +206,7 @@ func (e *Engine) stashEntries(ctx context.Context, dir string) ([]stashEntry, er
 			Subject:  strings.TrimSpace(fields[2]),
 		})
 	}
+
 	return entries, nil
 }
 
@@ -215,6 +219,7 @@ func (e *Engine) matchingStashEntries(ctx context.Context, dir, hash string) ([]
 	for _, entry := range entries {
 		if entry.Hash == hash {
 			matches = append(matches, entry)
+
 			continue
 		}
 		parents, err := e.commitParents(ctx, dir, entry.Hash)
@@ -224,10 +229,12 @@ func (e *Engine) matchingStashEntries(ctx context.Context, dir, hash string) ([]
 		for _, parent := range parents {
 			if parent == hash {
 				matches = append(matches, entry)
+
 				break
 			}
 		}
 	}
+
 	return matches, nil
 }
 
@@ -246,6 +253,7 @@ func (e *Engine) refsContaining(ctx context.Context, dir, hash string) ([]string
 		}
 	}
 	sort.Strings(refs)
+
 	return refs, nil
 }
 
@@ -259,8 +267,10 @@ func orphanRefsOnly(refs []string, hash string) bool {
 		if ref == "refs/stash" || ref == keepRef {
 			continue
 		}
+
 		return false
 	}
+
 	return true
 }
 
@@ -275,6 +285,7 @@ func uniqueStrings(values []string) []string {
 		unique = append(unique, value)
 	}
 	sort.Strings(unique)
+
 	return unique
 }
 
@@ -289,5 +300,6 @@ func (e *Engine) invalidateGraphCache(ctx context.Context, projectPath string) {
 	}
 	unlock := e.lockGraph(project.ID)
 	defer unlock()
+	//nolint:errcheck // cache invalidation is best-effort
 	_ = os.Remove(path)
 }

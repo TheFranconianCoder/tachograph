@@ -8,6 +8,7 @@ func ShouldLog(args []string) bool {
 	if len(args) == 0 || args[0] == "add" {
 		return false
 	}
+
 	return IsWrite(args)
 }
 
@@ -36,6 +37,7 @@ func IsWrite(args []string) bool {
 				return false
 			}
 		}
+
 		return true
 	case "branch":
 		for _, arg := range args[1:] {
@@ -44,16 +46,19 @@ func IsWrite(args []string) bool {
 				return false
 			}
 		}
+
 		return true
 	case "stash":
 		if len(args) > 1 && (args[1] == "list" || args[1] == "show") {
 			return false
 		}
+
 		return true
 	case "remote":
 		if len(args) > 1 && (args[1] == "-v" || args[1] == "show" || args[1] == "get-url") {
 			return false
 		}
+
 		return true
 	case "tag":
 		for _, arg := range args[1:] {
@@ -61,6 +66,7 @@ func IsWrite(args []string) bool {
 				return false
 			}
 		}
+
 		return true
 	}
 

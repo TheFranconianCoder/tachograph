@@ -3,6 +3,7 @@
 package shell
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -16,7 +17,7 @@ func runShell(candidate Candidate) error {
 		return err
 	}
 
-	command := exec.Command(executable)
+	command := exec.CommandContext(context.Background(), executable)
 	command.Dir = candidate.Path
 	command.Env = environment(candidate)
 	command.Stdin = os.Stdin
@@ -37,5 +38,6 @@ func runShell(candidate Candidate) error {
 		}
 		return fmt.Errorf("start shell: %w", err)
 	}
+
 	return nil
 }

@@ -111,5 +111,6 @@ func envValues(env []string) map[string]string {
 			values[key] = value
 		}
 	}
+
 	return values
 }

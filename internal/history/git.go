@@ -3,6 +3,7 @@ package history
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -22,8 +23,10 @@ func runGit(ctx context.Context, dir string, args ...string) (string, error) {
 		if message == "" {
 			message = strings.TrimSpace(stdout)
 		}
+
 		return strings.TrimSpace(stdout), fmt.Errorf("git %s: %w (%s)", strings.Join(args, " "), err, message)
 	}
+
 	return strings.TrimSpace(stdout), nil
 }
 
@@ -34,9 +37,11 @@ func runGitStatus(ctx context.Context, dir string, args ...string) (string, int,
 	if err == nil {
 		return strings.TrimSpace(stdout), 0, nil
 	}
-	if exitErr, ok := err.(*exec.ExitError); ok {
+	exitErr := &exec.ExitError{}
+	if errors.As(err, &exitErr) {
 		return strings.TrimSpace(stdout), exitErr.ExitCode(), nil
 	}
+
 	return strings.TrimSpace(stdout), -1, fmt.Errorf("git %s: %w (%s)", strings.Join(args, " "), err, strings.TrimSpace(stderr))
 }
 
@@ -53,8 +58,10 @@ func runGitEnv(ctx context.Context, dir string, env []string, args ...string) (s
 		if message == "" {
 			message = strings.TrimSpace(stdout)
 		}
+
 		return strings.TrimSpace(stdout), fmt.Errorf("git %s: %w (%s)", strings.Join(args, " "), err, message)
 	}
+
 	return strings.TrimSpace(stdout), nil
 }
 

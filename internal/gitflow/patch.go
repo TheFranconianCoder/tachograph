@@ -113,6 +113,7 @@ func (e *Engine) FilePatch(ctx context.Context, worktreePath, file string, stage
 		}
 		patch.Hunks = append(patch.Hunks, item)
 	}
+
 	return patch, nil
 }
 
@@ -145,6 +146,7 @@ func (e *Engine) ApplyFilePatch(ctx context.Context, worktreePath, file string, 
 		if staged {
 			return e.Unstage(ctx, worktreePath, []string{parsed.file}, false)
 		}
+
 		return e.Stage(ctx, worktreePath, []string{parsed.file}, false)
 	}
 	patch, err := parsed.build(selected, staged)
@@ -158,6 +160,7 @@ func (e *Engine) ApplyFilePatch(ctx context.Context, worktreePath, file string, 
 	if staged {
 		action = "unstaged"
 	}
+
 	return Result{
 		State:  "succeeded",
 		Output: fmt.Sprintf("%s %d %s in %s", action, count, plural(count, "line", "lines"), parsed.file),
@@ -184,6 +187,7 @@ func (e *Engine) loadFilePatch(ctx context.Context, worktreePath, file string, s
 	if err != nil {
 		return parsedPatch{}, fmt.Errorf("read file patch: %w (%s)", err, strings.TrimSpace(stderr))
 	}
+
 	return parseFilePatch(raw, cleaned, staged), nil
 }
 
@@ -199,6 +203,7 @@ func parseFilePatch(raw, file string, staged bool) parsedPatch {
 	}
 	if len(raw) > diffview.MaxPatchBytes {
 		parsed.unsupported = "the patch is too large for line staging"
+
 		return parsed
 	}
 	lines := strings.Split(raw, "\n")
@@ -210,6 +215,7 @@ func parseFilePatch(raw, file string, staged bool) parsedPatch {
 	for _, line := range lines {
 		if strings.HasPrefix(line, "diff --git ") {
 			diffHeaders++
+
 			continue
 		}
 		switch {
@@ -235,12 +241,14 @@ func parseFilePatch(raw, file string, staged bool) parsedPatch {
 	for index, line := range lines {
 		if strings.HasPrefix(line, "@@ ") {
 			firstHunk = index
+
 			break
 		}
 		parsed.header = append(parsed.header, line)
 	}
 	if firstHunk < 0 {
 		parsed.unsupported = "this change has no textual lines to stage"
+
 		return parsed
 	}
 
@@ -250,6 +258,7 @@ func parseFilePatch(raw, file string, staged bool) parsedPatch {
 		oldStart, oldCount, newStart, newCount, ok := parseHunkHeader(header)
 		if !ok {
 			parsed.unsupported = "could not parse the file patch"
+
 			return parsed
 		}
 		index++
@@ -291,6 +300,7 @@ func parseFilePatch(raw, file string, staged bool) parsedPatch {
 				item.kind = "nonewline"
 			default:
 				parsed.unsupported = "could not parse the file patch"
+
 				return parsed
 			}
 			hunk.lines = append(hunk.lines, item)
@@ -299,6 +309,7 @@ func parseFilePatch(raw, file string, staged bool) parsedPatch {
 		parsed.hunks = append(parsed.hunks, hunk)
 		hunkIndex++
 	}
+
 	return parsed
 }
 
@@ -307,16 +318,30 @@ func parseHunkHeader(line string) (oldStart, oldCount, newStart, newCount int, o
 	if match == nil {
 		return 0, 0, 0, 0, false
 	}
-	oldStart, _ = strconv.Atoi(match[1])
+	var err error
+	oldStart, err = strconv.Atoi(match[1])
+	if err != nil {
+		return 0, 0, 0, 0, false
+	}
 	oldCount = 1
 	if match[2] != "" {
-		oldCount, _ = strconv.Atoi(match[2])
+		oldCount, err = strconv.Atoi(match[2])
+		if err != nil {
+			return 0, 0, 0, 0, false
+		}
 	}
-	newStart, _ = strconv.Atoi(match[3])
+	newStart, err = strconv.Atoi(match[3])
+	if err != nil {
+		return 0, 0, 0, 0, false
+	}
 	newCount = 1
 	if match[4] != "" {
-		newCount, _ = strconv.Atoi(match[4])
+		newCount, err = strconv.Atoi(match[4])
+		if err != nil {
+			return 0, 0, 0, 0, false
+		}
 	}
+
 	return oldStart, oldCount, newStart, newCount, true
 }
 
@@ -360,6 +385,7 @@ func normalizePatchSelection(parsed parsedPatch, selection []HunkSelection) (map
 	if count == 0 {
 		return nil, total, 0, ErrNothingToStage
 	}
+
 	return selected, total, count, nil
 }
 
@@ -369,6 +395,7 @@ func hasNoNewlineMarker(hunk parsedHunk) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -379,6 +406,7 @@ func countHunkChanges(hunk parsedHunk) int {
 			count++
 		}
 	}
+
 	return count
 }
 
@@ -489,5 +517,6 @@ func (p parsedPatch) build(selected map[int]map[int]bool, reverse bool) (string,
 	if built == 0 {
 		return "", ErrNothingToStage
 	}
+
 	return builder.String(), nil
 }

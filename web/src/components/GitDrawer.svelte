@@ -38,6 +38,7 @@
     import { forgeCompareLink } from '../lib/forge';
     import type { GitTab } from '../lib/router';
     import { resolvedTheme } from '../lib/theme.svelte';
+    import { modalFocus } from '../lib/focusTrap';
     import { tooltipAttachment } from '../lib/tooltip.svelte';
 
     interface Props {
@@ -734,7 +735,7 @@
 
 <div class="drawer-backdrop" role="presentation" onclick={onClose}></div>
 
-<div class="drawer" role="dialog" aria-modal="true" aria-label="Project Git">
+<div class="drawer" role="dialog" aria-modal="true" aria-label="Project Git" {@attach modalFocus} tabindex="-1">
     <header class="drawer-head">
         <div class="drawer-title">
             <h2>Git</h2>
@@ -1222,18 +1223,14 @@
 
                         <div class="commit-diff">
                             <div class="diff-bar">
-                                <button
-                                    type="button"
-                                    class="icon-toggle"
-                                    aria-expanded={commitSidebarOpen}
-                                    aria-label={commitSidebarOpen ? 'Hide commit details' : 'Show commit details'}
-                                    {@attach tooltipAttachment(() => (commitSidebarOpen ? 'Hide the commit sidebar' : 'Show the commit sidebar'))}
-                                    onclick={() => (commitSidebarOpen = !commitSidebarOpen)}
-                                >
-                                    <span class={["chevron-toggle", (commitSidebarOpen) && "chevron-toggle--open"]}>
-                                        <Icon name="chevron" size={14} />
-                                    </span>
-                                </button>
+                                <Tooltip text={commitSidebarOpen ? 'Hide the commit sidebar' : 'Show the commit sidebar'}>
+                                    <IconButton
+                                        icon={commitSidebarOpen ? 'chevron-left' : 'chevron-right'}
+                                        label={commitSidebarOpen ? 'Hide commit details' : 'Show commit details'}
+                                        size="sm"
+                                        onclick={() => (commitSidebarOpen = !commitSidebarOpen)}
+                                    />
+                                </Tooltip>
                                 {#if !commitSidebarOpen}
                                     <span class="mono faint">{detail.hash.slice(0, 8)}</span>
                                     <span class="truncate">{detail.subject}</span>
@@ -1480,7 +1477,7 @@
                                     <span class="action-slot action-slot--pr">
                                         {#if prLink}
                                             <a
-                                                class="pr-link"
+                                                class="tr-icon-btn tr-icon-btn--sm pr-link"
                                                 href={prLink.url}
                                                 target="_blank"
                                                 rel="noreferrer"
@@ -2101,41 +2098,6 @@
         font-size: 10.5px;
     }
 
-    .icon-toggle {
-        display: inline-flex;
-        flex: none;
-        align-items: center;
-        justify-content: center;
-        width: 22px;
-        height: 22px;
-        padding: 0;
-        border: 0;
-        border-radius: var(--tr-radius-sm);
-        background: transparent;
-        color: var(--tr-muted);
-        transition:
-            background 0.14s var(--tr-ease),
-            color 0.14s var(--tr-ease);
-    }
-
-    .icon-toggle:hover {
-        background: var(--tr-bg-hover);
-        color: var(--tr-ink);
-    }
-
-    .icon-toggle:focus-visible {
-        outline: 2px solid var(--tr-accent);
-        outline-offset: 2px;
-    }
-
-    .chevron-toggle {
-        display: inline-flex;
-    }
-
-    .chevron-toggle--open {
-        transform: rotate(180deg);
-    }
-
     .commit-body {
         max-width: 80ch;
         margin: 0 0 12px;
@@ -2514,30 +2476,6 @@
         margin-left: 8px;
     }
 
-    .pr-link {
-        display: inline-flex;
-        flex: none;
-        align-items: center;
-        justify-content: center;
-        width: 22px;
-        height: 22px;
-        border-radius: var(--tr-radius-sm);
-        color: var(--tr-muted);
-        transition:
-            background 0.14s var(--tr-ease),
-            color 0.14s var(--tr-ease);
-    }
-
-    .pr-link:hover {
-        background: var(--tr-bg-hover);
-        color: var(--tr-ink);
-    }
-
-    .pr-link:focus-visible {
-        outline: 2px solid var(--tr-accent);
-        outline-offset: 2px;
-    }
-
     .action-slot--compare {
         width: 76px;
         margin-left: 8px;
@@ -2628,6 +2566,12 @@
         .header-compare {
             grid-area: compare;
             justify-content: flex-start;
+        }
+    }
+
+    @media (min-width: 861px) and (max-width: 1280px) {
+        .commit-view:not(.commit-view--collapsed) {
+            grid-template-columns: minmax(300px, 420px) minmax(0, 1fr);
         }
     }
 

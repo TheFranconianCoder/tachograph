@@ -127,6 +127,7 @@ func decorateWindow(commits []GraphCommit, decorations map[string][]string) {
 		refs := decorations[commits[index].Hash]
 		if len(refs) == 0 {
 			commits[index].Refs = nil
+
 			continue
 		}
 		seen := make(map[string]bool, len(refs))
@@ -161,6 +162,7 @@ func decorationRefs(value string) []string {
 		seen[part] = true
 		refs = append(refs, part)
 	}
+
 	return refs
 }
 
@@ -177,6 +179,7 @@ func computeLanes(commits []GraphCommit) bool {
 		for candidate, expected := range lanes {
 			if expected == hash {
 				lane = candidate
+
 				break
 			}
 		}
@@ -201,6 +204,7 @@ func computeLanes(commits []GraphCommit) bool {
 			if parentIndex == 0 {
 				lanes[lane] = parent
 				parentLanes = append(parentLanes, lane)
+
 				continue
 			}
 			slot := firstFreeLane(lanes)
@@ -246,6 +250,7 @@ func computeLanes(commits []GraphCommit) bool {
 			commits[index].Occupied[edge] = clampLane(commits[index].Occupied[edge])
 		}
 	}
+
 	return compressed
 }
 
@@ -256,6 +261,7 @@ func clampLane(lane int) int {
 	if lane >= graphLaneLimit {
 		return graphLaneLimit - 1
 	}
+
 	return lane
 }
 
@@ -265,5 +271,6 @@ func firstFreeLane(lanes []string) int {
 			return index
 		}
 	}
+
 	return len(lanes)
 }

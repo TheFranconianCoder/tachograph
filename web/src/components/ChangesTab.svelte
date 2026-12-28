@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onMount, tick } from 'svelte';
-    import { Alert, Button, Chip, Tooltip } from 'tool-roll';
+    import { Alert, Button, Chip, IconButton, Textarea, Tooltip } from 'tool-roll';
     import AmendDialog from './AmendDialog.svelte';
     import DiffView from './DiffView.svelte';
     import IgnoreDialog from './IgnoreDialog.svelte';
@@ -98,7 +98,7 @@
     let detailsOpen = $state(false);
     let revision = $state(0);
     let loadSequence = 0;
-    let messageInput: HTMLTextAreaElement | undefined = $state();
+    let commitField: HTMLLabelElement | undefined = $state();
     let amendOpen = $state(false);
     let sidebarOpen = $state(true);
     let partialFor = $state<string | null>(null);
@@ -350,7 +350,7 @@
 
     // Grow the commit message with its content up to eight lines, then scroll.
     function resizeMessage(): void {
-        const element = messageInput;
+        const element = commitField?.querySelector<HTMLTextAreaElement>('textarea');
         if (!element) return;
         element.style.height = 'auto';
         const styles = window.getComputedStyle(element);
@@ -489,38 +489,82 @@
         <div class="pane-head">
             <span class="faint">{changes.length} changed · {stagedCount} staged</span>
             <div class="pane-actions">
-                <Tooltip text="Stage every unstaged and untracked file">
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        loading={activeAction === 'stage-all'}
-                        disabled={busy || !hasUnstaged}
-                        onclick={stageAll}
-                    >
-                        Stage all
-                    </Button>
-                </Tooltip>
-                <Tooltip text="Unstage every staged file">
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        loading={activeAction === 'unstage-all'}
-                        disabled={busy || stagedCount === 0}
-                        onclick={unstageAll}
-                    >
-                        Unstage all
-                    </Button>
-                </Tooltip>
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    loading={loading || refreshing}
-                    disabled={busy}
-                    onclick={() => void refresh()}
-                >
-                    <Icon name="refresh" size={12} />
-                    Refresh
-                </Button>
+                <span class="action-wide">
+                    <Tooltip text="Stage every unstaged and untracked file">
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            loading={activeAction === 'stage-all'}
+                            disabled={busy || !hasUnstaged}
+                            onclick={stageAll}
+                        >
+                            Stage all
+                        </Button>
+                    </Tooltip>
+                </span>
+                <span class="action-compact">
+                    <Tooltip text="Stage every unstaged and untracked file">
+                        <IconButton
+                            icon="plus"
+                            label="Stage all files"
+                            size="sm"
+                            loading={activeAction === 'stage-all'}
+                            disabled={busy || !hasUnstaged}
+                            onclick={stageAll}
+                        />
+                    </Tooltip>
+                </span>
+                <span class="action-wide">
+                    <Tooltip text="Unstage every staged file">
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            loading={activeAction === 'unstage-all'}
+                            disabled={busy || stagedCount === 0}
+                            onclick={unstageAll}
+                        >
+                            Unstage all
+                        </Button>
+                    </Tooltip>
+                </span>
+                <span class="action-compact">
+                    <Tooltip text="Unstage every staged file">
+                        <IconButton
+                            icon="minus"
+                            label="Unstage all files"
+                            size="sm"
+                            loading={activeAction === 'unstage-all'}
+                            disabled={busy || stagedCount === 0}
+                            onclick={unstageAll}
+                        />
+                    </Tooltip>
+                </span>
+                <span class="action-wide">
+                    <Tooltip text="Reload the change list">
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            loading={loading || refreshing}
+                            disabled={busy}
+                            onclick={() => void refresh()}
+                        >
+                            <Icon name="refresh" size={12} />
+                            Refresh
+                        </Button>
+                    </Tooltip>
+                </span>
+                <span class="action-compact">
+                    <Tooltip text="Reload the change list">
+                        <IconButton
+                            icon="refresh"
+                            label="Reload the change list"
+                            size="sm"
+                            loading={loading || refreshing}
+                            disabled={busy}
+                            onclick={() => void refresh()}
+                        />
+                    </Tooltip>
+                </span>
             </div>
         </div>
 
@@ -558,18 +602,32 @@
                                 <span class={`file-status file-status--${file.status}`}>{file.status}</span>
                                 <HighlightPath text={displayPath(file)} query={fileFilter} />
                             </button>
-                            <span class="row-action">
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    loading={activeAction === `unstage:${file.path}`}
-                                    disabled={busy}
-                                    onclick={() => unstage(file)}
-                                >
-                                    Unstage
-                                </Button>
+                            <span class="row-action row-action--wide">
+                                <Tooltip text="Unstage this file">
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        loading={activeAction === `unstage:${file.path}`}
+                                        disabled={busy}
+                                        onclick={() => unstage(file)}
+                                    >
+                                        Unstage
+                                    </Button>
+                                </Tooltip>
                             </span>
-                            <span class="row-action">
+                            <span class="row-action row-action--compact">
+                                <Tooltip text="Unstage this file">
+                                    <IconButton
+                                        icon="minus"
+                                        label="Unstage this file"
+                                        size="sm"
+                                        loading={activeAction === `unstage:${file.path}`}
+                                        disabled={busy}
+                                        onclick={() => unstage(file)}
+                                    />
+                                </Tooltip>
+                            </span>
+                            <span class="row-action row-action--wide">
                                 <Tooltip text="Restore this file from HEAD and discard its changes">
                                     <Button
                                         variant="ghost"
@@ -580,6 +638,18 @@
                                     >
                                         Revert
                                     </Button>
+                                </Tooltip>
+                            </span>
+                            <span class="row-action row-action--compact">
+                                <Tooltip text="Restore this file from HEAD and discard its changes">
+                                    <IconButton
+                                        icon="undo"
+                                        label="Revert this file"
+                                        size="sm"
+                                        loading={activeAction === `revert:${file.path}:true`}
+                                        disabled={busy}
+                                        onclick={() => void revert(file, true)}
+                                    />
                                 </Tooltip>
                             </span>
                         </div>
@@ -599,18 +669,32 @@
                                 <span class={`file-status file-status--${file.status}`}>{file.status}</span>
                                 <HighlightPath text={displayPath(file)} query={fileFilter} />
                             </button>
-                            <span class="row-action">
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    loading={activeAction === `stage:${file.path}`}
-                                    disabled={busy}
-                                    onclick={() => stage(file)}
-                                >
-                                    Stage
-                                </Button>
+                            <span class="row-action row-action--wide">
+                                <Tooltip text="Stage this file">
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        loading={activeAction === `stage:${file.path}`}
+                                        disabled={busy}
+                                        onclick={() => stage(file)}
+                                    >
+                                        Stage
+                                    </Button>
+                                </Tooltip>
                             </span>
-                            <span class="row-action">
+                            <span class="row-action row-action--compact">
+                                <Tooltip text="Stage this file">
+                                    <IconButton
+                                        icon="plus"
+                                        label="Stage this file"
+                                        size="sm"
+                                        loading={activeAction === `stage:${file.path}`}
+                                        disabled={busy}
+                                        onclick={() => stage(file)}
+                                    />
+                                </Tooltip>
+                            </span>
+                            <span class="row-action row-action--wide">
                                 <Tooltip text="Restore this file from the index and discard its working tree changes">
                                     <Button
                                         variant="ghost"
@@ -621,6 +705,18 @@
                                     >
                                         Revert
                                     </Button>
+                                </Tooltip>
+                            </span>
+                            <span class="row-action row-action--compact">
+                                <Tooltip text="Restore this file from the index and discard its working tree changes">
+                                    <IconButton
+                                        icon="undo"
+                                        label="Revert this file"
+                                        size="sm"
+                                        loading={activeAction === `revert:${file.path}:false`}
+                                        disabled={busy}
+                                        onclick={() => void revert(file, false)}
+                                    />
                                 </Tooltip>
                             </span>
                         </div>
@@ -640,18 +736,32 @@
                                 <span class="file-status file-status--?">?</span>
                                 <HighlightPath text={file.path} query={fileFilter} />
                             </button>
-                            <span class="row-action">
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    loading={activeAction === `stage:${file.path}`}
-                                    disabled={busy}
-                                    onclick={() => stage(file)}
-                                >
-                                    Stage
-                                </Button>
+                            <span class="row-action row-action--wide">
+                                <Tooltip text="Stage this file">
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        loading={activeAction === `stage:${file.path}`}
+                                        disabled={busy}
+                                        onclick={() => stage(file)}
+                                    >
+                                        Stage
+                                    </Button>
+                                </Tooltip>
                             </span>
-                            <span class="row-action">
+                            <span class="row-action row-action--compact">
+                                <Tooltip text="Stage this file">
+                                    <IconButton
+                                        icon="plus"
+                                        label="Stage this file"
+                                        size="sm"
+                                        loading={activeAction === `stage:${file.path}`}
+                                        disabled={busy}
+                                        onclick={() => stage(file)}
+                                    />
+                                </Tooltip>
+                            </span>
+                            <span class="row-action row-action--wide">
                                 <Tooltip text="Add a .gitignore pattern for this file">
                                     <Button
                                         variant="ghost"
@@ -661,6 +771,17 @@
                                     >
                                         Ignore
                                     </Button>
+                                </Tooltip>
+                            </span>
+                            <span class="row-action row-action--compact">
+                                <Tooltip text="Add a .gitignore pattern for this file">
+                                    <IconButton
+                                        icon="eye-off"
+                                        label="Ignore this file"
+                                        size="sm"
+                                        disabled={busy}
+                                        onclick={() => (ignoreTarget = file)}
+                                    />
                                 </Tooltip>
                             </span>
                         </div>
@@ -680,17 +801,17 @@
         </div>
 
         <div class="commit-box">
-            <label class="field">
+            <label class="field" bind:this={commitField}>
                 <span class="field-label">Commit message</span>
-                <textarea
-                    class="tr-control commit-input"
-                    rows="3"
+                <Textarea
+                    class="commit-input"
+                    rows={3}
                     placeholder="Describe the staged change"
-                    bind:this={messageInput}
                     bind:value={message}
                     disabled={busy}
-                    oninput={(event) => saveCommitDraft(worktree, branch, event.currentTarget.value)}
-                ></textarea>
+                    oninput={value => saveCommitDraft(worktree, branch, value)}
+                    mono
+                />
             </label>
             <div class="commit-actions">
                 <span class="faint">
@@ -762,7 +883,9 @@
 
         {#if branchInfo}
             <div class="branch-bar">
-                <span class="branch-pill mono" {@attach tooltipAttachment(() => (branchInfo.ref))}>{branch}</span>
+                <span {@attach tooltipAttachment(() => (branchInfo.ref))}>
+                    <Chip tone="accent" mono>{branch}</Chip>
+                </span>
                 {#if branchInfo.upstream}
                     <span class="mono faint branch-upstream">{branchInfo.upstream}</span>
                 {/if}
@@ -836,7 +959,7 @@
                     </Tooltip>
                     {#if forgeLink}
                         <a
-                            class="link-btn branch-pr"
+                            class="tr-btn tr-btn--ghost tr-btn--sm branch-pr"
                             href={forgeLink.url}
                             target="_blank"
                             rel="noreferrer"
@@ -854,18 +977,14 @@
     <section class="diff-pane">
         <div class="pane-head">
             <div class="diff-head-main">
-                <button
-                    type="button"
-                    class="icon-toggle"
-                    aria-expanded={sidebarOpen}
-                    aria-label={sidebarOpen ? 'Hide the change list' : 'Show the change list'}
-                    {@attach tooltipAttachment(() => (sidebarOpen ? 'Hide the change list' : 'Show the change list'))}
-                    onclick={() => (sidebarOpen = !sidebarOpen)}
-                >
-                    <span class={["chevron-toggle", (sidebarOpen) && "chevron-toggle--open"]}>
-                        <Icon name="chevron" size={14} />
-                    </span>
-                </button>
+                <Tooltip text={sidebarOpen ? 'Hide the change list' : 'Show the change list'}>
+                    <IconButton
+                        icon={sidebarOpen ? 'chevron-left' : 'chevron-right'}
+                        label={sidebarOpen ? 'Hide the change list' : 'Show the change list'}
+                        size="sm"
+                        onclick={() => (sidebarOpen = !sidebarOpen)}
+                    />
+                </Tooltip>
                 {#if selectedPath}
                     <span class="mono truncate">{selectedStaged ? 'staged · ' : ''}{selectedPath}</span>
                 {:else}
@@ -1112,40 +1231,8 @@
         min-width: 0;
     }
 
-    .chevron-toggle {
-        display: inline-flex;
-    }
 
-    .chevron-toggle--open {
-        transform: rotate(180deg);
-    }
 
-    .icon-toggle {
-        display: inline-flex;
-        flex: none;
-        align-items: center;
-        justify-content: center;
-        width: 22px;
-        height: 22px;
-        padding: 0;
-        border: 0;
-        border-radius: var(--tr-radius-sm);
-        background: transparent;
-        color: var(--tr-muted);
-        transition:
-            background 0.14s var(--tr-ease),
-            color 0.14s var(--tr-ease);
-    }
-
-    .icon-toggle:hover {
-        background: var(--tr-bg-hover);
-        color: var(--tr-ink);
-    }
-
-    .icon-toggle:focus-visible {
-        outline: 2px solid var(--tr-accent);
-        outline-offset: 2px;
-    }
 
     .change-pane {
         display: flex;
@@ -1170,6 +1257,16 @@
         flex-wrap: wrap;
         gap: 4px;
         align-items: center;
+    }
+
+    .action-wide,
+    .action-compact {
+        display: inline-flex;
+        align-items: center;
+    }
+
+    .action-compact {
+        display: none;
     }
 
     .change-pane :global(.path-filter) {
@@ -1263,6 +1360,10 @@
         margin-right: 4px;
     }
 
+    .row-action--compact {
+        display: none;
+    }
+
     .file-status {
         width: 16px;
         flex: none;
@@ -1320,12 +1421,11 @@
         letter-spacing: 0.05em;
     }
 
-    .commit-input {
+    .commit-box :global(.commit-input) {
         min-height: 62px;
         padding: 8px 10px;
         overflow-y: hidden;
         resize: none;
-        font-family: var(--tr-font-mono);
         font-size: 11.5px;
         line-height: 1.45;
     }
@@ -1388,15 +1488,6 @@
         font-size: 10px;
     }
 
-    .branch-pill {
-        padding: 0 6px;
-        border-radius: var(--tr-radius-pill);
-        background: var(--tr-accent-soft);
-        color: var(--tr-accent);
-        font-size: 9.5px;
-        font-weight: 600;
-        white-space: nowrap;
-    }
 
     .branch-upstream {
         min-width: 0;
@@ -1426,35 +1517,7 @@
         margin-left: auto;
     }
 
-    .link-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        height: 27px;
-        min-width: 0;
-        max-width: 100%;
-        padding: 0 9px;
-        border: 0;
-        border-radius: var(--tr-radius-sm);
-        color: var(--tr-muted);
-        font-size: 12px;
-        font-weight: 520;
-        white-space: nowrap;
-        text-decoration: none;
-        transition:
-            background 0.14s var(--tr-ease),
-            color 0.14s var(--tr-ease);
-    }
 
-    .link-btn:hover {
-        background: var(--tr-bg-hover);
-        color: var(--tr-ink);
-    }
-
-    .link-btn:focus-visible {
-        outline: 2px solid var(--tr-accent);
-        outline-offset: 2px;
-    }
 
     .branch-pr {
         text-decoration: none;
@@ -1480,6 +1543,45 @@
         font-size: 9px;
         letter-spacing: 0.04em;
         text-transform: uppercase;
+    }
+
+    @media (max-width: 1280px) {
+        .action-wide,
+        .row-action--wide {
+            display: none;
+        }
+
+        .action-compact,
+        .row-action--compact {
+            display: inline-flex;
+        }
+
+        .change-scroll {
+            padding: 12px 6px 12px 12px;
+        }
+
+        .change-row {
+            gap: 2px;
+        }
+
+        .change-select {
+            gap: 6px;
+            padding-right: 4px;
+        }
+
+        .row-action {
+            margin-right: 0;
+        }
+
+        .row-action--compact:last-child {
+            margin-right: 2px;
+        }
+    }
+
+    @media (min-width: 861px) and (max-width: 1280px) {
+        .changes-body:not(.changes-body--collapsed) {
+            grid-template-columns: minmax(300px, 420px) minmax(0, 1fr);
+        }
     }
 
     @media (max-width: 860px) {

@@ -24,6 +24,7 @@ func sortTags(tags []string) {
 			if order := compareSemver(a, b); order != 0 {
 				return order > 0
 			}
+
 			return tags[left] < tags[right]
 		case aOK:
 			return true
@@ -70,6 +71,7 @@ func parseSemver(value string) (semver, bool) {
 			}
 		}
 	}
+
 	return result, true
 }
 
@@ -82,6 +84,7 @@ func numericIdentifier(value string) bool {
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -147,7 +150,9 @@ func compareNumericIdentifier(left, right string) int {
 		if len(left) < len(right) {
 			return -1
 		}
+
 		return 1
 	}
+
 	return strings.Compare(left, right)
 }

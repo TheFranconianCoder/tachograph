@@ -27,7 +27,6 @@ import (
 	"github.com/TheFranconianCoder/tachograph/internal/recorder"
 	"github.com/TheFranconianCoder/tachograph/internal/shellenv"
 	"github.com/TheFranconianCoder/tachograph/internal/snapshotgate"
-	"github.com/TheFranconianCoder/tachograph/internal/stream"
 	"github.com/TheFranconianCoder/tachograph/internal/version"
 	"github.com/TheFranconianCoder/tachograph/internal/watcher"
 )
@@ -38,9 +37,16 @@ const scanInterval = 2 * time.Minute
 type Options struct {
 	Headless bool
 	NoOpen   bool
+	// Dev runs the in-process GUI backend used by the Wails development loop.
+	// It skips autostart writes and tray integration.
+	Dev bool
 	// Socket makes the app listen on a Unix domain socket instead of the
 	// configured loopback TCP port. It is the Portier mode.
 	Socket string
+	// SkipShellEnv skips the login-shell PATH lookup. Development launches
+	// already start from an interactive shell and must not block on a slow or
+	// noisy rc file.
+	SkipShellEnv bool
 }
 
 // App is the running desktop application.
@@ -55,11 +61,13 @@ type App struct {
 	gate         *snapshotgate.Gate
 	supervisor   *recorder.Supervisor
 	watchers     *watcher.Manager
-	hub          *stream.Hub
 	tray         *trayIcon
 
 	statusMu    sync.Mutex
 	statusTimer *time.Timer
+	sinkMu      sync.RWMutex
+	statusSink  func(Status)
+	showWindow  func()
 
 	watcherEngine string
 
@@ -105,11 +113,13 @@ func New(cfg Config, cfgPath string, opts Options, log *slog.Logger) (*App, erro
 	// Take the PATH of the login shell before resolving any tool. Git hooks run
 	// lefthook, which runs task, which runs go and pnpm; a launcher start has none of
 	// those on its PATH even though a terminal has (see ADR 0003).
-	if path, ok := shellenv.Resolve(shellEnvOptOut); ok && path != os.Getenv("PATH") {
-		if err := os.Setenv("PATH", path); err != nil {
-			log.Warn("cannot adopt the login shell PATH", "err", err)
-		} else {
-			log.Info("PATH adopted from the login shell", "path", path)
+	if !opts.SkipShellEnv {
+		if path, ok := shellenv.Resolve(shellEnvOptOut); ok && path != os.Getenv("PATH") {
+			if err := os.Setenv("PATH", path); err != nil {
+				log.Warn("cannot adopt the login shell PATH", "err", err)
+			} else {
+				log.Info("PATH adopted from the login shell", "path", path)
+			}
 		}
 	}
 
@@ -138,7 +148,6 @@ func New(cfg Config, cfgPath string, opts Options, log *slog.Logger) (*App, erro
 		log:          log,
 		opts:         opts,
 		historyStore: historyStore,
-		hub:          stream.NewHub(),
 		tray:         &trayIcon{},
 		projects:     []ProjectStatus{},
 		quit:         make(chan struct{}),
@@ -241,6 +250,7 @@ func resolveWatcher(cfg WatcherConfig) (string, string, error) {
 		if binary == "" {
 			return "", "", fmt.Errorf("watcher.engine is watchexec but no watchexec binary was found; install watchexec, set watcher.watchexecPath, or use watcher.engine: poll")
 		}
+
 		return "watchexec", binary, nil
 	case "poll":
 		return "poll", "", nil
@@ -248,6 +258,7 @@ func resolveWatcher(cfg WatcherConfig) (string, string, error) {
 		if binary != "" {
 			return "watchexec", binary, nil
 		}
+
 		return "poll", "", nil
 	}
 }
@@ -255,25 +266,29 @@ func resolveWatcher(cfg WatcherConfig) (string, string, error) {
 // socketAccepts reports whether a live listener answers on path. A stale
 // socket file from a crashed process is left for the new listener to replace.
 func socketAccepts(path string) bool {
-	conn, err := net.DialTimeout("unix", path, 250*time.Millisecond)
+	dialer := net.Dialer{Timeout: 250 * time.Millisecond}
+	conn, err := dialer.DialContext(context.Background(), "unix", path)
 	if err != nil {
 		return false
 	}
+	//nolint:errcheck // closing the probe connection has no recovery path
 	_ = conn.Close()
+
 	return true
 }
 
-// Run starts the service and blocks until the process is asked to stop.
+// Run starts the headless control service and blocks until the process is
+// asked to stop. Desktop launches use RunTray instead.
 func (a *App) Run(ctx context.Context) error {
-	a.started = time.Now()
+	a.opts.Headless = true
+	a.opts.NoOpen = true
 	if a.opts.Socket != "" {
-		a.opts.Headless = true
-		a.opts.NoOpen = true
 		lock, err := acquireInstanceLock(a.opts.Socket + ".lock")
 		if err != nil {
 			if errors.Is(err, errInstanceLocked) {
 				return fmt.Errorf("socket %s is already in use: %w", a.opts.Socket, err)
 			}
+
 			return fmt.Errorf("lock socket %s: %w", a.opts.Socket, err)
 		}
 		defer lock.release()
@@ -281,18 +296,33 @@ func (a *App) Run(ctx context.Context) error {
 			return fmt.Errorf("socket %s is already in use by another tachograph instance", a.opts.Socket)
 		}
 	}
-	if a.watchers != nil {
-		defer a.watchers.Close()
+	serveErr, err := a.start(ctx)
+	if err != nil {
+		return err
 	}
-	defer a.saveActivityState()
+	select {
+	case <-ctx.Done():
+	case <-a.quit:
+	case err := <-serveErr:
+		a.shutdown()
 
+		return err
+	}
+	a.shutdown()
+
+	return nil
+}
+
+func (a *App) start(ctx context.Context) (chan error, error) {
+	a.started = time.Now()
 	if err := WriteDefaultConfig(a.cfgPath, a.cfg); err != nil {
 		a.log.Warn("could not write default config", "err", err)
 	}
-	if a.opts.Socket == "" {
-		a.syncAutostart()
-	} else {
+	switch {
+	case a.opts.Socket != "":
 		a.disableAutostartEntry()
+	case !a.opts.Dev:
+		a.syncAutostart()
 	}
 
 	var (
@@ -300,22 +330,30 @@ func (a *App) Run(ctx context.Context) error {
 		err      error
 		url      string
 	)
+	var listenConfig net.ListenConfig
 	if a.opts.Socket != "" {
-		_ = os.Remove(a.opts.Socket)
+		if removeErr := os.Remove(a.opts.Socket); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
+			return nil, fmt.Errorf("remove stale socket %s: %w", a.opts.Socket, removeErr)
+		}
 		if mkErr := os.MkdirAll(filepath.Dir(a.opts.Socket), 0o700); mkErr != nil {
-			return fmt.Errorf("create socket directory: %w", mkErr)
+			return nil, fmt.Errorf("create socket directory: %w", mkErr)
 		}
-		listener, err = net.Listen("unix", a.opts.Socket)
+		listener, err = listenConfig.Listen(ctx, "unix", a.opts.Socket)
 		if err != nil {
-			return fmt.Errorf("listen on %s: %w", a.opts.Socket, err)
+			return nil, fmt.Errorf("listen on %s: %w", a.opts.Socket, err)
 		}
-		_ = os.Chmod(a.opts.Socket, 0o600)
+		if chmodErr := os.Chmod(a.opts.Socket, 0o600); chmodErr != nil {
+			//nolint:errcheck // closing the listener after a chmod failure has no recovery path
+			_ = listener.Close()
+
+			return nil, fmt.Errorf("protect socket %s: %w", a.opts.Socket, chmodErr)
+		}
 		a.addr = "unix:" + a.opts.Socket
 		url = a.addr
 	} else {
-		listener, err = net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", a.cfg.Server.Port))
+		listener, err = listenConfig.Listen(ctx, "tcp", fmt.Sprintf("127.0.0.1:%d", a.cfg.Server.Port))
 		if err != nil {
-			return fmt.Errorf("listen on 127.0.0.1:%d: %w", a.cfg.Server.Port, err)
+			return nil, fmt.Errorf("listen on 127.0.0.1:%d: %w", a.cfg.Server.Port, err)
 		}
 		a.addr = listener.Addr().String()
 		url = a.uiURL()
@@ -340,30 +378,9 @@ func (a *App) Run(ctx context.Context) error {
 	go a.flushActivityLoop(ctx)
 	go a.compactionLoop(ctx)
 
-	a.log.Info("tachograph is listening", "url", url, "version", version.String())
+	a.log.Info("tachograph control service is listening", "url", url, "version", version.String())
 
-	if !a.opts.NoOpen && a.cfg.UI.Open {
-		go a.openURL()
-	}
-
-	if a.opts.Headless {
-		select {
-		case <-ctx.Done():
-		case <-a.quit:
-		case err := <-serveErr:
-			return err
-		}
-	} else if err := a.runTray(ctx); err != nil {
-		a.log.Warn("tray unavailable, serving without it", "err", err)
-		select {
-		case <-ctx.Done():
-		case err := <-serveErr:
-			return err
-		}
-	}
-
-	a.shutdown()
-	return nil
+	return serveErr, nil
 }
 
 func (a *App) scanLoop(ctx context.Context) {
@@ -391,6 +408,7 @@ func (a *App) Scan(ctx context.Context) error {
 	a.mu.Lock()
 	if a.scanning {
 		a.mu.Unlock()
+
 		return nil
 	}
 	a.scanning = true
@@ -423,6 +441,7 @@ func (a *App) Scan(ctx context.Context) error {
 			if existing.MainWorktree == "" {
 				existing.MainWorktree = mainWorktree
 			}
+
 			return existing
 		}
 		project := &ProjectStatus{
@@ -432,6 +451,7 @@ func (a *App) Scan(ctx context.Context) error {
 			Worktrees:    []WorktreeStatus{},
 		}
 		projectsByKey[key] = project
+
 		return project
 	}
 
@@ -480,6 +500,7 @@ func (a *App) Scan(ctx context.Context) error {
 			status.SetupState = "error"
 			status.Error = setupErr.Error()
 		}
+
 		return status
 	}
 
@@ -502,6 +523,7 @@ func (a *App) Scan(ctx context.Context) error {
 			} else {
 				a.log.Info("removed deleted worktree", "path", entry.Path)
 			}
+
 			continue
 		}
 
@@ -601,6 +623,7 @@ func (a *App) Scan(ctx context.Context) error {
 						existing.Worktrees[location.index].Head = worktree.Head
 					}
 				}
+
 				continue
 			}
 			recorder, err := a.historyStore.Ensure(ctx, worktree.Path)
@@ -613,6 +636,7 @@ func (a *App) Scan(ctx context.Context) error {
 					State:  "error",
 					Error:  err.Error(),
 				})
+
 				continue
 			}
 			if status.HistoryRepo == "" {
@@ -653,6 +677,7 @@ func (a *App) Scan(ctx context.Context) error {
 			urls, err := a.gitEngine.RemoteURLs(ctx, projects[index].MainWorktree)
 			if err != nil {
 				a.log.Debug("could not read remote URLs", "project", projects[index].Name, "err", err)
+
 				continue
 			}
 			projects[index].RemoteURLs = urls
@@ -683,6 +708,7 @@ func (a *App) Scan(ctx context.Context) error {
 		"errors", len(scanErrors),
 		"duration", time.Since(started).String(),
 	)
+
 	return nil
 }
 
@@ -701,8 +727,10 @@ func projectList(projectsByKey map[string]*ProjectStatus) []ProjectStatus {
 		if projects[i].Name == projects[j].Name {
 			return projects[i].CommonDir < projects[j].CommonDir
 		}
+
 		return projects[i].Name < projects[j].Name
 	})
+
 	return projects
 }
 
@@ -711,6 +739,7 @@ func projectNameFromDir(dir string) string {
 	if index > 0 && len(dir)-index-1 == 8 && isHex(dir[index+1:]) {
 		return dir[:index]
 	}
+
 	return dir
 }
 
@@ -726,6 +755,7 @@ func mainWorktreeFromCommonDir(commonDir string) string {
 	if err != nil || !info.IsDir() {
 		return ""
 	}
+
 	return parent
 }
 
@@ -735,6 +765,7 @@ func isHex(value string) bool {
 			return false
 		}
 	}
+
 	return value != ""
 }
 
@@ -758,6 +789,7 @@ func mapActions(actions []LifecycleAction) []lifecycle.Action {
 		}
 		mapped = append(mapped, item)
 	}
+
 	return mapped
 }
 
@@ -767,6 +799,7 @@ func actionsHash(actions []LifecycleAction) string {
 		return ""
 	}
 	sum := sha256.Sum256(data)
+
 	return hex.EncodeToString(sum[:])[:16]
 }
 
@@ -788,10 +821,12 @@ func setupLabel(result lifecycle.Result) string {
 	if len(parts) == 0 {
 		return "setup ok"
 	}
+
 	return strings.Join(parts, "; ")
 }
 
-// uiURL is the address the tray and the CLI open.
+// uiURL is the legacy address of the headless control service. The desktop UI
+// no longer opens a browser URL.
 func (a *App) uiURL() string {
 	return "http://" + a.addr + "/"
 }
@@ -801,6 +836,7 @@ func (a *App) toggleRecording() {
 		a.supervisor.Resume()
 		a.log.Info("recording resumed")
 		a.notifyStatus()
+
 		return
 	}
 	a.supervisor.Pause()
@@ -813,8 +849,12 @@ func (a *App) requestQuit() {
 	a.once.Do(func() { close(a.quit) })
 }
 
-// shutdown stops the HTTP server with a short grace period.
+// shutdown stops background writers and the headless control server.
 func (a *App) shutdown() {
+	a.saveActivityState()
+	if a.watchers != nil {
+		a.watchers.Close()
+	}
 	if a.operations != nil {
 		a.operations.Close()
 	}

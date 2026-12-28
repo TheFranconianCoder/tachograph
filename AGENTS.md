@@ -4,9 +4,9 @@ A local history recorder for every Git worktree. Tachograph watches the working 
 its roots, turns the states between commits into snapshots in a **separate** Git history store, and
 gives every worktree its own timeline — without adding a snapshot branch to the project's Git graph.
 
-It is a **desktop application**: one CGO-free Go binary that serves an embedded Svelte PWA on
-loopback and lives in the system tray. There is no cloud, no telemetry and no background network
-operation.
+It is a **Wails3 desktop application**: one CGO-free Go binary embeds the Svelte frontend in a
+frameless native window and lives in the system tray. There is no cloud, no telemetry and no
+background network operation.
 
 The architecture follows from one constraint: **the project's Git history must stay untouched.**
 Every subsystem either feeds the recorder or reads its data; the recorder owns its own repository
@@ -19,7 +19,7 @@ per project.
 | **`AGENTS.md`** (this file) | orientation: positioning, non-goals, house rules, the stack, the structure, working agreements |
 | **`README.md`** | the short overview, installation, quick start and the user-facing capabilities |
 | **`docs/README.md`** | the documentation index, reading paths and conventions |
-| **`docs/architecture.md`** | principles, process model, discovery, status and SSE, HTTP API, frontend, persistence, concurrency, failure handling, quality gates |
+| **`docs/architecture.md`** | principles, process model, discovery, Wails status events, control API, frontend, persistence, concurrency, failure handling, quality gates |
 | **`docs/recording.md`** | snapshot contents, history store layout, initialization, triggers, timeline, revert, labels, retention |
 | **`docs/git-integration.md`** | project and history repositories, exact Git commands, ref and path validation, diff rendering, locking, credentials |
 | **`docs/adr/`** | the decisions behind the rules, with their consequences |
@@ -32,7 +32,7 @@ here; the rationale for a rule belongs in an ADR.
 
 ## Current state
 
-The current release is `v1.1.0`, with the following feature set:
+The current release is `v2.0.0`, with the following feature set:
 
 - **Recording.** Every worktree gets a timeline of snapshots. `watchexec` triggers on change when it
   is installed; an adaptive poll is the fallback and the liveness check. A linked worktree that
@@ -44,11 +44,11 @@ The current release is `v1.1.0`, with the following feature set:
   output permanently visible.
 - **Discovery.** Roots, worktree patterns, existing history stores as the durable registry, and
   lifecycle actions (copy patterns and a setup step) for new worktrees.
-- **Desktop shell.** Tray and autostart, `tachograph open`, `tachograph status`, `tachograph shell`.
+- **Desktop shell.** Tray supervisor with a supervised Wails3 GUI child process, autostart, `tachograph open`, `tachograph status`, `tachograph shell`.
 - **Delivery.** Five release binaries (Linux/macOS/Windows) plus `SHA256SUMS`, built from the
   developer machine by the `release` skill.
 
-Tests are Go only; the PWA is linted and type-checked (`web:lint`, also run by `web:check`, with svelte-check failing on warnings) and has no Vitest suite yet.
+Tests are Go only; Go changes pass gofumpt, golangci-lint and `go vet`, and the Wails frontend is linted and type-checked (`web:lint`, also run by `web:check`, with svelte-check failing on warnings). The frontend has no Vitest suite yet.
 
 ## Positioning
 
@@ -79,55 +79,57 @@ Tests are Go only; the PWA is linted and type-checked (`web:lint`, also run by `
 
 ## House rules
 
-- **Local first.** The server binds `127.0.0.1` only. There is no cloud, no telemetry and no
-  background network operation.
+- **Local first.** The control API binds `127.0.0.1` only. The Wails GUI child talks to the tray supervisor exclusively over its stdio pipes (newline-delimited JSON requests, responses, commands and status frames), while the loopback API remains for headless/CLI control. There is no cloud, no telemetry and no background network operation.
 - **The project's Git history stays untouched.** Snapshots live in a dedicated history repository;
   the project's branches, index and reflog are never used for recording.
 - **Orchestrate, do not reimplement.** Git, `watchexec`, `delta` and `difftastic` are invoked as
   external tools. Tachograph keeps their behavior instead of approximating it.
 - **One coordinator.** A single process owns discovery, scheduling, writes and status. The UI is a
   client of that process, not a second source of truth.
-- **Full snapshots over deltas.** Every SSE frame is a complete status document and every snapshot
-  is a complete tree. A slow or reconnecting client never needs a replay.
-- **CGO off.** `CGO_ENABLED=0` end to end, set explicitly in the Taskfile. The tray is pure Go.
+- **Full snapshots over deltas.** Every status event is a complete status document and every snapshot
+  is a complete tree. A slow client never needs a replay.
+- **CGO off.** `CGO_ENABLED=0` with the Wails `purego,nofakecgo` tags, set explicitly in the Taskfile.
 - **Never force, never rewrite.** No `--force` push, no remote branch deletion, no automatic history
   rewrite, no silent operation on a half-finished Git state.
 - **No silent loss.** Snapshot errors and scan errors are logged and exposed; one broken root does
   not hide the rest; credentials are redacted from operation output.
 - **English**, including code comments, docs and commit messages. American English. Conventional
   Commits.
-- **Quality gate.** `task check` (format check, vet, Go tests, web lint) before calling a
-  change done; `task audit` for the supply chain.
+- **Quality gate.** `task check` (gofumpt check, golangci-lint, vet, Go tests, web lint) before
+  calling a change done; `task audit` for the supply chain.
 
 ## Stack (locked)
 
 | Building block | Choice | Rationale |
 | --- | --- | --- |
-| Language | Go 1.26 minimum (toolchain pinned 1.27.3 via `mise.toml`) | House standard |
+| Language | Go 1.26 minimum (toolchain pinned 1.27.5 via `mise.toml`) | House standard |
 | Module | `github.com/TheFranconianCoder/tachograph` | Repo remote |
 | License | MPL-2.0 | see `LICENSE` |
-| HTTP | `net/http` (loopback, embedded) | small surface, no framework |
-| UI | Svelte 5 + Vite + TypeScript + Tool Roll → `internal/web/dist` → `go:embed` | one binary, no CORS; shared studio design system |
-| Desktop shell | `github.com/gogpu/systray` (pure Go, zero CGO) | tray on Win/macOS/Linux |
+| Desktop | Wails3 (studio fork `github.com/TheFranconianCoder/wails/v3` pinned via `go.mod` replace, lazy purego backend) | native window, tray, bindings and events |
+| Transport | Wails `Invoke` binding over supervisor stdio RPC + `tachograph:status` event; loopback `net/http` only for headless/CLI | typed desktop IPC, no browser UI |
+| UI | Svelte 5 + Vite + TypeScript + Tool Roll → `internal/web/dist` → `go:embed` | one binary; shared studio design system |
+| Desktop shell | Tray supervisor (`gogpu/systray`) + supervised Wails3 GUI child over stdio RPC | native window and tray on Win/macOS/Linux |
 | CLI and TUI | Cobra subcommands in the same binary; `bubbletea` for the worktree picker | one binary, no second language |
 | Config | YAML (`~/.config/tachograph/config.yaml`) + `config.example.yaml` | visible, editable, documented |
 | Snapshot store | a separate Git repository per project, one linked worktree per recorded worktree | Git does the storage; no new format |
 | Change detection | `watchexec` (primary) + adaptive polling (fallback) | event-driven, with a safe floor |
 | Diff rendering | `delta`, `difftastic` or `git diff` | preserve the tool, do not approximate it |
 | IDs | SHA-1 over the absolute path, first 12 hex characters | the path is the identity |
-| Events | SSE, one connection, complete status per frame | no deltas, no replay |
+| Events | Wails event `tachograph:status`, complete status per frame | no deltas, no replay |
 | Task runner | `Taskfile.yml` + `mise.toml` (+ `lefthook.yml`) | House standard |
+| Lint and format | `gofumpt` + `golangci-lint` + `svelte-check` | house quality gate |
 | Supply chain | `syft` + `grype` + `grant` (`task audit`) | SBOM, CVEs, licenses |
-| Tests | `go test ./...`; the PWA is type-checked | fast, no browser harness |
+| Tests | `go test -tags "production,purego,nofakecgo" ./...`; the frontend is type-checked | fast, no browser harness |
 
-**Deliberate non-choices:** any CGO dependency, a native WebView, a database, an embedded language
-runtime, a cloud service, and a snapshot format of our own. Git is the store; the PWA is the UI.
+**Deliberate non-choices:** any CGO dependency, a browser/PWA UI, a database, an embedded language
+runtime, a cloud service, and a snapshot format of our own. Git is the store; Wails3 is the UI.
 
 ## Structure
 
 ```text
 cmd/tachograph/         process entry point and CLI
-internal/app/           composition root, HTTP server, tray, background loops
+internal/app/           composition root, tray supervisor, Wails GUI child, headless control API, background loops
+internal/desktop/       GUI child supervision and Linux desktop entry
 internal/discovery/     find repositories and worktrees
 internal/history/       Git-backed snapshot store and timeline
 internal/recorder/      per-worktree snapshot schedule
@@ -143,9 +145,8 @@ internal/shell/         the worktree shell
 internal/shellenv/      the login-shell environment (ADR 0003)
 internal/testutil/       the Git-isolating test environment (ADR 0004)
 internal/tui/           the worktree picker
-internal/stream/        SSE broadcast hub
 internal/version/       build-stamped version, commit and date
-internal/web/           go:embed of the built PWA
+internal/web/           go:embed of the built frontend assets
 web/                    Svelte 5 + Vite + TypeScript + Tool Roll
 docs/                   behavior, architecture, ADRs, plans
 ```
@@ -156,18 +157,20 @@ state except through the coordinator. The UI never holds a second copy of the st
 ## Commands
 
 ```bash
-task check          # format check, vet, Go tests, web type check
+task check          # gofumpt check, golangci-lint, vet, Go tests, web type check
+task format         # format Go code with gofumpt
+task lint           # run golangci-lint
 task test           # Go tests
-task build          # PWA build + static binary
-task run            # tray + local service, opens the UI
-task run:headless   # service only, no tray, no browser
+task build          # generate bindings + frontend + Wails desktop binary
+task run            # tray supervisor + Wails desktop window
+task run:headless   # control service only, no desktop window
 task audit          # SBOM, vulnerability and license scan
 task hooks          # install the lefthook Git hooks
 ```
 
 ## Working agreements
 
-- **The docs are part of the change.** A new endpoint, config knob, operating rule or safety
+- **The docs are part of the change.** A new Wails binding, config knob, operating rule or safety
   boundary is documented in the document that owns it in the same change.
 - **All repository artifacts are written in English**, including code comments, docs and commit
   messages.
@@ -185,10 +188,12 @@ task hooks          # install the lefthook Git hooks
 - **A test that starts Git uses `internal/testutil.GitEnv`**, directly or through `TestMain`, and
   never inherits the developer's signing, editor or hooks (ADR 0004). A fixture that creates a tag
   passes `--no-sign`.
-- **The web UI uses Tool Roll** (`tool-roll` package pinned to a GitHub release tag, `web/src/main.ts`, ADR 0008). `AppLayout` is
+- **The desktop frontend uses Wails3 and Tool Roll** (release builds pin `github:TheFranconianCoder/tool-roll#v0.6.0`; Vite `serve` aliases the sibling `../../tool-roll` checkout for local development, `web/src/main.ts`, ADR 0008). `AppLayout` is
   the application shell (no sidebar; brand/profile in topbar, framed main surface, scroll-to-top),
   and its components and `--tr-*` tokens replace a local palette, modal, select or icon set.
-  Read-only diff, patch and output regions opt into selection with `.tr-selectable`.
+  Tool Roll is the base library; Tachograph-specific spacing and focus-ring geometry live in
+  `web/src/app.css` and never prompt edits to Tool Roll. Read-only diff, patch and output regions
+  opt into selection with `.tr-selectable`.
 - **A local `AGENTS.md` is allowed** in a package that uncovers non-obvious behavior worth
   preserving; it must not restate this file.
 

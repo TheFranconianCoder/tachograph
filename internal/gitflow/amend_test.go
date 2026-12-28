@@ -93,7 +93,7 @@ func TestAmendSignsUnsignedCommit(t *testing.T) {
 	engine := NewEngine(Options{})
 
 	key := filepath.Join(t.TempDir(), "signing-key")
-	command := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key)
+	command := exec.CommandContext(t.Context(), "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key)
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("ssh-keygen: %v\n%s", err, output)
 	}

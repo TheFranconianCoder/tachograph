@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Alert, Button, Icon, IconButton, Input, Tooltip } from 'tool-roll';
+    import { Alert, Button, Card, Icon, IconButton, Input, Tooltip } from 'tool-roll';
 
     interface Props {
         roots: string[];
@@ -48,6 +48,7 @@
     }
 </script>
 
+<Card padding="none">
 <details class="collapsible-card">
     <summary class="collapsible-card__head">
         <span class="collapsible-card__title">Roots</span>
@@ -167,14 +168,11 @@
         {/if}
     </div>
 </details>
+</Card>
 
 <style>
     .collapsible-card {
         min-width: 0;
-        border: 1px solid var(--tr-line);
-        border-radius: var(--tr-radius-lg);
-        background: var(--tr-bg-elevated);
-        box-shadow: var(--tr-shadow-1);
     }
 
     .collapsible-card__head {

@@ -72,7 +72,7 @@ func TestGuardRejectsForeignHostAndOrigin(t *testing.T) {
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
-			request := httptest.NewRequest(test.method, "/api/v1/git/fetch", strings.NewReader(test.body))
+			request := httptest.NewRequestWithContext(t.Context(), test.method, "/api/v1/git/fetch", strings.NewReader(test.body))
 			request.Host = test.host
 			if test.body != "" {
 				request.Header.Set("Content-Type", "application/json")
@@ -98,7 +98,7 @@ func TestGuardAllowsEmptyBodyPostWithoutContentType(t *testing.T) {
 	})
 	handler := guardRequests(next)
 
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/scan", nil)
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/scan", nil)
 	request.Host = "127.0.0.1:9211"
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)

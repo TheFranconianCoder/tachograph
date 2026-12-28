@@ -50,6 +50,7 @@ func (e *Engine) Revert(ctx context.Context, worktreePath, file, oldPath string,
 			if change.Staged {
 				matched = true
 			}
+
 			continue
 		}
 		if change.Unstaged {
@@ -74,6 +75,7 @@ func (e *Engine) Revert(ctx context.Context, worktreePath, file, oldPath string,
 	if _, err := e.run(ctx, dir, args...); err != nil {
 		return Result{}, fmt.Errorf("revert %s: %w", cleaned, err)
 	}
+
 	return Result{
 		State:  "succeeded",
 		Output: fmt.Sprintf("reverted %s", strings.Join(paths, ", ")),
@@ -84,5 +86,6 @@ func revertScope(staged bool) string {
 	if staged {
 		return "staged"
 	}
+
 	return "working tree"
 }

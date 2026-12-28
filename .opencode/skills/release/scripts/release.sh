@@ -53,14 +53,14 @@ printf '==> web:build\n'
 
 printf '==> build\n'
 mkdir -p dist
-"${MISE[@]}" go build -trimpath -ldflags "$ldflags" -o dist/tachograph-linux-amd64 ./cmd/tachograph
-GOOS=linux GOARCH=arm64 "${MISE[@]}" go build -trimpath -ldflags "$ldflags" \
+"${MISE[@]}" go build -tags "production,purego,nofakecgo" -trimpath -ldflags "$ldflags" -o dist/tachograph-linux-amd64 ./cmd/tachograph
+GOOS=linux GOARCH=arm64 "${MISE[@]}" go build -tags "production,purego,nofakecgo" -trimpath -ldflags "$ldflags" \
     -o dist/tachograph-linux-arm64 ./cmd/tachograph
-GOOS=darwin GOARCH=amd64 "${MISE[@]}" go build -trimpath -ldflags "$ldflags" \
+GOOS=darwin GOARCH=amd64 "${MISE[@]}" go build -tags "production,purego,nofakecgo" -trimpath -ldflags "$ldflags" \
     -o dist/tachograph-darwin-amd64 ./cmd/tachograph
-GOOS=darwin GOARCH=arm64 "${MISE[@]}" go build -trimpath -ldflags "$ldflags" \
+GOOS=darwin GOARCH=arm64 "${MISE[@]}" go build -tags "production,purego,nofakecgo" -trimpath -ldflags "$ldflags" \
     -o dist/tachograph-darwin-arm64 ./cmd/tachograph
-GOOS=windows GOARCH=amd64 "${MISE[@]}" go build -trimpath -ldflags "$ldflags" \
+GOOS=windows GOARCH=amd64 "${MISE[@]}" go build -tags "production,purego,nofakecgo" -trimpath -ldflags "$ldflags" \
     -o dist/tachograph-windows-amd64.exe ./cmd/tachograph
 
 if [ "$(uname -m)" = "x86_64" ]; then

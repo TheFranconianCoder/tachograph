@@ -3,6 +3,7 @@ package diffview
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -24,8 +25,10 @@ func runGit(ctx context.Context, dir string, args ...string) (string, error) {
 		if message == "" {
 			message = strings.TrimSpace(stdout)
 		}
+
 		return strings.TrimSpace(stdout), fmt.Errorf("git %s: %w (%s)", strings.Join(args, " "), err, message)
 	}
+
 	return strings.TrimSpace(stdout), nil
 }
 
@@ -37,8 +40,10 @@ func runGitEnv(ctx context.Context, dir string, env []string, args ...string) (s
 		if message == "" {
 			message = strings.TrimSpace(stdout)
 		}
+
 		return strings.TrimSpace(stdout), fmt.Errorf("git %s: %w (%s)", strings.Join(args, " "), err, message)
 	}
+
 	return strings.TrimSpace(stdout), nil
 }
 
@@ -52,9 +57,11 @@ func runGitRaw(ctx context.Context, dir string, env []string, args ...string) (s
 	if err != nil {
 		// `git diff --no-index` exits 1 when the files differ. That is the
 		// normal case for an untracked preview, not a failure.
-		if exit, ok := err.(*exec.ExitError); ok && exit.ExitCode() == 1 {
+		exit := &exec.ExitError{}
+		if errors.As(err, &exit) {
 			return stdout.String(), stderr.String(), nil
 		}
 	}
+
 	return stdout.String(), stderr.String(), err
 }

@@ -57,6 +57,7 @@ func Candidates(status Status) []Candidate {
 			})
 		}
 	}
+
 	return candidates
 }
 
@@ -74,6 +75,7 @@ func (c Candidate) Label() string {
 	if state := c.RecorderState(); state != "" {
 		parts = append(parts, state)
 	}
+
 	return strings.Join(parts, "  ")
 }
 
@@ -83,6 +85,7 @@ func (c Candidate) RecorderState() string {
 	if c.Watcher != "" {
 		return c.Watcher
 	}
+
 	return c.State
 }
 
@@ -109,6 +112,7 @@ func Current(candidates []Candidate, dir string) (Candidate, bool) {
 	if best < 0 {
 		return Candidate{}, false
 	}
+
 	return candidates[best], true
 }
 
@@ -122,6 +126,7 @@ func Related(candidates []Candidate, current Candidate) []Candidate {
 			related = append(related, candidate)
 		}
 	}
+
 	return related
 }
 
@@ -136,6 +141,7 @@ func Children(candidates []Candidate, current Candidate) []Candidate {
 		}
 		children = append(children, candidate)
 	}
+
 	return children
 }
 
@@ -143,6 +149,7 @@ func sameProject(left, right Candidate) bool {
 	if left.CommonDir != "" && right.CommonDir != "" {
 		return pathEqual(left.CommonDir, right.CommonDir)
 	}
+
 	return left.Project != "" && left.Project == right.Project
 }
 
@@ -153,6 +160,7 @@ func resolvePath(path string) string {
 	if resolved, err := filepath.EvalSymlinks(clean); err == nil {
 		return filepath.Clean(resolved)
 	}
+
 	return clean
 }
 
@@ -177,6 +185,7 @@ func Match(candidates []Candidate, query string) []Candidate {
 	if matches := matchBranch(candidates, query); len(matches) > 0 {
 		return matches
 	}
+
 	return matchSubstring(candidates, query)
 }
 
@@ -221,6 +230,7 @@ func matchPath(candidates []Candidate, query string) []Candidate {
 	if best >= 0 {
 		return []Candidate{candidates[best]}
 	}
+
 	return nil
 }
 
@@ -233,6 +243,7 @@ func pathIsExplicit(query string) bool {
 	if filepath.IsAbs(query) {
 		return true
 	}
+
 	return strings.HasPrefix(query, "."+string(filepath.Separator)) ||
 		strings.HasPrefix(query, ".."+string(filepath.Separator)) ||
 		strings.HasPrefix(query, "~/") ||
@@ -243,6 +254,7 @@ func looksLikePath(query string) bool {
 	if query == "." || query == ".." || query == "~" {
 		return true
 	}
+
 	return filepath.IsAbs(query) ||
 		strings.HasPrefix(query, "."+string(filepath.Separator)) ||
 		strings.HasPrefix(query, ".."+string(filepath.Separator)) ||
@@ -267,6 +279,7 @@ func matchProjectWorktree(candidates []Candidate, query string) []Candidate {
 			matches = append(matches, candidate)
 		}
 	}
+
 	return matches
 }
 
@@ -278,6 +291,7 @@ func matchWorktree(candidates []Candidate, query string) []Candidate {
 			matches = append(matches, candidate)
 		}
 	}
+
 	return matches
 }
 
@@ -289,6 +303,7 @@ func matchBranch(candidates []Candidate, query string) []Candidate {
 			matches = append(matches, candidate)
 		}
 	}
+
 	return matches
 }
 
@@ -308,6 +323,7 @@ func matchSubstring(candidates []Candidate, query string) []Candidate {
 			matches = append(matches, candidate)
 		}
 	}
+
 	return matches
 }
 
@@ -322,6 +338,7 @@ func expandHome(path string) string {
 	if path == "~" {
 		return home
 	}
+
 	return filepath.Join(home, path[2:])
 }
 
@@ -334,6 +351,7 @@ func pathEqual(left, right string) bool {
 	if runtime.GOOS == "windows" {
 		return strings.EqualFold(left, right)
 	}
+
 	return left == right
 }
 
@@ -350,5 +368,6 @@ func pathWithin(base, target string) bool {
 	if runtime.GOOS == "windows" {
 		return strings.HasPrefix(strings.ToLower(target), strings.ToLower(prefix))
 	}
+
 	return strings.HasPrefix(target, prefix)
 }

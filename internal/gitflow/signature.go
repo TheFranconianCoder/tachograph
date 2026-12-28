@@ -33,6 +33,7 @@ func normalizeSignature(status, signer string) (string, string) {
 	if status == "" || status == "N" {
 		return "", ""
 	}
+
 	return status, signer
 }
 
@@ -78,6 +79,7 @@ func (e *Engine) detectSignedCommits(ctx context.Context, dir string, hashes []s
 	if err != nil {
 		return nil
 	}
+
 	return signed
 }
 
@@ -114,6 +116,7 @@ func parseSignedObjects(data []byte) (map[string]bool, error) {
 			signed[fields[0]] = true
 		}
 	}
+
 	return signed, nil
 }
 
@@ -128,5 +131,6 @@ func commitHasSignature(content []byte) bool {
 			return true
 		}
 	}
+
 	return false
 }

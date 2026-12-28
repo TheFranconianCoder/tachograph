@@ -25,6 +25,7 @@ func (i item) Title() string       { return i.candidate.Label() }
 func (i item) Description() string { return "" }
 func (i item) FilterValue() string {
 	c := i.candidate
+
 	return strings.Join([]string{c.Project, c.Worktree, c.Branch, c.Path, c.RecorderState()}, " ")
 }
 
@@ -57,6 +58,7 @@ func newPicker(candidates []shell.Candidate, filter string) pickerModel {
 	if filter != "" {
 		model.SetFilterText(filter)
 	}
+
 	return pickerModel{list: model}
 }
 
@@ -81,6 +83,7 @@ func Pick(candidates []shell.Candidate, filter string) (shell.Candidate, bool, e
 	if !ok {
 		return shell.Candidate{}, false, fmt.Errorf("no worktree selected")
 	}
+
 	return selected.candidate, true, nil
 }
 
@@ -100,6 +103,7 @@ func (m pickerModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		case "enter":
 			m.chosen = true
+
 			return m, tea.Quit
 		}
 	case tea.WindowSizeMsg:
@@ -109,6 +113,7 @@ func (m pickerModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	var command tea.Cmd
 	m.list, command = m.list.Update(msg)
+
 	return m, command
 }
 

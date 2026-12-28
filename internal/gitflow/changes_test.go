@@ -331,16 +331,18 @@ func changeByPath(t *testing.T, changes []ChangeFile, path string) ChangeFile {
 		}
 	}
 	t.Fatalf("change %q not found in %+v", path, changes)
+
 	return ChangeFile{}
 }
 
 func gitExpectFailure(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	command := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	command := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...)
 	command.Env = append(os.Environ(), testutil.GitEnv()...)
 	output, err := command.CombinedOutput()
 	if err == nil {
 		t.Fatalf("git %s succeeded, want a failure", strings.Join(args, " "))
 	}
+
 	return string(output)
 }

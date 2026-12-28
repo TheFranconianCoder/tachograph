@@ -175,5 +175,6 @@ func mergeRepo(t *testing.T) string {
 	git(t, repo, "add", "-A")
 	git(t, repo, "commit", "-m", "feature work")
 	git(t, repo, "checkout", "main")
+
 	return repo
 }

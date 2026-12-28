@@ -2,33 +2,65 @@
 
 version: "3"
 
-# CGO-free end to end: no WebView, no native window toolkit beyond the tray.
+# CGO-free Wails3 desktop app on the lazy purego backend.
 env:
   CGO_ENABLED: "0"
+  WAILS_PUREGO: "1"
 
 tasks:
+  generate:bindings:
+    desc: Generate Wails TypeScript bindings into web/bindings
+    cmds:
+      - wails3 generate bindings -ts -i -clean=true -d web/bindings -f '-tags=production,purego,nofakecgo' ./cmd/tachograph
+
   build:
-    desc: Build the static binary with the UI embedded
+    desc: Build the Wails3 desktop binary with the UI embedded
     deps: [web:build]
-    cmd: go build -o dist/tachograph ./cmd/tachograph
+    cmds:
+      - go build -tags "production,purego,nofakecgo" -trimpath -buildvcs=false -ldflags="-w -s -X github.com/TheFranconianCoder/tachograph/internal/version.Version=2.0.0" -o dist/tachograph ./cmd/tachograph
+
+  build:dev:
+    desc: Build the development Wails binary for wails3 dev
+    deps: [generate:bindings]
+    cmds:
+      - mkdir -p internal/web/dist
+      - test -f internal/web/dist/index.html || printf '<!doctype html><html><body></body></html>' > internal/web/dist/index.html
+      - go build -tags "purego,nofakecgo" -buildvcs=false -gcflags=all="-l" -ldflags="-X github.com/TheFranconianCoder/tachograph/internal/version.Version=2.0.0" -o dist/tachograph ./cmd/tachograph
+
+  common:dev:frontend:
+    desc: Run the Vite frontend for wails3 dev
+    dir: web
+    env:
+      CI: 'true'
+    cmds:
+      - pnpm install
+      - pnpm dev --port ${WAILS_VITE_PORT:-9245} --strictPort
+
+  dev:
+    desc: Run the Wails3 desktop app in development mode on a free Vite port
+    vars:
+      DEV_PORT:
+        sh: node web/scripts/free-port.mjs
+    cmds:
+      - wails3 dev --port {{.DEV_PORT}}
 
   run:
-    desc: Run the desktop app (tray + local service)
+    desc: Run the Wails3 desktop app
     deps: [web:build]
-    cmd: go run ./cmd/tachograph app
+    cmd: go run -tags "production,purego,nofakecgo" ./cmd/tachograph app --foreground
 
   run:debug:
     desc: Run the desktop app with writing git commands logged
     deps: [web:build]
-    cmd: go run ./cmd/tachograph app --debug
+    cmd: go run -tags "production,purego,nofakecgo" ./cmd/tachograph app --debug --foreground
 
   run:headless:
-    desc: Run the service without a tray (development, CI, headless hosts)
+    desc: Run the service without the desktop window (development, CI, headless hosts)
     deps: [web:build]
-    cmd: go run ./cmd/tachograph app --headless --no-open
+    cmd: go run -tags "production,purego,nofakecgo" ./cmd/tachograph app --headless --no-open
 
   web:install:
-    desc: Install the PWA toolchain (pnpm)
+    desc: Install the desktop frontend toolchain (pnpm)
     dir: web
     cmd: pnpm install --frozen-lockfile
 
@@ -41,19 +73,17 @@ tasks:
       - web/scripts/render-icons.mjs
     generates:
       - web/public/icon.svg
-      - web/public/icon-192.png
-      - web/public/icon-512.png
-      - web/public/icon-maskable-192.png
-      - web/public/icon-maskable-512.png
-      - web/public/apple-touch-icon.png
       - internal/app/icon.png
       - internal/app/icon-idle.png
       - internal/app/icon-polling.png
       - internal/app/icon-watching.png
 
   web:build:
-    desc: Build the PWA into internal/web/dist (embedded by go:embed)
+    desc: Generate Wails bindings and build the frontend into internal/web/dist
+    deps: [generate:bindings]
     dir: web
+    env:
+      CI: 'true'
     cmds:
       - pnpm install --frozen-lockfile
       - node scripts/render-icons.mjs
@@ -65,60 +95,96 @@ tasks:
       - web/src/**/*
       - web/index.html
       - web/vite.config.ts
+      - web/svelte.config.js
       - web/tsconfig.json
       - web/package.json
       - web/pnpm-lock.yaml
       - web/icons/pictogram.svg
       - web/scripts/render-icons.mjs
-      - web/public/manifest.webmanifest
       - web/public/fonts/**/*
     generates:
       - internal/web/dist/index.html
       - web/public/icon.svg
-      - web/public/icon-192.png
-      - web/public/icon-512.png
-      - web/public/icon-maskable-192.png
-      - web/public/icon-maskable-512.png
-      - web/public/apple-touch-icon.png
       - internal/app/icon.png
       - internal/app/icon-idle.png
       - internal/app/icon-polling.png
       - internal/app/icon-watching.png
 
   web:dev:
-    desc: Run the PWA's Vite dev server (proxies /api to the running app)
+    desc: Run the Vite dev server used by wails3 dev
     dir: web
     cmd: pnpm run dev
 
   web:lint:
-    desc: Lint the PWA independently of the build (fails on warnings)
+    desc: Lint the desktop frontend independently of the build (fails on warnings)
     dir: web
+    env:
+      CI: 'true'
     cmd: pnpm run lint
 
   web:check:
-    desc: Type-check and lint the PWA
+    desc: Type-check and lint the desktop frontend
     dir: web
+    env:
+      CI: 'true'
     cmd: pnpm run check
 
+  format:go:
+    desc: Format Go code with gofumpt
+    cmd: gofumpt -w .
+
   format:
-    desc: Format Go code
-    cmd: gofmt -w .
+    desc: Format Go code with gofumpt
+    cmds:
+      - task: format:go
 
   format:check:
-    desc: Fail when a Go file is not gofmt-clean
+    desc: Fail when a Go file is not gofumpt-clean
     cmds:
-      - test -z "$(gofmt -l .)" || { gofmt -l .; echo "run task format"; exit 1; }
+      - test -z "$(gofumpt -l .)" || { gofumpt -l .; echo "run task format:go"; exit 1; }
+
+  lint:go:
+    desc: Run golangci-lint
+    cmd: golangci-lint run
+
+  lint:
+    desc: Run golangci-lint
+    cmds:
+      - task: lint:go
+
+  lint-fix:go:
+    desc: Tidy and update Go modules and auto-fix Go lint issues
+    cmds:
+      - go mod tidy
+      - go get -u ./...
+      - golangci-lint run --fix
+
+  lint:go:fix:
+    desc: Auto-fix Go lint issues (alias for lint-fix:go)
+    cmds:
+      - task: lint-fix:go
+
+  modernize:
+    desc: Update Go code to use newer APIs
+    cmd: go fix -tags "production,purego,nofakecgo" ./...
+
+  test:go:
+    desc: Run the Go tests with the Wails purego build tags
+    cmd: go test -tags "production,purego,nofakecgo" ./...
 
   test:
     desc: Run the Go tests
-    cmd: go test ./...
+    cmds:
+      - task: test:go
 
   check:
-    desc: Run the full quality gate (format, vet, tests, web check)
+    desc: Run the full quality gate (format, lint, vet, tests, web check)
+    deps: [generate:bindings]
     cmds:
       - task: format:check
-      - go vet ./...
-      - task: test
+      - task: lint:go
+      - go vet -tags "production,purego,nofakecgo" ./...
+      - task: test:go
       - task: web:check
 
   audit:

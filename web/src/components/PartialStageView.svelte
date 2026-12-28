@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Alert, Button, Chip, IconButton } from 'tool-roll';
+    import { Alert, Button, Checkbox, Chip, IconButton } from 'tool-roll';
     import {
         applyFilePatch,
         fetchFilePatch,
@@ -214,31 +214,40 @@
             <div class="hunk-scroll tr-selectable">
                 {#each patch.hunks as hunk (hunk.index)}
                     <section class={["hunk", (hunkSelected(hunk)) && "has-selection"]}>
-                        <label class="hunk-head">
-                            <input
-                                type="checkbox"
-                                checked={hunkSelected(hunk)}
-                                disabled={busy}
+                        <div class="hunk-head">
+                            <span
+                                class="hunk-toggle"
                                 onchange={event =>
-                                    toggleHunk(hunk, event.currentTarget.checked)}
-                            />
-                            <span class="mono hunk-title">{hunk.header}</span>
-                            {#if hunkPartial(hunk)}
-                                <Chip>partial</Chip>
-                            {/if}
-                        </label>
+                                    toggleHunk(
+                                        hunk,
+                                        (event.target as HTMLInputElement).checked
+                                    )}
+                            >
+                                <Checkbox checked={hunkSelected(hunk)} disabled={busy}>
+                                    <span class="hunk-choice">
+                                        <span class="mono hunk-title">{hunk.header}</span>
+                                        {#if hunkPartial(hunk)}
+                                            <Chip>partial</Chip>
+                                        {/if}
+                                    </span>
+                                </Checkbox>
+                            </span>
+                        </div>
                         <div class="hunk-lines">
                             {#each hunk.lines as line (line.index)}
                                 {#if line.kind === 'add' || line.kind === 'del'}
-                                    <label
+                                    <div
                                         class={[`patch-line patch-line--${line.kind}`, (isSelected(hunk, line.index)) && "selected", (busy) && "busy"]}
                                     >
-                                        <input
-                                            type="checkbox"
-                                            checked={isSelected(hunk, line.index)}
-                                            disabled={busy}
+                                        <span
+                                            class="line-check"
                                             onchange={() => toggleLine(hunk, line.index)}
-                                        />
+                                        >
+                                            <Checkbox
+                                                checked={isSelected(hunk, line.index)}
+                                                disabled={busy}
+                                            />
+                                        </span>
                                         <span class="line-number mono">
                                             {line.oldLine ?? ''}
                                         </span>
@@ -247,7 +256,7 @@
                                         </span>
                                         <span class="line-sign">{line.kind === 'add' ? '+' : '-'}</span>
                                         <span class="line-text mono">{line.text || ' '}</span>
-                                    </label>
+                                    </div>
                                 {:else if line.kind === 'context'}
                                     <div class="patch-line patch-line--context">
                                         <span class="line-check"></span>
@@ -373,7 +382,31 @@
         padding: 5px 9px;
         border-bottom: 1px solid var(--tr-line);
         background: var(--tr-bg-elevated);
-        cursor: pointer;
+    }
+
+    .hunk-toggle {
+        display: flex;
+        flex: 1;
+        min-width: 0;
+    }
+
+    .hunk-toggle :global(.tr-checkbox) {
+        flex: 1;
+        align-items: center;
+        min-width: 0;
+    }
+
+    .hunk-toggle :global(.tr-checkbox__text) {
+        flex: 1;
+        min-width: 0;
+        line-height: 1;
+    }
+
+    .hunk-choice {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        min-width: 0;
     }
 
     .hunk-title {
@@ -412,15 +445,6 @@
         font-style: italic;
     }
 
-    .hunk-head input[type='checkbox'],
-    .patch-line input[type='checkbox'] {
-        accent-color: var(--tr-accent);
-    }
-
-    .patch-line input[type='checkbox'] {
-        margin: 3px 0 0 5px;
-    }
-
     .patch-line--add {
         background: color-mix(in srgb, var(--tr-success) 7%, transparent);
         color: var(--tr-success);
@@ -435,16 +459,15 @@
         background: var(--tr-accent-soft);
     }
 
-    .patch-line.busy {
+    .patch-line.busy :global(.tr-checkbox) {
         cursor: default;
     }
 
-    label.patch-line {
-        cursor: pointer;
-    }
-
     .line-check {
+        display: flex;
         width: 22px;
+        justify-content: center;
+        padding-top: 3px;
     }
 
     .line-number {

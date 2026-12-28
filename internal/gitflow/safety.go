@@ -45,5 +45,6 @@ func (e *Engine) Safety(ctx context.Context, worktreePath string) (Safety, error
 		safety.StagedBinary = append(safety.StagedBinary, fields[2])
 	}
 	sort.Strings(safety.StagedBinary)
+
 	return safety, nil
 }

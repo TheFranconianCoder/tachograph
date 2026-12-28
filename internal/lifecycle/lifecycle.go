@@ -92,6 +92,7 @@ func Apply(ctx context.Context, recorder *history.Recorder, opts Options) (Resul
 			return result, err
 		}
 	}
+
 	return result, nil
 }
 
@@ -115,8 +116,10 @@ func applyCopy(recorder *history.Recorder, action CopyAction, log *slog.Logger) 
 	if len(matches) == 0 {
 		if action.Optional {
 			log.Debug("optional lifecycle copy skipped", "path", pattern)
+
 			return nil, nil
 		}
+
 		return nil, fmt.Errorf("lifecycle copy %q: no source matched", pattern)
 	}
 
@@ -128,6 +131,7 @@ func applyCopy(recorder *history.Recorder, action CopyAction, log *slog.Logger) 
 		}
 		if info.IsDir() {
 			log.Debug("lifecycle copy skipped directory", "path", source)
+
 			continue
 		}
 
@@ -140,6 +144,7 @@ func applyCopy(recorder *history.Recorder, action CopyAction, log *slog.Logger) 
 
 		if _, err := os.Stat(target); err == nil && !action.Overwrite {
 			log.Debug("lifecycle copy skipped, target exists", "path", relative)
+
 			continue
 		} else if err != nil && !os.IsNotExist(err) {
 			return copied, fmt.Errorf("lifecycle copy %q: target %s: %w", relative, target, err)
@@ -163,6 +168,7 @@ func applyCopy(recorder *history.Recorder, action CopyAction, log *slog.Logger) 
 		log.Info("lifecycle copied file", "path", relative, "from", source)
 		copied = append(copied, relative)
 	}
+
 	return copied, nil
 }
 
@@ -185,8 +191,10 @@ func CopyOnly(recorder *history.Recorder, actions []Action, log *slog.Logger) (R
 			}
 			result.Copied = append(result.Copied, copied...)
 		}
+
 		return nil
 	})
+
 	return result, err
 }
 
@@ -198,8 +206,10 @@ func applyRun(ctx context.Context, recorder *history.Recorder, action RunAction,
 		if _, err := os.Stat(filepath.Join(recorder.Worktree.Path, action.OnlyIf)); err != nil {
 			if os.IsNotExist(err) {
 				log.Debug("lifecycle run skipped, condition missing", "only_if", action.OnlyIf)
+
 				return false, nil
 			}
+
 			return false, fmt.Errorf("lifecycle run: check %s: %w", action.OnlyIf, err)
 		}
 	}
@@ -227,9 +237,11 @@ func applyRun(ctx context.Context, recorder *history.Recorder, action RunAction,
 		if runCtx.Err() == context.DeadlineExceeded {
 			return false, fmt.Errorf("lifecycle run %q timed out after %s", action.Command, timeout)
 		}
+
 		return false, fmt.Errorf("lifecycle run %q: %w: %s", action.Command, err, strings.TrimSpace(string(output)))
 	}
 	log.Info("lifecycle ran command", "command", action.Command, "output_bytes", len(output))
+
 	return true, nil
 }
 
@@ -263,5 +275,6 @@ func cleanRelativePattern(path string) (string, error) {
 	if _, err := filepath.Match(clean, "x"); err != nil {
 		return "", fmt.Errorf("lifecycle copy path %q is not a valid pattern: %w", path, err)
 	}
+
 	return clean, nil
 }

@@ -69,7 +69,7 @@ var ErrDetachedHead = errors.New("HEAD is detached")
 
 // ErrOperationPending means a merge, squash, rebase or cherry-pick is in
 // progress and must be finished or aborted outside Tachograph.
-var ErrOperationPending = errors.New("Git operation in progress")
+var ErrOperationPending = errors.New("git operation in progress")
 
 // ErrConflicts means the index has unmerged entries. Tachograph does not
 // resolve conflicts.
@@ -147,7 +147,7 @@ var ErrPushRejected = errors.New("push was rejected as non-fast-forward")
 var ErrPushHookRejected = errors.New("push rejected by a Git hook")
 
 // ErrAuthRequired means Git could not authenticate without a terminal prompt.
-var ErrAuthRequired = errors.New("Git authentication is required")
+var ErrAuthRequired = errors.New("git authentication is required")
 
 // ErrNotCancellable means the operation already started a write.
 var ErrNotCancellable = errors.New("operation cannot be cancelled")
@@ -187,6 +187,7 @@ func NewEngine(opts Options) *Engine {
 	if outputLimit <= 0 {
 		outputLimit = 64 * 1024
 	}
+
 	return &Engine{
 		renderer:    diffview.Renderer{Tool: opts.Diff, TabWidth: opts.TabWidth},
 		timeout:     timeout,
@@ -204,6 +205,7 @@ func ProjectID(commonDir string) string {
 		return ""
 	}
 	sum := sha1.Sum([]byte(cleaned))
+
 	return hex.EncodeToString(sum[:])[:12]
 }
 
@@ -212,6 +214,7 @@ func (e *Engine) context(ctx context.Context) (context.Context, context.CancelFu
 	if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) <= e.timeout {
 		return context.WithCancel(ctx)
 	}
+
 	return context.WithTimeout(ctx, e.timeout)
 }
 
@@ -252,6 +255,7 @@ func (e *Engine) runMerged(ctx context.Context, dir string, args ...string) (str
 	if err != nil {
 		return output, fmt.Errorf("git %s: %w", strings.Join(args, " "), err)
 	}
+
 	return output, nil
 }
 
@@ -267,6 +271,7 @@ func (e *Engine) runStatus(ctx context.Context, dir string, args ...string) (str
 	if errors.As(err, &exit) {
 		return strings.TrimSpace(stdout), exit.ExitCode(), nil
 	}
+
 	return strings.TrimSpace(stdout), -1, fmt.Errorf("git %s: %w (%s)", strings.Join(args, " "), err, strings.TrimSpace(stderr))
 }
 
@@ -281,8 +286,10 @@ func (e *Engine) run(ctx context.Context, dir string, args ...string) (string, e
 		if message == "" {
 			message = strings.TrimSpace(stdout)
 		}
+
 		return strings.TrimSpace(stdout), fmt.Errorf("git %s: %w (%s)", strings.Join(args, " "), err, message)
 	}
+
 	return strings.TrimSpace(stdout), nil
 }
 
@@ -303,6 +310,7 @@ func (e *Engine) rawInput(ctx context.Context, dir, input string, args ...string
 	command.Stdout = &stdout
 	command.Stderr = &stderr
 	err := command.Run()
+
 	return stdout.String(), stderr.String(), err
 }
 
@@ -317,8 +325,10 @@ func (e *Engine) runInput(ctx context.Context, dir, input string, args ...string
 		if message == "" {
 			message = strings.TrimSpace(stdout)
 		}
+
 		return strings.TrimSpace(stdout), fmt.Errorf("git %s: %w (%s)", strings.Join(args, " "), err, message)
 	}
+
 	return strings.TrimSpace(stdout), nil
 }
 
@@ -374,6 +384,7 @@ func parseNUL(line string, count int) []string {
 	if len(parts) != count {
 		return nil
 	}
+
 	return parts
 }
 
@@ -382,5 +393,6 @@ func parseInt(value string) int {
 	if err != nil {
 		return 0
 	}
+
 	return number
 }

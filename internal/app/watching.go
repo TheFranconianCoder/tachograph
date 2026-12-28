@@ -62,10 +62,13 @@ func (a *App) recordRecorderEvent(event recorder.Event) {
 	if existing, ok := a.activity[event.Path]; ok {
 		at := existing.at
 		if at.IsZero() {
-			at, _ = time.Parse(time.RFC3339, existing.Time)
+			if parsed, err := time.Parse(time.RFC3339, existing.Time); err == nil {
+				at = parsed
+			}
 		}
 		if !at.IsZero() && !event.Time.After(at) {
 			a.activityMu.Unlock()
+
 			return
 		}
 	}
@@ -78,6 +81,7 @@ func (a *App) recordRecorderEvent(event recorder.Event) {
 
 	if event.Kind != "snapshot" {
 		a.notifyStatus()
+
 		return
 	}
 	a.markActive(event.Path, event.Time)
@@ -214,6 +218,7 @@ func (a *App) groupActiveLocked(group *watchGroup, now time.Time) bool {
 	if now.Before(group.graceUntil) {
 		return true
 	}
+
 	return a.recentlyActiveLocked(group.paths, now)
 }
 
@@ -226,6 +231,7 @@ func (a *App) recentlyActiveLocked(paths []string, now time.Time) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -247,6 +253,7 @@ func (a *App) wakeWatcher(path string) {
 				paths = append([]string(nil), group.paths...)
 				wasHibernated = group.hibernated
 				group.hibernated = false
+
 				break
 			}
 		}
@@ -301,6 +308,7 @@ func (a *App) projectWorktreePaths(path string) ([]string, bool) {
 			return paths, true
 		}
 	}
+
 	return nil, false
 }
 
@@ -435,6 +443,7 @@ func activityStatePath() string {
 	if err != nil {
 		return ""
 	}
+
 	return filepath.Join(home, ".local", "state", "tachograph", "activity.json")
 }
 
@@ -452,6 +461,7 @@ func loadActivityState(log *slog.Logger) (map[string]time.Time, []activityEntry)
 		if !os.IsNotExist(err) && log != nil {
 			log.Warn("could not read activity state", "path", path, "err", err)
 		}
+
 		return state, activity
 	}
 
@@ -460,6 +470,7 @@ func loadActivityState(log *slog.Logger) (map[string]time.Time, []activityEntry)
 		if log != nil {
 			log.Warn("could not parse activity state", "path", path, "err", err)
 		}
+
 		return state, activity
 	}
 
@@ -501,6 +512,7 @@ func loadActivityState(log *slog.Logger) (map[string]time.Time, []activityEntry)
 	if len(activity) > maxActivity {
 		activity = activity[:maxActivity]
 	}
+
 	return state, activity
 }
 
@@ -513,6 +525,7 @@ func activityMap(entries []activityEntry) map[string]activityEntry {
 			activity[entry.Path] = entry
 		}
 	}
+
 	return activity
 }
 
@@ -521,6 +534,7 @@ func (a *App) saveActivityState() {
 	a.watchMu.Lock()
 	if !a.stateDirty || a.statePath == "" {
 		a.watchMu.Unlock()
+
 		return
 	}
 	cutoff := time.Now().Add(-activityMaxAge)
@@ -558,19 +572,23 @@ func (a *App) saveActivityState() {
 	data, err := json.MarshalIndent(stored, "", "  ")
 	if err != nil {
 		a.log.Warn("could not encode activity state", "err", err)
+
 		return
 	}
 	if err := os.MkdirAll(filepath.Dir(a.statePath), 0o755); err != nil {
 		a.log.Warn("could not create state dir", "err", err)
+
 		return
 	}
 	tmp := a.statePath + ".tmp"
 	if err := os.WriteFile(tmp, data, 0o644); err != nil {
 		a.log.Warn("could not write activity state", "path", tmp, "err", err)
+
 		return
 	}
 	if err := os.Rename(tmp, a.statePath); err != nil {
 		a.log.Warn("could not replace activity state", "path", a.statePath, "err", err)
+		//nolint:errcheck // best-effort cleanup of the temp file
 		_ = os.Remove(tmp)
 	}
 }

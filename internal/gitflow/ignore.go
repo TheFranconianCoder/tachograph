@@ -36,6 +36,7 @@ func (e *Engine) IgnorePreview(ctx context.Context, worktreePath, file string) (
 	if err := e.requireUntracked(ctx, dir, cleaned); err != nil {
 		return IgnorePreview{}, err
 	}
+
 	return IgnorePreview{File: cleaned, Patterns: ignoreOptions(cleaned)}, nil
 }
 
@@ -65,6 +66,7 @@ func (e *Engine) Ignore(ctx context.Context, worktreePath, file, pattern string)
 	for _, option := range ignoreOptions(cleaned) {
 		if option.Pattern == pattern {
 			valid = true
+
 			break
 		}
 	}
@@ -103,6 +105,7 @@ func (e *Engine) Ignore(ctx context.Context, worktreePath, file, pattern string)
 	if err := os.WriteFile(gitignorePath, []byte(content), mode); err != nil {
 		return Result{}, fmt.Errorf("write .gitignore: %w", err)
 	}
+
 	return Result{
 		State:  "succeeded",
 		Output: fmt.Sprintf("ignored %s with %s", cleaned, pattern),
@@ -121,8 +124,10 @@ func (e *Engine) requireUntracked(ctx context.Context, dir, file string) error {
 		if !change.Untracked {
 			return fmt.Errorf("%w: %s is tracked", ErrNotIgnorable, file)
 		}
+
 		return nil
 	}
+
 	return fmt.Errorf("%w: %s is not an untracked change", ErrNotIgnorable, file)
 }
 
@@ -157,5 +162,6 @@ func ignoreOptions(file string) []IgnoreOption {
 	if dir != "" {
 		add(path.Base(dir)+"/", "Directory name anywhere", "Matches any directory with this name.")
 	}
+
 	return options
 }

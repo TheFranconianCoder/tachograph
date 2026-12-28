@@ -153,6 +153,7 @@ exec sleep 30
 	waitFor(t, 2*time.Second, func() bool {
 		mu.Lock()
 		defer mu.Unlock()
+
 		return len(seen) == 2
 	})
 	mu.Lock()
@@ -262,6 +263,7 @@ func TestManagerWithRealWatchexec(t *testing.T) {
 			if path != worktree {
 				t.Fatalf("change path = %q, want %q", path, worktree)
 			}
+
 			return
 		case <-time.After(250 * time.Millisecond):
 			if time.Now().After(deadline) {
@@ -280,6 +282,7 @@ func writeScript(t *testing.T, content string) string {
 	if err := os.WriteFile(path, []byte(content), 0o755); err != nil {
 		t.Fatal(err)
 	}
+
 	return path
 }
 

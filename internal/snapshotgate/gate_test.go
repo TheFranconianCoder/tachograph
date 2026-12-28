@@ -18,6 +18,7 @@ func TestWriteExcludesRead(t *testing.T) {
 		_ = gate.Write("/worktree", func() error {
 			close(started)
 			<-release
+
 			return nil
 		})
 	}()
@@ -27,6 +28,7 @@ func TestWriteExcludesRead(t *testing.T) {
 	go func() {
 		_ = gate.Read("/worktree", func() error {
 			close(read)
+
 			return nil
 		})
 	}()
@@ -54,6 +56,7 @@ func TestDifferentPathsDoNotBlock(t *testing.T) {
 		_ = gate.Write("/one", func() error {
 			close(started)
 			<-release
+
 			return nil
 		})
 	}()

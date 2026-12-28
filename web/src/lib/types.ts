@@ -106,7 +106,7 @@ export interface Status {
 
 export type ConnectionState = 'connecting' | 'live' | 'reconnecting' | 'offline';
 
-/** One SSE frame; the server currently sends only full `status` snapshots. */
+/** One status frame; the service currently sends only full `status` snapshots. */
 export interface ServerFrame {
     type: string;
     at?: string;

@@ -19,6 +19,7 @@ func TestManagerSerializesProjects(t *testing.T) {
 	first, err := manager.Submit("project-a", "stage", "/worktree", "", true, func(context.Context) (Result, error) {
 		close(started)
 		<-release
+
 		return Result{State: "succeeded", Output: "staged 2 files"}, nil
 	})
 	if err != nil {
@@ -84,6 +85,7 @@ func TestManagerCancel(t *testing.T) {
 	fetch, err := manager.Submit("p", "fetch", "/w", "", false, func(ctx context.Context) (Result, error) {
 		close(started)
 		<-ctx.Done()
+
 		return Result{}, ctx.Err()
 	})
 	if err != nil {
@@ -102,6 +104,7 @@ func TestManagerCancel(t *testing.T) {
 	pull, err := manager.Submit("p", "pull", "/w", "", false, func(ctx context.Context) (Result, error) {
 		close(pullStarted)
 		<-release
+
 		return Result{}, nil
 	})
 	if err != nil {
@@ -130,6 +133,7 @@ func TestManagerHoldsWriteGateForMutatingOperations(t *testing.T) {
 	operation, err := manager.Submit("p", "pull", "/worktree", "", true, func(context.Context) (Result, error) {
 		close(started)
 		<-release
+
 		return Result{State: "succeeded"}, nil
 	})
 	if err != nil {
@@ -141,6 +145,7 @@ func TestManagerHoldsWriteGateForMutatingOperations(t *testing.T) {
 	go func() {
 		_ = gate.Read("/worktree", func() error {
 			close(readFinished)
+
 			return nil
 		})
 	}()
@@ -239,6 +244,7 @@ func TestManagerCloseCancels(t *testing.T) {
 	operation, err := manager.Submit("p", "stage", "/w", "", true, func(ctx context.Context) (Result, error) {
 		close(started)
 		<-ctx.Done()
+
 		return Result{}, ctx.Err()
 	})
 	if err != nil {
@@ -273,5 +279,6 @@ func waitOperation(t *testing.T, manager *Manager, id string) Operation {
 		time.Sleep(5 * time.Millisecond)
 	}
 	t.Fatalf("operation %s did not finish", id)
+
 	return Operation{}
 }

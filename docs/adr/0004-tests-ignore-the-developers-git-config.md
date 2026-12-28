@@ -6,7 +6,7 @@
 
 ## Context
 
-The pre-push hook runs `task check`, which runs `go test ./...`. Several tests build Git
+The pre-push hook runs `task check`, which runs `task test:go` (`go test` with the Wails tags). Several tests build Git
 repositories in temporary directories and create commits, branches and tags. Their helpers started
 `git` with the inherited environment, only adding `LC_ALL=C` and `GIT_TERMINAL_PROMPT=0`.
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { Checkbox, Chip, Tooltip, type ChipTone } from 'tool-roll';
     import { relativeTime } from '../lib/format';
     import { signatureInfo } from '../lib/signature';
     import { tooltipAttachment } from '../lib/tooltip.svelte';
@@ -119,12 +120,12 @@
         return edges;
     }
 
-    function refClass(ref: string): string {
-        if (tagSet.has(ref)) return 'ref ref--tag';
-        if (localSet.has(ref)) return 'ref ref--local';
-        if (ref === 'HEAD') return 'ref ref--head';
-        if (ref.includes('/')) return 'ref ref--remote';
-        return 'ref ref--local';
+    function refTone(ref: string): ChipTone {
+        if (tagSet.has(ref)) return 'warning';
+        if (ref === 'HEAD') return 'success';
+        if (ref.includes('/')) return 'info';
+        if (localSet.has(ref)) return 'accent';
+        return 'accent';
     }
 
     function branchRef(ref: string): boolean {
@@ -181,10 +182,8 @@
                 onkeydown={(event) => rowKeydown(event, commit.hash)}
             >
                 {#if selecting}
-                    <span class={["pick", (selectedSet.has(commit.hash)) && "checked"]} aria-hidden="true">
-                        {#if selectedSet.has(commit.hash)}
-                            <Icon name="check" size={10} />
-                        {/if}
+                    <span class="pick" aria-hidden="true" inert>
+                        <Checkbox checked={selectedSet.has(commit.hash)} />
                     </span>
                 {/if}
                 <span class="rail" style={`width:${laneCount * laneWidth}px`}>
@@ -222,19 +221,20 @@
                         {/if}
                         {#each commit.refs ?? [] as ref (ref)}
                             {#if branchRef(ref)}
-                                <button
-                                    type="button"
-                                    class={`${refClass(ref)} ref--link`}
-                                    {@attach tooltipAttachment(() => (`Show ${ref} in Branches`))}
-                                    onclick={(event) => {
-                                        event.stopPropagation();
-                                        onBranchSelect?.(ref);
-                                    }}
-                                >
-                                    {ref}
-                                </button>
+                                <Tooltip text={`Show ${ref} in Branches`}>
+                                    <Chip
+                                        tone={refTone(ref)}
+                                        mono
+                                        onclick={event => {
+                                            event.stopPropagation();
+                                            onBranchSelect?.(ref);
+                                        }}
+                                    >
+                                        {ref}
+                                    </Chip>
+                                </Tooltip>
                             {:else}
-                                <span class={refClass(ref)}>{ref}</span>
+                                <Chip tone={refTone(ref)} mono>{ref}</Chip>
                             {/if}
                         {/each}
                         <span class="mono faint graph-row__time">{relativeTime(commit.time, now)}</span>
@@ -356,21 +356,9 @@
     .pick {
         display: flex;
         flex: none;
-        align-items: center;
-        justify-content: center;
-        width: 15px;
-        height: 15px;
-        margin-top: 7px;
-        border: 1px solid var(--tr-line-strong);
-        border-radius: 4px;
-        background: var(--tr-bg-elevated);
-        color: var(--tr-accent);
-    }
-
-    .pick.checked {
-        border-color: var(--tr-accent);
-        background: var(--tr-accent);
-        color: var(--tr-bg-elevated);
+        align-items: flex-start;
+        padding-top: 7px;
+        pointer-events: none;
     }
 
     .rail {
@@ -474,33 +462,6 @@
         font-size: 9.5px;
     }
 
-    .ref {
-        display: inline-flex;
-        align-items: center;
-        padding: 0 5px;
-        border: 0;
-        border-radius: var(--tr-radius-pill);
-        background: transparent;
-        font-family: var(--tr-font-mono);
-        font-size: 9px;
-        font-weight: 600;
-        letter-spacing: 0.02em;
-        white-space: nowrap;
-    }
-
-    .ref--link {
-        cursor: pointer;
-    }
-
-    .ref--link:hover {
-        box-shadow: inset 0 0 0 1px currentColor;
-    }
-
-    .ref--link:focus-visible {
-        outline: 2px solid var(--tr-accent);
-        outline-offset: 1px;
-    }
-
     .sig {
         display: inline-flex;
         flex: none;
@@ -519,23 +480,5 @@
         color: var(--tr-danger);
     }
 
-    .ref--local {
-        background: var(--tr-accent-soft);
-        color: var(--tr-accent);
-    }
 
-    .ref--remote {
-        background: var(--tr-info-soft);
-        color: var(--tr-info);
-    }
-
-    .ref--tag {
-        background: var(--tr-warning-soft);
-        color: var(--tr-warning);
-    }
-
-    .ref--head {
-        background: var(--tr-success-soft);
-        color: var(--tr-success);
-    }
 </style>

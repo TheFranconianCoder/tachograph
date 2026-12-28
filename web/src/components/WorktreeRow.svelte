@@ -107,7 +107,7 @@
         {#if prLink}
             <Tooltip text={`Open ${prLink.provider} ${prLink.shortLabel}`}>
                 <a
-                    class="pr-link"
+                    class="tr-icon-btn tr-icon-btn--sm tr-icon-btn--ghost pr-link"
                     href={prLink.url}
                     target="_blank"
                     rel="noreferrer"
@@ -196,27 +196,6 @@
     }
 
     .pr-link {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        align-self: center;
-        width: 25px;
-        height: 25px;
-        flex: none;
-        border-radius: var(--tr-radius-sm);
-        color: var(--tr-faint);
-        transition:
-            background 0.14s var(--tr-ease),
-            color 0.14s var(--tr-ease);
-    }
-
-    .pr-link:hover {
-        background: var(--tr-bg-hover);
-        color: var(--tr-ink);
-    }
-
-    .pr-link:focus-visible {
-        outline: 2px solid var(--tr-accent);
-        outline-offset: 2px;
+        text-decoration: none;
     }
 </style>

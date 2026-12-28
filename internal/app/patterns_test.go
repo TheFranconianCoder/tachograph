@@ -14,7 +14,7 @@ func TestWorktreePatternHandlers(t *testing.T) {
 	app := &App{cfg: DefaultConfig(), cfgPath: path}
 	pattern := filepath.Join(t.TempDir(), "trees", "*")
 
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/patterns",
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/patterns",
 		strings.NewReader(`{"pattern":"`+pattern+`"}`))
 	recorder := httptest.NewRecorder()
 	app.handlePatternAdd(recorder, request)
@@ -26,7 +26,7 @@ func TestWorktreePatternHandlers(t *testing.T) {
 	}
 
 	// Adding the same pattern again is idempotent.
-	request = httptest.NewRequest(http.MethodPost, "/api/v1/patterns",
+	request = httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/patterns",
 		strings.NewReader(`{"pattern":"`+pattern+`"}`))
 	recorder = httptest.NewRecorder()
 	app.handlePatternAdd(recorder, request)
@@ -42,7 +42,7 @@ func TestWorktreePatternHandlers(t *testing.T) {
 		t.Errorf("persisted patterns = %v, want [%s]", loaded.Worktrees.Patterns, pattern)
 	}
 
-	request = httptest.NewRequest(http.MethodPost, "/api/v1/patterns",
+	request = httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/patterns",
 		strings.NewReader(`{"pattern":"../relative/*"}`))
 	recorder = httptest.NewRecorder()
 	app.handlePatternAdd(recorder, request)
@@ -50,7 +50,7 @@ func TestWorktreePatternHandlers(t *testing.T) {
 		t.Errorf("relative pattern status = %d, want 400", recorder.Code)
 	}
 
-	request = httptest.NewRequest(http.MethodDelete, "/api/v1/patterns",
+	request = httptest.NewRequestWithContext(t.Context(), http.MethodDelete, "/api/v1/patterns",
 		strings.NewReader(`{"pattern":"`+pattern+`"}`))
 	recorder = httptest.NewRecorder()
 	app.handlePatternRemove(recorder, request)
@@ -74,5 +74,6 @@ func readPatterns(t *testing.T, body []byte) []string {
 	if err := json.Unmarshal(body, &response); err != nil {
 		t.Fatalf("decode patterns: %v", err)
 	}
+
 	return response.Patterns
 }

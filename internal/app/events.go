@@ -1,31 +1,45 @@
 package app
 
-import (
-	"encoding/json"
-	"time"
-)
+import "time"
 
-// statusEvent is one full snapshot pushed over SSE. A client replaces its whole
-// state with Data; there are no partial updates that could drift.
-type statusEvent struct {
-	Type string `json:"type"`
-	At   string `json:"at"`
-	Data Status `json:"data"`
+// setStatusSink installs the desktop event sink while a GUI child process is
+// connected; headless and tray-only runs leave it nil.
+func (a *App) setStatusSink(sink func(Status)) {
+	a.sinkMu.Lock()
+	a.statusSink = sink
+	a.sinkMu.Unlock()
 }
 
-func (a *App) statusEvent() ([]byte, error) {
-	return json.Marshal(statusEvent{
-		Type: "status",
-		At:   time.Now().UTC().Format(time.RFC3339),
-		Data: a.status(),
-	})
+func (a *App) hasStatusSink() bool {
+	a.sinkMu.RLock()
+	defer a.sinkMu.RUnlock()
+
+	return a.statusSink != nil
+}
+
+func (a *App) setShowWindow(show func()) {
+	a.sinkMu.Lock()
+	a.showWindow = show
+	a.sinkMu.Unlock()
+}
+
+func (a *App) revealWindow() {
+	a.sinkMu.RLock()
+	show := a.showWindow
+	a.sinkMu.RUnlock()
+	if show != nil {
+		show()
+	}
 }
 
 // notifyStatus updates the tray and schedules a coalesced status frame. A scan
 // that snapshots twenty worktrees produces one frame, not twenty.
 func (a *App) notifyStatus() {
 	a.refreshTray()
-	if a.hub == nil || a.hub.Subscribers() == 0 {
+	a.sinkMu.RLock()
+	hasSink := a.statusSink != nil
+	a.sinkMu.RUnlock()
+	if !hasSink {
 		return
 	}
 
@@ -43,13 +57,10 @@ func (a *App) notifyStatus() {
 }
 
 func (a *App) broadcastStatus() {
-	if a.hub == nil || a.hub.Subscribers() == 0 {
-		return
+	a.sinkMu.RLock()
+	sink := a.statusSink
+	a.sinkMu.RUnlock()
+	if sink != nil {
+		sink(a.status())
 	}
-	payload, err := a.statusEvent()
-	if err != nil {
-		a.log.Warn("could not encode status event", "err", err)
-		return
-	}
-	a.hub.Publish(payload)
 }

@@ -15,7 +15,7 @@ The app itself survives that, because `git` is a system binary. The failure appe
 where a child process resolves another tool by name:
 
 ```text
-git commit → .git/hooks/pre-commit → lefthook → task format → go / pnpm
+git commit → .git/hooks/pre-commit → lefthook → task format:go → go / pnpm
 ```
 
 Every one of those resolves through `PATH`. Started from the launcher, the commit fails with

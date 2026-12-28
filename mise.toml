@@ -1,8 +1,10 @@
 [tools]
-go = "1.27.3"
+go = "1.27.5"
 node = "26.13.0"
 pnpm = "11.13.1"
 task = "3.54.0"
+golangci-lint = "2.15.0"
+gofumpt = "0.12.0"
 github-cli = "2.103.3"
 difftastic = "0.72.0"
 watchexec = "2.8.0"
@@ -11,3 +13,14 @@ syft = "1.55.0"
 grype = "0.121.0"
 grant = "0.6.8"
 lefthook = "2.2.2"
+
+[tool_alias]
+"golangci-lint" = "go:github.com/golangci/golangci-lint/v2/cmd/golangci-lint"
+"gofumpt" = "go:mvdan.cc/gofumpt"
+
+[env]
+# The official wails3 CLI defaults to CGO on Linux/macOS. WAILS_PUREGO=1 opts
+# into the CGO-free backend and makes wails3 build/package/dev inject the
+# purego build tag. CGO_ENABLED=0 keeps direct go build/test CGO-free too.
+WAILS_PUREGO = "1"
+CGO_ENABLED = "0"

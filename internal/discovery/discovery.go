@@ -60,15 +60,18 @@ func Scan(ctx context.Context, roots, patterns []string, log *slog.Logger) Resul
 		absolute, err := filepath.Abs(root)
 		if err != nil {
 			result.Errors = append(result.Errors, fmt.Errorf("resolve root %q: %w", root, err))
+
 			continue
 		}
 		info, err := os.Stat(absolute)
 		if err != nil {
 			result.Errors = append(result.Errors, fmt.Errorf("root %q: %w", root, err))
+
 			continue
 		}
 		if !info.IsDir() {
 			result.Errors = append(result.Errors, fmt.Errorf("root %q is not a directory", root))
+
 			continue
 		}
 
@@ -81,6 +84,7 @@ func Scan(ctx context.Context, roots, patterns []string, log *slog.Logger) Resul
 			project, err := inspect(ctx, path)
 			if err != nil {
 				result.Errors = append(result.Errors, err)
+
 				return
 			}
 			if seenProjects[project.CommonDir] {
@@ -100,6 +104,7 @@ func Scan(ctx context.Context, roots, patterns []string, log *slog.Logger) Resul
 		matches, err := expandPattern(pattern)
 		if err != nil {
 			result.Errors = append(result.Errors, err)
+
 			continue
 		}
 		if len(matches) > maxPatternMatches {
@@ -118,6 +123,7 @@ func Scan(ctx context.Context, roots, patterns []string, log *slog.Logger) Resul
 			project, err := inspect(ctx, path)
 			if err != nil {
 				result.Errors = append(result.Errors, err)
+
 				continue
 			}
 			if seenProjects[project.CommonDir] {
@@ -133,6 +139,7 @@ func Scan(ctx context.Context, roots, patterns []string, log *slog.Logger) Resul
 		if result.Projects[i].Name == result.Projects[j].Name {
 			return result.Projects[i].CommonDir < result.Projects[j].CommonDir
 		}
+
 		return result.Projects[i].Name < result.Projects[j].Name
 	})
 	for i := range result.Projects {
@@ -165,14 +172,16 @@ func expandPattern(pattern string) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("worktree pattern %q: %w", pattern, err)
 	}
+
 	return matches, nil
 }
 
 func walkRoot(root string, visit func(path string)) []error {
 	var errors []error
-	_ = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+	if err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			errors = append(errors, fmt.Errorf("walk %q: %w", path, err))
+
 			return nil
 		}
 		if !entry.IsDir() {
@@ -188,10 +197,15 @@ func walkRoot(root string, visit func(path string)) []error {
 		}
 		if isGitRepo(path) {
 			visit(path)
+
 			return filepath.SkipDir
 		}
+
 		return nil
-	})
+	}); err != nil {
+		errors = append(errors, fmt.Errorf("walk %q: %w", root, err))
+	}
+
 	return errors
 }
 
@@ -200,6 +214,7 @@ func depth(root, path string) int {
 	if err != nil || relative == "." {
 		return 0
 	}
+
 	return len(strings.Split(relative, string(os.PathSeparator)))
 }
 
@@ -218,6 +233,7 @@ func isGitRepo(path string) bool {
 	if err != nil {
 		return false
 	}
+
 	return info.IsDir() || info.Mode().IsRegular()
 }
 
@@ -232,6 +248,7 @@ func existingWorktrees(worktrees []Worktree) []Worktree {
 		}
 		existing = append(existing, worktree)
 	}
+
 	return existing
 }
 
@@ -323,5 +340,6 @@ func git(ctx context.Context, dir string, args ...string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("git %s: %w (%s)", strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
 	}
+
 	return strings.TrimSpace(stdout.String()), nil
 }

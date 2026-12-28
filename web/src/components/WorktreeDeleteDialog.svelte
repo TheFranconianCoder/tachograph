@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Alert, Button, Checkbox, Dialog } from 'tool-roll';
+    import { Alert, Button, Checkbox, Dialog, KeyValueList, type KeyValueItem } from 'tool-roll';
     import Icon from './ui/Icon.svelte';
     import { deleteWorktree, fetchWorktreeDeletion } from '../lib/git';
     import type { GitOperation, GitWorktreeDeletion, GitWorktreeState } from '../lib/git';
@@ -27,6 +27,15 @@
     const blocked = $derived(Boolean(preview?.main || preview?.reason));
     const canDelete = $derived(
         Boolean(preview) && !loading && !blocked && !busy && (!preview?.dirty || force)
+    );
+
+    const facts = $derived<KeyValueItem[]>(
+        preview
+            ? [
+                  { key: 'Path', value: preview.path, mono: true },
+                  { key: 'Branch', value: preview.branch || 'detached', mono: true },
+              ]
+            : []
     );
 
     function close(): void {
@@ -110,12 +119,7 @@
                 branches are never touched.
             </p>
 
-            <dl class="facts">
-                <dt>Path</dt>
-                <dd class="mono">{preview.path}</dd>
-                <dt>Branch</dt>
-                <dd class="mono">{preview.branch || 'detached'}</dd>
-            </dl>
+            <KeyValueList items={facts} />
 
             {#if preview.unmerged > 0 && preview.base}
                 <p class="warning-line">
@@ -166,23 +170,6 @@
     .note {
         margin: 0;
         font-size: 11.5px;
-    }
-
-    .facts {
-        display: grid;
-        grid-template-columns: 60px minmax(0, 1fr);
-        gap: 4px 10px;
-        margin: 0;
-        font-size: 11px;
-    }
-
-    .facts dt {
-        color: var(--tr-faint);
-    }
-
-    .facts dd {
-        margin: 0;
-        overflow-wrap: anywhere;
     }
 
     .warning-line {

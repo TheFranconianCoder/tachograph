@@ -64,12 +64,14 @@ func (a *App) worktreeSetupStatus() WorktreeSetupStatus {
 			})
 		}
 	}
+
 	return setup
 }
 
 func (a *App) handleWorktreeSetup(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
 		writeJSON(w, http.StatusOK, a.worktreeSetupStatus())
+
 		return
 	}
 
@@ -79,11 +81,13 @@ func (a *App) handleWorktreeSetup(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 	patterns, err := cleanCopyPatterns(request.Copy)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
+
 		return
 	}
 
@@ -108,6 +112,7 @@ func (a *App) handleWorktreeSetup(w http.ResponseWriter, r *http.Request) {
 	if err := SaveConfig(a.cfgPath, cfg); err != nil {
 		a.mu.Unlock()
 		writeError(w, http.StatusInternalServerError, err.Error())
+
 		return
 	}
 	a.cfg = cfg
@@ -124,6 +129,7 @@ func (a *App) handleApplyWorktreeSetup(w http.ResponseWriter, r *http.Request) {
 	if r.Body != nil {
 		if err := json.NewDecoder(r.Body).Decode(&request); err != nil && !errors.Is(err, io.EOF) {
 			writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 			return
 		}
 	}
@@ -136,12 +142,14 @@ func (a *App) handleApplyWorktreeSetup(w http.ResponseWriter, r *http.Request) {
 	known, err := a.historyStore.List(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
+
 		return
 	}
 	if request.Path != "" {
 		project, err := a.rootProject(request.Path)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, err.Error())
+
 			return
 		}
 		known = filterProjectWorktrees(known, project)
@@ -177,6 +185,7 @@ func (a *App) handleApplyWorktreeSetup(w http.ResponseWriter, r *http.Request) {
 		result, err := lifecycle.CopyOnly(recorder, actions, a.log)
 		if err != nil {
 			failures = append(failures, fmt.Sprintf("%s: %v", entry.Path, err))
+
 			continue
 		}
 		applied++
@@ -224,9 +233,11 @@ func (a *App) rootProject(path string) (ProjectStatus, error) {
 			return ProjectStatus{}, fmt.Errorf("%s is a linked worktree; run tachograph apply from the root worktree %s",
 				absolute, project.MainWorktree)
 		}
+
 		return ProjectStatus{}, fmt.Errorf("%s is inside the linked worktree %s; run tachograph apply from the root worktree %s",
 			absolute, worktree.Path, project.MainWorktree)
 	}
+
 	return project, nil
 }
 
@@ -243,6 +254,7 @@ func filterProjectWorktrees(known []history.KnownWorktree, project ProjectStatus
 		}
 		filtered = append(filtered, entry)
 	}
+
 	return filtered
 }
 
@@ -255,6 +267,7 @@ func sameProject(entry history.KnownWorktree, project ProjectStatus) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -272,6 +285,7 @@ func pathWithin(base, target string) bool {
 	if err != nil {
 		return false
 	}
+
 	return relative != ".." && !strings.HasPrefix(relative, ".."+string(os.PathSeparator))
 }
 
@@ -282,6 +296,7 @@ func copyActions(actions []lifecycle.Action) []lifecycle.Action {
 			copies = append(copies, action)
 		}
 	}
+
 	return copies
 }
 
@@ -320,5 +335,6 @@ func cleanCopyPatterns(values []string) ([]string, error) {
 	if len(patterns) > lifecycleMaxPatterns {
 		return nil, fmt.Errorf("at most %d copy patterns are allowed", lifecycleMaxPatterns)
 	}
+
 	return patterns, nil
 }

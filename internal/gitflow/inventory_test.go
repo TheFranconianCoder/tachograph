@@ -120,6 +120,7 @@ func branchByName(inventory Inventory, name string) (Branch, bool) {
 			return branch, true
 		}
 	}
+
 	return Branch{}, false
 }
 
@@ -132,7 +133,7 @@ func TestSortBranchesByAgePinsMain(t *testing.T) {
 		{Name: "middle", Time: "2024-02-01T10:00:00+02:00"},
 	}
 	sortBranchesByAge(branches)
-	got := []string{}
+	got := make([]string, 0, len(branches))
 	for _, branch := range branches {
 		got = append(got, branch.Name)
 	}
@@ -155,7 +156,7 @@ func TestSortWorktreesByAgePinsMain(t *testing.T) {
 		{Path: "/repo/middle", Time: "2024-02-01T10:00:00Z"},
 	}
 	sortWorktreesByAge(worktrees, "/repo/main")
-	got := []string{}
+	got := make([]string, 0, len(worktrees))
 	for _, worktree := range worktrees {
 		got = append(got, worktree.Path)
 	}

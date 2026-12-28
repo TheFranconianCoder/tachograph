@@ -75,6 +75,7 @@ func (d *dirtyState) snapshot() map[string]sourceState {
 	for path, state := range d.values {
 		values[path] = state
 	}
+
 	return values
 }
 
@@ -85,6 +86,7 @@ func (d *dirtyState) set(path string, state sourceState) bool {
 	defer d.mu.Unlock()
 	previous, known := d.values[key]
 	d.values[key] = state
+
 	return !known || previous != state
 }
 
@@ -99,6 +101,7 @@ func (d *dirtyState) prune(live map[string]bool) bool {
 			changed = true
 		}
 	}
+
 	return changed
 }
 
@@ -127,7 +130,7 @@ func (a *App) dirtyLoop(ctx context.Context) {
 		case <-a.dirty.wake:
 		case <-ticker.C:
 		}
-		if a.hub == nil || a.hub.Subscribers() == 0 {
+		if !a.hasStatusSink() {
 			continue
 		}
 		a.refreshDirty(ctx)
@@ -167,6 +170,7 @@ func (a *App) refreshDirty(ctx context.Context) {
 				if a.log != nil {
 					a.log.Debug("could not read worktree status", "path", path, "err", err)
 				}
+
 				return
 			}
 			results <- result{path: path, state: state}
@@ -208,6 +212,7 @@ func (a *App) worktreePaths() []string {
 			paths = append(paths, path)
 		}
 	}
+
 	return paths
 }
 
@@ -231,6 +236,7 @@ func worktreeSourceState(ctx context.Context, path string) (sourceState, error) 
 	}
 	state := parseSourceState(stdout.String())
 	applyWorktreeMarkers(&state, path)
+
 	return state, nil
 }
 
@@ -274,16 +280,19 @@ func worktreeGitDir(root string) string {
 	if !filepath.IsAbs(target) {
 		target = filepath.Join(root, target)
 	}
+
 	return filepath.Clean(target)
 }
 
 func fileExists(path string) bool {
 	info, err := os.Stat(path)
+
 	return err == nil && !info.IsDir()
 }
 
 func dirExists(path string) bool {
 	info, err := os.Stat(path)
+
 	return err == nil && info.IsDir()
 }
 
@@ -317,5 +326,6 @@ func parseSourceState(output string) sourceState {
 			}
 		}
 	}
+
 	return state
 }

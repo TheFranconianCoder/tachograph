@@ -200,6 +200,7 @@ func ConfigPath() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("resolve user config dir: %w", err)
 	}
+
 	return filepath.Join(dir, "tachograph", "config.yaml"), nil
 }
 
@@ -342,9 +343,12 @@ func SaveConfig(path string, cfg Config) error {
 		return fmt.Errorf("write config %s: %w", tmp, err)
 	}
 	if err := os.Rename(tmp, path); err != nil {
+		//nolint:errcheck // best-effort cleanup of the temp file
 		_ = os.Remove(tmp)
+
 		return fmt.Errorf("replace config %s: %w", path, err)
 	}
+
 	return nil
 }
 
@@ -353,5 +357,6 @@ func WriteDefaultConfig(path string, cfg Config) error {
 	if _, err := os.Stat(path); err == nil {
 		return nil
 	}
+
 	return SaveConfig(path, cfg)
 }

@@ -156,7 +156,7 @@ func TestApplyFilePatchMultipleHunks(t *testing.T) {
 	if len(preview.Hunks) != 2 {
 		t.Fatalf("hunks = %d, want 2: %+v", len(preview.Hunks), preview.Hunks)
 	}
-	selection := []HunkSelection{}
+	selection := make([]HunkSelection, 0, 1)
 	for _, hunk := range preview.Hunks[:1] {
 		selected := []int{}
 		for _, line := range hunk.Lines {
@@ -214,7 +214,7 @@ func TestApplyFilePatchFullSelectionFallsBackToWholeFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FilePatch: %v", err)
 	}
-	selected := []HunkSelection{}
+	selected := make([]HunkSelection, 0, len(preview.Hunks))
 	for _, hunk := range preview.Hunks {
 		lines := []int{}
 		for _, line := range hunk.Lines {
@@ -396,6 +396,7 @@ func findPatchLine(patch FilePatch, kind, text string) (int, bool) {
 			}
 		}
 	}
+
 	return 0, false
 }
 
@@ -407,6 +408,7 @@ func hasPatchKind(patch FilePatch, kind string) bool {
 			}
 		}
 	}
+
 	return false
 }
 
@@ -416,5 +418,6 @@ func readFile(t *testing.T, path string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return string(content)
 }

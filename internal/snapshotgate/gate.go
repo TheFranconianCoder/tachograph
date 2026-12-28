@@ -29,6 +29,7 @@ func (g *Gate) Read(path string, fn func() error) error {
 	lock := g.lock(path)
 	lock.RLock()
 	defer lock.RUnlock()
+
 	return fn()
 }
 
@@ -41,6 +42,7 @@ func (g *Gate) Write(path string, fn func() error) error {
 	lock := g.lock(path)
 	lock.Lock()
 	defer lock.Unlock()
+
 	return fn()
 }
 
@@ -53,5 +55,6 @@ func (g *Gate) lock(path string) *sync.RWMutex {
 		lock = &sync.RWMutex{}
 		g.locks[key] = lock
 	}
+
 	return lock
 }

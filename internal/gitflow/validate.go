@@ -31,6 +31,7 @@ func validateRefName(ref string) error {
 	if strings.HasPrefix(ref, "/") || strings.HasSuffix(ref, "/") || strings.HasSuffix(ref, ".") {
 		return fmt.Errorf("%w: %s", ErrUnknownRef, ref)
 	}
+
 	return nil
 }
 
@@ -40,6 +41,7 @@ func hasControl(value string) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -61,6 +63,7 @@ func (e *Engine) resolveRef(ctx context.Context, dir, ref string) (string, error
 	if err != nil || strings.TrimSpace(output) == "" {
 		return "", fmt.Errorf("%w: %s", ErrUnknownRef, ref)
 	}
+
 	return strings.TrimSpace(output), nil
 }
 
@@ -72,6 +75,7 @@ func (e *Engine) refExists(ctx context.Context, dir, ref string) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -87,6 +91,7 @@ func cleanFilePath(value string) (string, bool) {
 	if strings.HasPrefix(cleaned, "-") || hasControl(cleaned) {
 		return "", false
 	}
+
 	return filepath.ToSlash(cleaned), true
 }
 
@@ -105,5 +110,6 @@ func cleanFiles(values []string) ([]string, error) {
 		seen[cleaned] = true
 		files = append(files, cleaned)
 	}
+
 	return files, nil
 }

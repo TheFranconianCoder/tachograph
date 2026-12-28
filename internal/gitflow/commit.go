@@ -92,6 +92,7 @@ func (e *Engine) CommitDetail(ctx context.Context, projectPath, hash string, fil
 			// repository is shallow or the object is missing.
 			return CommitDetail{}, err
 		}
+
 		return CommitDetail{}, err
 	}
 	detail.Files = changed
@@ -113,6 +114,7 @@ func (e *Engine) CommitDetail(ctx context.Context, projectPath, hash string, fil
 	detail.Diff = rendered.Patch
 	detail.DiffTool = rendered.Tool
 	detail.Truncated = detail.Truncated || rendered.Truncated
+
 	return detail, nil
 }
 

@@ -19,7 +19,7 @@ func TestAutostartHandler(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	app := &App{cfg: DefaultConfig(), cfgPath: path}
 
-	request := httptest.NewRequest(http.MethodPut, "/api/v1/autostart", strings.NewReader(`{"enabled":true}`))
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/api/v1/autostart", strings.NewReader(`{"enabled":true}`))
 	recorder := httptest.NewRecorder()
 	app.handleAutostart(recorder, request)
 	if recorder.Code != http.StatusOK {
@@ -49,7 +49,7 @@ func TestAutostartHandler(t *testing.T) {
 		t.Errorf("desktop entry does not start without the UI:\n%s", content)
 	}
 
-	request = httptest.NewRequest(http.MethodPut, "/api/v1/autostart", strings.NewReader(`{"enabled":false}`))
+	request = httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/api/v1/autostart", strings.NewReader(`{"enabled":false}`))
 	recorder = httptest.NewRecorder()
 	app.handleAutostart(recorder, request)
 	if recorder.Code != http.StatusOK {

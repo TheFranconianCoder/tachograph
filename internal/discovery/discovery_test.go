@@ -52,7 +52,7 @@ func TestScanFindsProjectAndWorktrees(t *testing.T) {
 		t.Fatalf("worktrees = %d, want 2: %+v", len(discovered.Worktrees), discovered.Worktrees)
 	}
 
-	var branches []string
+	branches := make([]string, 0, len(discovered.Worktrees))
 	for _, wt := range discovered.Worktrees {
 		branches = append(branches, wt.Branch)
 	}
@@ -125,12 +125,13 @@ func TestScanIgnoresNestedNoise(t *testing.T) {
 
 func mustGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	command := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	command := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...)
 	command.Env = append(os.Environ(), testutil.GitEnv()...)
 	output, err := command.CombinedOutput()
 	if err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, output)
 	}
+
 	return string(output)
 }
 
@@ -147,6 +148,7 @@ func equal(left, right []string) bool {
 			return false
 		}
 	}
+
 	return true
 }
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Alert, Button, Checkbox, Dialog } from 'tool-roll';
+    import { Alert, Button, Checkbox, Dialog, KeyValueList, type KeyValueItem } from 'tool-roll';
     import Icon from './ui/Icon.svelte';
     import { deleteBranch, fetchBranchDeletion } from '../lib/git';
     import type { GitBranchDeletion, GitOperation } from '../lib/git';
@@ -32,6 +32,18 @@
             !blocked &&
             !busy &&
             (!needsForce || force)
+    );
+
+    const facts = $derived<KeyValueItem[]>(
+        preview
+            ? [
+                  { key: 'Branch', value: preview.branch, mono: true },
+                  { key: 'Commit', value: preview.commit.slice(0, 12), mono: true },
+                  ...(preview.base
+                      ? [{ key: 'Compared to', value: preview.base, mono: true }]
+                      : []),
+              ]
+            : []
     );
 
     function close(): void {
@@ -109,16 +121,7 @@
                 remains reachable until Git garbage-collects it.
             </p>
 
-            <dl class="facts">
-                <dt>Branch</dt>
-                <dd class="mono">{preview.branch}</dd>
-                <dt>Commit</dt>
-                <dd class="mono">{preview.commit.slice(0, 12)}</dd>
-                {#if preview.base}
-                    <dt>Compared to</dt>
-                    <dd class="mono">{preview.base}</dd>
-                {/if}
-            </dl>
+            <KeyValueList items={facts} />
 
             {#if needsForce}
                 <p class="warning-line">
@@ -163,23 +166,6 @@
     .note {
         margin: 0;
         font-size: 11.5px;
-    }
-
-    .facts {
-        display: grid;
-        grid-template-columns: 88px minmax(0, 1fr);
-        gap: 4px 10px;
-        margin: 0;
-        font-size: 11px;
-    }
-
-    .facts dt {
-        color: var(--tr-faint);
-    }
-
-    .facts dd {
-        margin: 0;
-        overflow-wrap: anywhere;
     }
 
     .clean-line,

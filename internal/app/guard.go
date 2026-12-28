@@ -14,15 +14,18 @@ func guardRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !loopbackHost(r.Host) {
 			writeError(w, http.StatusForbidden, "invalid Host header")
+
 			return
 		}
 		if mutatingMethod(r.Method) {
 			if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" && !sameOrigin(origin, r) {
 				writeError(w, http.StatusForbidden, "cross-origin requests are not allowed")
+
 				return
 			}
 			if r.ContentLength != 0 && !jsonContentType(r.Header.Get("Content-Type")) {
 				writeError(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
+
 				return
 			}
 		}
@@ -52,6 +55,7 @@ func loopbackHost(host string) bool {
 	if ip := net.ParseIP(hostname); ip != nil {
 		return ip.IsLoopback()
 	}
+
 	return strings.EqualFold(hostname, "localhost")
 }
 
@@ -67,10 +71,12 @@ func sameOrigin(origin string, r *http.Request) bool {
 	if r.TLS != nil {
 		scheme = "https"
 	}
+
 	return strings.EqualFold(parsed.Scheme, scheme) && strings.EqualFold(parsed.Host, r.Host)
 }
 
 func jsonContentType(value string) bool {
 	mediaType := strings.TrimSpace(strings.SplitN(value, ";", 2)[0])
+
 	return strings.EqualFold(mediaType, "application/json")
 }

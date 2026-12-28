@@ -81,6 +81,7 @@ func NewManager(opts Options) *Manager {
 		debounce = 1500 * time.Millisecond
 	}
 	ctx, cancel := context.WithCancel(context.Background())
+
 	return &Manager{
 		binary:   opts.Binary,
 		debounce: debounce,
@@ -103,17 +104,20 @@ func (m *Manager) Ensure(key, origin string, paths []string) {
 	paths = normalizePaths(paths)
 	if len(paths) == 0 {
 		m.Remove(key)
+
 		return
 	}
 
 	m.mu.Lock()
 	if m.closed {
 		m.mu.Unlock()
+
 		return
 	}
 	if existing, ok := m.groups[key]; ok {
 		if existing.origin == origin && slices.Equal(existing.paths, paths) {
 			m.mu.Unlock()
+
 			return
 		}
 		existing.cancel()
@@ -139,6 +143,7 @@ func (m *Manager) Running(key string) bool {
 	m.mu.RLock()
 	item, ok := m.groups[key]
 	m.mu.RUnlock()
+
 	return ok && item.active.Load()
 }
 
@@ -183,6 +188,7 @@ func (m *Manager) Close() {
 	m.mu.Lock()
 	if m.closed {
 		m.mu.Unlock()
+
 		return
 	}
 	m.closed = true
@@ -207,11 +213,13 @@ func (m *Manager) supervise(ctx context.Context, item *group) {
 		stdout, err := command.StdoutPipe()
 		if err != nil {
 			m.log.Warn("watcher stdout unavailable", "project", item.key, "err", err)
+
 			return
 		}
 		stderr, err := command.StderrPipe()
 		if err != nil {
 			m.log.Warn("watcher stderr unavailable", "project", item.key, "err", err)
+
 			return
 		}
 
@@ -221,6 +229,7 @@ func (m *Manager) supervise(ctx context.Context, item *group) {
 				return
 			}
 			backoff = nextBackoff(backoff)
+
 			continue
 		}
 
@@ -270,6 +279,7 @@ func (m *Manager) handleLine(item *group, line []byte) {
 	}
 	if err := json.Unmarshal(line, &batch); err != nil {
 		m.log.Debug("watcher event ignored", "project", item.key, "err", err)
+
 		return
 	}
 
@@ -312,6 +322,7 @@ func (m *Manager) current(item *group) bool {
 	m.mu.RLock()
 	current, ok := m.groups[item.key]
 	m.mu.RUnlock()
+
 	return ok && current == item
 }
 
@@ -329,12 +340,14 @@ func (m *Manager) args(item *group) []string {
 			args = append(args, "--ignore", pattern)
 		}
 	}
+
 	return args
 }
 
 // argsForGroup exposes the argument list for tests.
 func argsForGroup(origin string, paths []string, debounce time.Duration, ignore []string) []string {
 	manager := &Manager{debounce: debounce, ignore: ignore}
+
 	return manager.args(&group{origin: origin, paths: normalizePaths(paths)})
 }
 
@@ -354,6 +367,7 @@ func normalizePaths(paths []string) []string {
 		normalized = append(normalized, path)
 	}
 	slices.Sort(normalized)
+
 	return normalized
 }
 
@@ -368,6 +382,7 @@ func matchWorktree(candidate string, paths []string) (string, bool) {
 			}
 		}
 	}
+
 	return best, best != ""
 }
 
@@ -376,6 +391,7 @@ func nextBackoff(current time.Duration) time.Duration {
 	if next > maxBackoff || next <= 0 {
 		return maxBackoff
 	}
+
 	return next
 }
 
@@ -400,6 +416,7 @@ func Resolve(configured string) string {
 		if isExecutable(configured) {
 			return configured
 		}
+
 		return ""
 	}
 
@@ -408,7 +425,8 @@ func Resolve(configured string) string {
 	}
 
 	for _, root := range miseRoots() {
-		candidates := []string{filepath.Join(root, "shims", "watchexec")}
+		candidates := make([]string, 0, 8)
+		candidates = append(candidates, filepath.Join(root, "shims", "watchexec"))
 		candidates = append(candidates, glob(filepath.Join(root, "installs", "watchexec", "*", ".mise-bins", "watchexec"))...)
 		candidates = append(candidates, glob(filepath.Join(root, "installs", "watchexec", "*", "watchexec-*", "watchexec"))...)
 		for i := len(candidates) - 1; i >= 0; i-- {
@@ -417,6 +435,7 @@ func Resolve(configured string) string {
 			}
 		}
 	}
+
 	return ""
 }
 
@@ -428,6 +447,7 @@ func miseRoots() []string {
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
 		roots = append(roots, filepath.Join(home, ".local", "share", "mise"))
 	}
+
 	return roots
 }
 
@@ -436,6 +456,7 @@ func glob(pattern string) []string {
 	if err != nil {
 		return nil
 	}
+
 	return matches
 }
 
@@ -444,5 +465,6 @@ func isExecutable(path string) bool {
 	if err != nil || info.IsDir() {
 		return false
 	}
+
 	return info.Mode()&0o111 != 0
 }

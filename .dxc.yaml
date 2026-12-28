@@ -1,5 +1,0 @@
-phases:
-    verify:
-        commands:
-            - mise x -- task audit
-            - mise x -- task check

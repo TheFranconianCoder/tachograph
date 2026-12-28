@@ -54,7 +54,7 @@ Existing answers are too narrow:
 - **Separate.** The project's branches, index and reflog stay untouched.
 - **Inspectable and restorable.** Diffs, per-file history, labels, restore.
 - **Tool-friendly.** Orchestrate `git` and `watchexec`; do not reimplement them.
-- **Desktop-first.** Tray-resident shell, embedded PWA, no WebView and no CGO.
+- **Desktop-first.** Tray-resident shell. Wails3 (ADR 0009) replaced the v1 embedded PWA in 2.0; the backend stays CGO-free on the purego backend.
 
 ---
 
@@ -112,7 +112,7 @@ web/                            Svelte source
 
 ### 6.3 Process model
 
-- One long-running process: the tray app.
+- One long-running tray supervisor process with a supervised Wails GUI child process.
 - One HTTP server on `127.0.0.1` (default `9211`).
 - One poll supervisor with a bounded worker pool over all active worktrees; `watchexec` becomes the
   per-worktree trigger in M4c.

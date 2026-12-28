@@ -77,10 +77,7 @@ func (e *Engine) AmendPreview(ctx context.Context, worktreePath string) (AmendPr
 			unstaged++
 		}
 	}
-	published, err := e.publishedSelection(ctx, dir, []string{head})
-	if err != nil {
-		return AmendPreview{}, err
-	}
+	published := e.publishedSelection(ctx, dir, []string{head})
 	signature := ""
 	signed := false
 	if status, statusErr := e.read(ctx, dir, "show", "-s", "--format=%G?", head); statusErr == nil {
@@ -105,6 +102,7 @@ func (e *Engine) AmendPreview(ctx context.Context, worktreePath string) (AmendPr
 	if parent, parentErr := e.commitParents(ctx, dir, head); parentErr == nil && len(parent) > 0 {
 		preview.Parent = parent[0]
 	}
+
 	return preview, nil
 }
 
@@ -140,6 +138,7 @@ func (e *Engine) Amend(ctx context.Context, opts AmendOptions) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+
 	return Result{State: "succeeded", Output: output, Commit: head}, nil
 }
 
@@ -153,5 +152,6 @@ func (e *Engine) signingConfigured(ctx context.Context, dir string) bool {
 	if value, err := e.read(ctx, dir, "config", "--bool", "--get", "commit.gpgSign"); err == nil && strings.TrimSpace(value) == "true" {
 		return true
 	}
+
 	return false
 }

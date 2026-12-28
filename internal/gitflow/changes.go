@@ -60,6 +60,7 @@ func (e *Engine) Changes(ctx context.Context, worktreePath string) ([]ChangeFile
 		return nil, fmt.Errorf("read changes: %w", err)
 	}
 	changes := parseChanges(output)
+
 	return changes, nil
 }
 
@@ -94,6 +95,7 @@ func (e *Engine) Diff(ctx context.Context, worktreePath, file string, staged boo
 	if err != nil {
 		return Diff{}, fmt.Errorf("render changes: %w", err)
 	}
+
 	return Diff{Patch: rendered.Patch, DiffTool: rendered.Tool, Truncated: rendered.Truncated}, nil
 }
 
@@ -125,6 +127,7 @@ func (e *Engine) Stage(ctx context.Context, worktreePath string, files []string,
 		if _, err := e.run(ctx, dir, "add", "-A", "--", "."); err != nil {
 			return Result{}, fmt.Errorf("stage files: %w", err)
 		}
+
 		return Result{State: "succeeded", Output: fmt.Sprintf("staged %d %s", count, plural(count, "file", "files"))}, nil
 	}
 	selected, err := selectChanges(changes, files, false)
@@ -134,6 +137,7 @@ func (e *Engine) Stage(ctx context.Context, worktreePath string, files []string,
 	if _, err := e.run(ctx, dir, append([]string{"add", "--"}, selected...)...); err != nil {
 		return Result{}, fmt.Errorf("stage files: %w", err)
 	}
+
 	return Result{State: "succeeded", Output: fmt.Sprintf("staged %d %s", len(selected), plural(len(selected), "file", "files"))}, nil
 }
 
@@ -175,6 +179,7 @@ func (e *Engine) Unstage(ctx context.Context, worktreePath string, files []strin
 		if _, err := e.run(ctx, dir, args...); err != nil {
 			return Result{}, fmt.Errorf("unstage files: %w", err)
 		}
+
 		return Result{State: "succeeded", Output: fmt.Sprintf("unstaged %d %s", count, plural(count, "file", "files"))}, nil
 	}
 	selected, err := selectChanges(changes, files, true)
@@ -195,6 +200,7 @@ func (e *Engine) Unstage(ctx context.Context, worktreePath string, files []strin
 	if _, err := e.run(ctx, dir, args...); err != nil {
 		return Result{}, fmt.Errorf("unstage files: %w", err)
 	}
+
 	return Result{State: "succeeded", Output: fmt.Sprintf("unstaged %d %s", len(selected), plural(len(selected), "file", "files"))}, nil
 }
 
@@ -234,6 +240,7 @@ func (e *Engine) Commit(ctx context.Context, worktreePath, message string) (Resu
 	if err != nil {
 		return Result{}, fmt.Errorf("read committed revision: %w", err)
 	}
+
 	return Result{State: "succeeded", Output: output, Commit: strings.TrimSpace(head)}, nil
 }
 
@@ -280,6 +287,7 @@ func parseChanges(output string) []ChangeFile {
 	sort.SliceStable(changes, func(i, j int) bool {
 		return changes[i].Path < changes[j].Path
 	})
+
 	return changes
 }
 
@@ -327,6 +335,7 @@ func selectChanges(changes []ChangeFile, files []string, staged bool) ([]string,
 	if len(selected) == 0 {
 		return nil, ErrNothingToStage
 	}
+
 	return selected, nil
 }
 
@@ -353,6 +362,7 @@ func (e *Engine) worktreeDir(ctx context.Context, path string) (string, error) {
 	if root == "" {
 		return "", fmt.Errorf("%w: %s", ErrUnknownRepository, absolute)
 	}
+
 	return root, nil
 }
 
@@ -373,6 +383,7 @@ func (e *Engine) ensureMutable(ctx context.Context, dir string) error {
 	if marker != "" {
 		return fmt.Errorf("%w: %s is in progress; finish or abort it in a terminal", ErrOperationPending, marker)
 	}
+
 	return nil
 }
 
@@ -404,6 +415,7 @@ func (e *Engine) operationInProgress(ctx context.Context, dir string) (string, e
 			return marker.label, nil
 		}
 	}
+
 	return "", nil
 }
 
@@ -414,6 +426,7 @@ func (e *Engine) conflictPaths(ctx context.Context, dir string) ([]string, error
 		if strings.Contains(err.Error(), "exit status 1") {
 			return nil, nil
 		}
+
 		return nil, fmt.Errorf("read unmerged paths: %w", err)
 	}
 	seen := make(map[string]bool)
@@ -434,11 +447,13 @@ func (e *Engine) conflictPaths(ctx context.Context, dir string) ([]string, error
 		paths = append(paths, path)
 	}
 	sort.Strings(paths)
+
 	return paths, nil
 }
 
 func (e *Engine) isTracked(ctx context.Context, dir, file string) bool {
 	_, code, err := e.runStatus(ctx, dir, "ls-files", "--error-unmatch", "--", file)
+
 	return err == nil && code == 0
 }
 
@@ -446,6 +461,7 @@ func plural(count int, singular, plural string) string {
 	if count == 1 {
 		return singular
 	}
+
 	return plural
 }
 
@@ -458,6 +474,7 @@ func (e *ConflictError) Error() string {
 	if len(e.Paths) == 0 {
 		return ErrConflicts.Error()
 	}
+
 	return fmt.Sprintf("%s: %s", ErrConflicts, strings.Join(e.Paths, ", "))
 }
 

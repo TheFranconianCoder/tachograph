@@ -1,7 +1,7 @@
 # Tachograph documentation
 
-These documents describe how Tachograph works: the local Go service, the Git-backed recorder, the
-worktree model, the timeline and Git workflow, and the embedded PWA. They complement the
+These documents describe how Tachograph works: the Wails3 desktop shell, the Git-backed recorder,
+the worktree model, the timeline and Git workflow, and the headless control API. They complement the
 [README](../README.md), which is the short overview and quick start, and [AGENTS.md](../AGENTS.md),
 which owns orientation and the working agreements.
 
@@ -9,7 +9,8 @@ which owns orientation and the working agreements.
 
 | Document | What it covers |
 | --- | --- |
-| [Architecture](architecture.md) | Process startup, components, discovery, status and SSE, HTTP API, frontend, persistence, concurrency |
+| [Architecture](architecture.md) | Process startup, components, discovery, Wails status events, control API, frontend, persistence, concurrency |
+| [Process model and communication](process-model.md) | Tray supervisor and Wails GUI roles, stdio protocol, IPC and loopback boundaries, development mode |
 | [Recording and history](recording.md) | Snapshot contents, history store layout, initialization, triggers, timeline, revert, labels, retention |
 | [Git integration](git-integration.md) | Project and history repositories, exact Git commands, ref and path validation, diff rendering, locking, credentials |
 | [ADR 0001](adr/0001-immutable-initialization-prefix.md) | Why the initialization prefix is immutable during compaction |
@@ -18,8 +19,9 @@ which owns orientation and the working agreements.
 | [ADR 0004](adr/0004-tests-ignore-the-developers-git-config.md) | Why tests ignore the developer's Git configuration |
 | [ADR 0005](adr/0005-operation-output-preview-and-detail.md) | Why operation output is a bounded preview with an on-demand detail |
 | [ADR 0006](adr/0006-pull-gates-on-tracked-modifications.md) | Why pull gates on tracked modifications rather than worktree dirtiness |
-| [ADR 0007](adr/0007-portier-is-an-optional-runner.md) | Portier is an optional runner, not a dependency |
+| [ADR 0007](adr/0007-portier-is-an-optional-runner.md) | Historical: Portier runner (superseded by Wails3 desktop, ADR 0009) |
 | [ADR 0008](adr/0008-adopt-tool-roll-as-ui-system.md) | Adopt Tool Roll as the UI design system |
+| [ADR 0009](adr/0009-wails3-desktop-shell.md) | Tray supervisor plus supervised Wails3 GUI child process |
 | [Product plan](plans/tachograph.md) | Product direction, milestones, and the implemented scope |
 
 ## Reading paths
@@ -35,7 +37,7 @@ which owns orientation and the working agreements.
   [ADR 0006](adr/0006-pull-gates-on-tracked-modifications.md): pull gates on `modified`, not on the
   broad `dirty` flag.
 - **Working on the API or UI:** read [Architecture](architecture.md) first. It describes the status
-  document, the SSE connection, URL-backed views, and the loopback guard.
+  document, Wails events and bindings, stdio RPC, URL-backed views, and the loopback guard.
 - **Working on startup, hooks or tool discovery:** read [Architecture](architecture.md) and
   [ADR 0003](adr/0003-the-app-inherits-the-login-shell-path.md). A launcher-started app depends on
   the login-shell PATH for Git hooks and optional tools.

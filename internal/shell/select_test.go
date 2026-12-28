@@ -92,6 +92,7 @@ func testCandidates(t *testing.T) ([]Candidate, string, string) {
 			t.Fatalf("create %s: %v", path, err)
 		}
 	}
+
 	return []Candidate{
 		{Project: "alpha", CommonDir: "/git/alpha", Worktree: "alpha", Path: alpha, Branch: "main", Main: true},
 		{Project: "alpha", CommonDir: "/git/alpha", Worktree: "alpha--feature", Path: feature, Branch: "feature/x"},

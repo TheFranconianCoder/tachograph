@@ -25,7 +25,7 @@ func TestWorktreeSetupHandlerPersistsCopyRules(t *testing.T) {
 	app := &App{cfg: cfg, cfgPath: path}
 
 	body := `{"copy":[".env",".env.*.local","config/*.local",".env"],"overwrite":true}`
-	request := httptest.NewRequest(http.MethodPut, "/api/v1/lifecycle", strings.NewReader(body))
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/api/v1/lifecycle", strings.NewReader(body))
 	recorder := httptest.NewRecorder()
 	app.handleWorktreeSetup(recorder, request)
 	if recorder.Code != http.StatusOK {
@@ -67,7 +67,7 @@ func TestWorktreeSetupHandlerPersistsCopyRules(t *testing.T) {
 
 	// Removing every copy rule is persisted too, without the defaults coming
 	// back through the nil-slice fallback.
-	request = httptest.NewRequest(http.MethodPut, "/api/v1/lifecycle", strings.NewReader(`{"copy":[]}`))
+	request = httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/api/v1/lifecycle", strings.NewReader(`{"copy":[]}`))
 	recorder = httptest.NewRecorder()
 	app.handleWorktreeSetup(recorder, request)
 	if recorder.Code != http.StatusOK {
@@ -149,7 +149,7 @@ func TestApplyWorktreeSetupUsesProjectConfig(t *testing.T) {
 		}},
 	}
 
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/lifecycle/apply", nil)
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/lifecycle/apply", nil)
 	recorder := httptest.NewRecorder()
 	app.handleApplyWorktreeSetup(recorder, request)
 	if recorder.Code != http.StatusOK {
@@ -181,7 +181,7 @@ func TestApplyWorktreeSetupUsesProjectConfig(t *testing.T) {
 
 	// A scoped apply from the linked worktree is rejected with the root path.
 	body := strings.NewReader(`{"path":"` + worktree + `"}`)
-	request = httptest.NewRequest(http.MethodPost, "/api/v1/lifecycle/apply", body)
+	request = httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/lifecycle/apply", body)
 	recorder = httptest.NewRecorder()
 	app.handleApplyWorktreeSetup(recorder, request)
 	if recorder.Code != http.StatusBadRequest {
@@ -193,7 +193,7 @@ func TestApplyWorktreeSetupUsesProjectConfig(t *testing.T) {
 
 	// The same apply from the root is scoped to this project's child worktrees.
 	body = strings.NewReader(`{"path":"` + project + `"}`)
-	request = httptest.NewRequest(http.MethodPost, "/api/v1/lifecycle/apply", body)
+	request = httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/lifecycle/apply", body)
 	recorder = httptest.NewRecorder()
 	app.handleApplyWorktreeSetup(recorder, request)
 	if recorder.Code != http.StatusOK {
@@ -259,12 +259,13 @@ func TestFilterProjectWorktrees(t *testing.T) {
 
 func testGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	command := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	command := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...)
 	command.Env = append(os.Environ(), testutil.GitEnv()...)
 	output, err := command.CombinedOutput()
 	if err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, output)
 	}
+
 	return string(output)
 }
 

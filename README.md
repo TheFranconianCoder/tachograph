@@ -16,12 +16,13 @@ A tachograph records a journey continuously, without gaps, on a physical chart. 
 same for Git worktrees: it records the states between commits, keeps them out of the project's Git
 graph, and gives every worktree its own timeline.
 
-> **Status:** **v1.1.0 — current release** — every worktree has a snapshot timeline with a file
-> filter, a colored per-file diff, snapshot revert and snapshot labels, recorded by watchexec
+> **Status:** **v2.0.0 — Wails3 desktop release** — every worktree has a snapshot timeline with a
+> file filter, a colored per-file diff, snapshot revert and snapshot labels, recorded by watchexec
 > events with an adaptive poll fallback. The project Git drawer adds changes, staging, commits, a
-> commit graph, branch comparison, fetch/pull/push, squash merge and tip-commit combine. Release
-> binaries are built for Linux, macOS and Windows. The architecture and the Git workflow are
-> documented in [`docs/`](docs/README.md).
+> commit graph, branch comparison, fetch/pull/push, squash merge and tip-commit combine. The
+> frontend runs in a native Wails3 window with a system tray; there is no PWA or browser install.
+> Release binaries are built for Linux, macOS and Windows. The architecture and the Git workflow
+> are documented in [`docs/`](docs/README.md).
 
 ---
 
@@ -62,7 +63,7 @@ SHA256SUMS
 Linux and macOS:
 
 ```bash
-curl -LO https://github.com/TheFranconianCoder/tachograph/releases/download/v1.1.0/tachograph-linux-amd64
+curl -LO https://github.com/TheFranconianCoder/tachograph/releases/download/v2.0.0/tachograph-linux-amd64
 chmod +x tachograph-linux-amd64
 install -m 755 tachograph-linux-amd64 ~/.local/bin/tachograph
 tachograph
@@ -74,13 +75,14 @@ Verify the download with `sha256sum -c SHA256SUMS` on Linux or
 `shasum -a 256 -c SHA256SUMS` on macOS. The macOS binaries are unsigned;
 Gatekeeper may need an explicit allow in System Settings.
 
-The first start opens the UI; add a root such as `~/Code` and the worktrees
-below it are recorded. Start at login is available in the recording controls
-card.
+The first start opens the Wails desktop window; add a root such as `~/Code` and the worktrees
+below it are recorded. Closing the window ends the GUI process while recording continues in the
+system tray; opening Tachograph again from the tray starts a fresh window. Start at login is
+available in the Settings dialog.
 
 ## Build from source
 
-Requirements: Go 1.26+, Node 22+ and pnpm 11+. `watchexec` is optional: when it is installed (PATH or
+Requirements: Go 1.27+, Node 22+, pnpm 11+ and the Wails3 CLI (`wails3`). `watchexec` is optional: when it is installed (PATH or
 a mise installation) it becomes the primary trigger; without it the app polls. Set `watcher.engine` to
 force one path.
 
@@ -94,10 +96,11 @@ Git's unified diff. Tabs render as four spaces by default; `diff.tabWidth` chang
 three renderers.
 
 ```bash
-task build          # build the UI and the static binary
-task run            # tray + local service, opens the UI
-task run:headless   # service only, no tray, no browser
-task check          # format check, vet, Go tests, web type check
+task build          # generate bindings, build frontend and Wails desktop binary
+task dev            # Wails dev server with an in-process backend on port 19211
+task run            # tray supervisor and Wails desktop window
+task run:headless   # control service only, no desktop window
+task check          # gofumpt check, golangci-lint, vet, Go tests, web type check
 task audit          # SBOM, vulnerability and license scan
 task hooks          # install the lefthook Git hooks
 ```
@@ -106,46 +109,33 @@ task hooks          # install the lefthook Git hooks
 `.grype.yaml`; fails on high and critical findings) and checks dependency licenses against
 `.grant.yaml` with `grant`. The tool versions are pinned in `mise.toml`; `mise install` provisions
 them. `task hooks` installs the pre-commit hook that runs the audit when `go.mod` or `go.sum`
-changes.
+changes, formats and lints Go files, and type-checks the web app.
 
-The app listens on `127.0.0.1:9211` by default:
+The headless/CLI control service listens on `127.0.0.1:9211` when requested or running alongside
+the desktop window:
 
 ```bash
 tachograph status
-tachograph open
-tachograph install          # register with Portier (optional; requires portier)
-tachograph uninstall        # remove the Portier registration
-tachograph restart          # restart the Portier-managed instance
+tachograph open             # open or focus the running Wails window
+tachograph app              # start the tray supervisor and Wails window
+tachograph app --no-open    # start in the tray without showing the window
+tachograph app --foreground # keep the tray attached to the terminal
+tachograph app --headless   # control service only, no desktop window
 ```
 
-Open the UI, add a root such as `~/Code`, and press **Scan now**.
+Started from an interactive terminal, `tachograph` detaches the tray supervisor into its own session
+and returns the prompt immediately; logs go to `~/.local/state/tachograph/tachograph.log`. Use
+`--foreground` to keep it attached for debugging. A later launch asks the running tray over its
+per-user IPC endpoint to open or focus the GUI.
 
-### Optional: Portier
+Open the desktop window, add a root such as `~/Code`, and press **Scan now**. The Wails frontend
+receives status updates over the `tachograph:status` event; no browser or PWA is used. Opening the
+window shows a small loading indicator until the first status snapshot arrives.
 
-Tachograph can be registered with Portier, a local agent that owns a stable
-origin and starts the app on demand over a Unix socket. This is optional; the
-normal app, tray and autostart keep working without it.
-
-```bash
-tachograph install --mode eager   # register; requires the portier CLI
-tachograph status                 # status through the registered origin
-tachograph restart                # restart after an update
-tachograph uninstall              # remove the registration; history/config stay
-```
-
-Use `--mise --mise-tool <name>` for a mise installation and `--mise-dir` for a
-project-scoped config. Socket mode removes Tachograph's own login entry, so
-Portier is the only login instance. See [`docs/portier.md`](docs/portier.md).
-
-**Open** from the tray or `tachograph open` respects the installed PWA: Tachograph reads its own
-manifest name, finds the browser-written launcher (`--app-id=…`) in the XDG application directories
-and starts that. Without a launcher it falls back to the OS URL handler (`xdg-open`, `open` or
-`rundll32`).
-
-**Start at login** is available in the recording controls card. Tachograph checks the entry on
+**Start at login** is available in the Settings dialog. Tachograph checks the entry on
 every start and refreshes it if the executable or arguments changed; disabling removes it. The
-login command is `tachograph app --no-open`, so autostart never opens the browser UI — the app
-stays in the tray. Failures are logged and never block the app.
+login command is `tachograph app --no-open`, so autostart never opens the window; the app stays in
+the tray. Failures are logged and never block the app.
 
 ```text
 Linux    ~/.config/autostart/tachograph.desktop
@@ -210,7 +200,7 @@ curl http://127.0.0.1:9211/api/v1/projects
 ```
 
 `GET /api/v1/status` includes lifecycle, roots, projects, worktrees, scan state and errors.
-`POST /api/v1/quit` shuts the service down gracefully (used by Portier).
+`POST /api/v1/quit` shuts the service down gracefully.
 
 Removing a root uses `DELETE /api/v1/roots` with the same `{"path": ...}` body. The project payload honors the persisted
 Active only filter; `PUT /api/v1/projects/active-only` with `{"enabled": true}` or `false` changes it.
@@ -307,17 +297,11 @@ commits the main worktree is ahead of (to push) or behind (to pull) its configur
 badge only appears when at least one count is non-zero. The numbers compare against the local
 remote-tracking refs, so they match the last fetch; Tachograph never fetches by itself.
 
-The UI is live: it opens one SSE connection to `GET /api/v1/events` for the whole session; it
-receives a full status snapshot
-on connect and after every change, and shows the connection state in the topbar and the status card.
-Only one UI window is active. A second window announces itself over a `BroadcastChannel`, focuses the
-existing window and closes itself when the browser allows it; otherwise it shows a blocking notice
-with **Focus existing window**.
-In the installed PWA the topbar uses the **Window Controls Overlay**: it becomes the OS title bar,
-reserves the platform window controls and is draggable except for its buttons. Browser tabs keep the
-normal topbar.
-A heartbeat every 20 s keeps the stream alive; reconnects fetch a fresh snapshot, so no delta is
-missed. There is no status polling in the browser.
+The desktop UI is live: the Wails event `tachograph:status` delivers a complete status document
+on connect and after every change, and the topbar/status card show the live connection state. The
+Wails window is frameless and uses Tool Roll's window controls; closing it ends the GUI child
+process while recording continues in the tray supervisor, and reopening it starts a fresh window.
+No browser, PWA manifest or SSE stream is involved.
 
 The interface follows the shared Tool Roll design system: warm paper in light, graphite in dark, one
 functional accent and semantic colours only for states. Tool Roll's `AppLayout` is the shell: the
@@ -363,7 +347,7 @@ with the snapshots newest first, a relative file filter and pagination. Selectin
 the changed files in a collapsible column left of the patch; `base:` and `archive:` roots are
 labelled. The patch fills the remaining height and scrolls on its own. **Select all** combines
 every visible snapshot into one worktree diff and keeps following new snapshots while the drawer is
-open. The newest page refreshes in place when SSE reports a new snapshot; the diff keeps its scroll
+open. The newest page refreshes in place when a status event reports a new snapshot; the diff keeps its scroll
 position while the selection stays the same, and only a different snapshot or file selection scrolls
 back to the top. The drawer title shows the project, a branch chip that opens that worktree's Changes
 view, and the worktree path after a separator.
@@ -746,13 +730,13 @@ The app icon is the studio pictogram on its quartic-squircle tile (`x⁴ + y⁴ 
 `web/scripts/render-icons.mjs`:
 
 ```bash
-task icons   # regenerate the PWA icons and the tray icon
+task icons   # regenerate the desktop app icon and the tray state icons
 ```
 
-The studio pictogram in the Codebook keeps its own squircle tile for the card; the app/tray
-renderer derives the square, opaque variants and the tray state badges from the same artwork. The
-maskable icons are full-bleed without a drawn squircle and keep the glyph inside the central 80%
-safe-zone circle; their manifest URLs carry a `?v=N` cache-buster that is bumped with icon changes.
+The studio pictogram in the Codebook keeps its own squircle tile for the card; the app/tray renderer
+derives the Wails app icon and the tray state badges from the same artwork. On Linux, starting the
+desktop app writes the matching XDG `.desktop` entry and a 512 px hicolor icon under
+`~/.local/share/{applications,icons}` so the app appears with its icon in the Dash and dock.
 
 The tray icon carries the aggregate recorder state as a colored badge: gray for **idle** (nothing
 is live or recording is paused), blue for **polling**, and green for **watching** (watchexec is
@@ -842,7 +826,7 @@ The product plan lives at [`docs/plans/tachograph.md`](docs/plans/tachograph.md)
 Detailed documentation lives in [`docs/README.md`](docs/README.md). Start there for the document map
 and reading paths.
 
-- [Architecture](docs/architecture.md) — process model, discovery, the status/SSE flow, the HTTP API,
+- [Architecture](docs/architecture.md) — process model, discovery, Wails status events, the control API,
   the embedded frontend, persistence and concurrency.
 - [Recording and history](docs/recording.md) — snapshot contents, the history store layout,
   initialization, the trigger pipeline, timeline, revert, labels and retention.

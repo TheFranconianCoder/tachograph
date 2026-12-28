@@ -236,6 +236,7 @@ func newRevertRecorder(t *testing.T) (*Recorder, string) {
 	if err != nil {
 		t.Fatalf("Ensure: %v", err)
 	}
+
 	return recorder, worktree
 }
 
@@ -245,6 +246,7 @@ func hasPath(paths []string, want string) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -254,5 +256,6 @@ func readFile(t *testing.T, path string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return string(data)
 }

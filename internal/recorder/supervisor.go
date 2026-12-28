@@ -128,6 +128,7 @@ func New(opts Options) *Supervisor {
 	if log == nil {
 		log = slog.Default()
 	}
+
 	return &Supervisor{
 		minInterval:    minInterval,
 		maxInterval:    maxInterval,
@@ -151,6 +152,7 @@ func (s *Supervisor) Run(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			timer.Stop()
+
 			return
 		case <-s.wake:
 			timer.Stop()
@@ -175,6 +177,7 @@ func (s *Supervisor) wait() time.Duration {
 		item.mu.Unlock()
 		if at.IsZero() || !at.After(now) {
 			s.mu.RUnlock()
+
 			return minSchedulerGap
 		}
 		if remaining := at.Sub(now); remaining < wait {
@@ -186,6 +189,7 @@ func (s *Supervisor) wait() time.Duration {
 	if wait < minSchedulerGap {
 		return minSchedulerGap
 	}
+
 	return wait
 }
 
@@ -279,6 +283,7 @@ func (s *Supervisor) runBatch(ctx context.Context, entries []*entry) {
 		case <-ctx.Done():
 			close(jobs)
 			workers.Wait()
+
 			return
 		case jobs <- item:
 		}
@@ -301,6 +306,7 @@ func (s *Supervisor) snapshot(ctx context.Context, item *entry) {
 	if time.Now().Before(item.backoffUntil) {
 		item.nextPoll = item.backoffUntil
 		item.mu.Unlock()
+
 		return
 	}
 	item.mu.Unlock()
@@ -310,6 +316,7 @@ func (s *Supervisor) snapshot(ctx context.Context, item *entry) {
 	var err error
 	run := func() error {
 		snapshot, err = item.recorder.Snapshot(snapshotCtx)
+
 		return err
 	}
 	if s.gate != nil {
@@ -387,6 +394,7 @@ func (s *Supervisor) activeInterval(watching bool) time.Duration {
 	if watching {
 		return s.maxInterval
 	}
+
 	return s.minInterval
 }
 
@@ -409,6 +417,7 @@ func (s *Supervisor) Set(path string, recorder Snapshotter) {
 	s.mu.Lock()
 	if _, exists := s.entries[path]; exists {
 		s.mu.Unlock()
+
 		return
 	}
 	s.entries[path] = &entry{
@@ -426,6 +435,7 @@ func (s *Supervisor) Has(path string) bool {
 	s.mu.RLock()
 	_, ok := s.entries[path]
 	s.mu.RUnlock()
+
 	return ok
 }
 
@@ -627,17 +637,19 @@ func (s *Supervisor) Status(path string) (Status, bool) {
 	if !item.lastSnapshot.IsZero() {
 		status.LastSnapshot = item.lastSnapshot.Format(time.RFC3339)
 	}
+
 	return status, true
 }
 
-// nextInterval doubles the idle interval, capped at max.
-func nextInterval(current, max time.Duration) time.Duration {
+// nextInterval doubles the idle interval, capped at limit.
+func nextInterval(current, limit time.Duration) time.Duration {
 	if current <= 0 {
-		return max
+		return limit
 	}
 	next := current * 2
-	if next > max || next <= 0 {
-		return max
+	if next > limit || next <= 0 {
+		return limit
 	}
+
 	return next
 }

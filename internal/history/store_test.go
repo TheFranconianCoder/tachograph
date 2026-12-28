@@ -310,9 +310,10 @@ func TestRemoveWorktreeDropsPlaceholderAndBranch(t *testing.T) {
 	}
 	var removed, kept KnownWorktree
 	for _, entry := range known {
-		if entry.Path == worktrees[0] {
+		switch entry.Path {
+		case worktrees[0]:
 			removed = entry
-		} else if entry.Path == worktrees[1] {
+		case worktrees[1]:
 			kept = entry
 		}
 	}
@@ -502,6 +503,7 @@ func mustGit(t *testing.T, dir string, args ...string) string {
 	if err != nil {
 		t.Fatalf("git %s: %v", strings.Join(args, " "), err)
 	}
+
 	return out
 }
 
@@ -521,6 +523,7 @@ func canonical(t *testing.T, path string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return resolved
 }
 

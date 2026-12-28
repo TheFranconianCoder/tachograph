@@ -18,6 +18,7 @@ func Theme(ctx context.Context) string {
 	if value, ok := ctx.Value(themeKey{}).(string); ok && value != "" {
 		return value
 	}
+
 	return "dark"
 }
 
@@ -25,5 +26,6 @@ func normalizeTheme(theme string) string {
 	if strings.EqualFold(strings.TrimSpace(theme), "light") {
 		return "light"
 	}
+
 	return "dark"
 }

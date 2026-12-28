@@ -2,6 +2,9 @@ package app
 
 import _ "embed"
 
+//go:embed icon.png
+var appIconPNG []byte
+
 // The tray icon carries the recorder state as a badge in its lower-right
 // corner. The source of truth is design/pictograms/tachograph.svg in the
 // studio-page repository; the rasters are regenerated from it by

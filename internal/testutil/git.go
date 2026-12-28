@@ -36,6 +36,7 @@ func ApplyGitEnv() {
 			if err := os.Setenv(entry[:i], entry[i+1:]); err != nil {
 				panic(err)
 			}
+
 			break
 		}
 	}

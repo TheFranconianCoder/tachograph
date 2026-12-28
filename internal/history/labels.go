@@ -40,6 +40,7 @@ func readLabels(path string) (map[string]string, error) {
 	if file.Labels == nil {
 		return map[string]string{}, nil
 	}
+
 	return file.Labels, nil
 }
 
@@ -56,9 +57,12 @@ func writeLabels(path string, labels map[string]string) error {
 		return err
 	}
 	if err := os.Rename(tmp, path); err != nil {
+		//nolint:errcheck // best-effort cleanup of the temp file
 		_ = os.Remove(tmp)
+
 		return err
 	}
+
 	return nil
 }
 
@@ -69,8 +73,10 @@ func (r *Recorder) labelMap() map[string]string {
 	labels, err := readLabels(path)
 	if err != nil {
 		slog.Warn("could not read snapshot labels", "path", path, "err", err)
+
 		return map[string]string{}
 	}
+
 	return labels
 }
 
@@ -111,11 +117,13 @@ func (r *Recorder) SetLabel(ctx context.Context, hash, label string) (string, er
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return "", fmt.Errorf("remove empty snapshot labels: %w", err)
 		}
+
 		return label, nil
 	}
 	if err := writeLabels(path, labels); err != nil {
 		return "", fmt.Errorf("write snapshot labels: %w", err)
 	}
+
 	return label, nil
 }
 
@@ -126,8 +134,10 @@ func cleanLabel(label string) string {
 		if r < 0x20 || r == 0x7f {
 			return ' '
 		}
+
 		return r
 	}, label)
+
 	return strings.Join(strings.Fields(label), " ")
 }
 
@@ -149,6 +159,7 @@ func remapLabels(repo string, mapping map[string]string) error {
 		mapped, ok := mapping[hash]
 		if !ok {
 			changed = true
+
 			continue
 		}
 		next[mapped] = label
@@ -163,7 +174,9 @@ func remapLabels(repo string, mapping map[string]string) error {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
+
 		return nil
 	}
+
 	return writeLabels(path, next)
 }

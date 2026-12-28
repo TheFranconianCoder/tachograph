@@ -36,6 +36,7 @@ func (a *App) projectByID(id string) (ProjectStatus, error) {
 			return project, nil
 		}
 	}
+
 	return ProjectStatus{}, fmt.Errorf("%w: %s", errUnknownProject, id)
 }
 
@@ -51,31 +52,35 @@ func gitProjectPath(project ProjectStatus) (string, error) {
 			return worktree.Path, nil
 		}
 	}
+
 	return "", errNoCheckout
 }
 
-func (a *App) gitProject(r *http.Request) (ProjectStatus, string, error) {
+func (a *App) gitProject(r *http.Request) (string, error) {
 	project, err := a.projectByID(r.URL.Query().Get("project"))
 	if err != nil {
-		return ProjectStatus{}, "", err
+		return "", err
 	}
 	path, err := gitProjectPath(project)
 	if err != nil {
-		return ProjectStatus{}, "", err
+		return "", err
 	}
-	return project, path, nil
+
+	return path, nil
 }
 
 func (a *App) handleGitInventory(w http.ResponseWriter, r *http.Request) {
-	_, path, err := a.gitProject(r)
+	path, err := a.gitProject(r)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	inventory, err := a.gitEngine.Inventory(r.Context(), path)
 	if err != nil {
 		a.log.Warn("git inventory failed", "path", path, "err", err)
 		a.writeGitError(w, err)
+
 		return
 	}
 	inventory.Operations = a.operationsSnapshot()
@@ -83,9 +88,10 @@ func (a *App) handleGitInventory(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) handleGitGraph(w http.ResponseWriter, r *http.Request) {
-	_, path, err := a.gitProject(r)
+	path, err := a.gitProject(r)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	fallback := a.gitConfigSnapshot().GraphLimit
@@ -93,21 +99,24 @@ func (a *App) handleGitGraph(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		a.log.Warn("git graph failed", "path", path, "err", err)
 		a.writeGitError(w, err)
+
 		return
 	}
 	writeJSON(w, http.StatusOK, graph)
 }
 
 func (a *App) handleGitCompare(w http.ResponseWriter, r *http.Request) {
-	_, path, err := a.gitProject(r)
+	path, err := a.gitProject(r)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	base := strings.TrimSpace(r.URL.Query().Get("base"))
 	head := strings.TrimSpace(r.URL.Query().Get("head"))
 	if base == "" || head == "" {
 		writeError(w, http.StatusBadRequest, "base and head are required")
+
 		return
 	}
 	file := strings.TrimSpace(r.URL.Query().Get("file"))
@@ -116,25 +125,29 @@ func (a *App) handleGitCompare(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		a.log.Warn("git compare failed", "path", path, "base", base, "head", head, "err", err)
 		a.writeGitError(w, err)
+
 		return
 	}
 	writeJSON(w, http.StatusOK, compare)
 }
 
 func (a *App) handleGitCommit(w http.ResponseWriter, r *http.Request) {
-	_, path, err := a.gitProject(r)
+	path, err := a.gitProject(r)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	hash := strings.TrimSpace(r.URL.Query().Get("hash"))
 	if hash == "" {
 		writeError(w, http.StatusBadRequest, "hash is required")
+
 		return
 	}
 	files, err := queryFiles(r)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
+
 		return
 	}
 	ctx := diffview.WithTheme(r.Context(), r.URL.Query().Get("theme"))
@@ -142,6 +155,7 @@ func (a *App) handleGitCommit(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		a.log.Warn("git commit detail failed", "path", path, "hash", hash, "err", err)
 		a.writeGitError(w, err)
+
 		return
 	}
 	writeJSON(w, http.StatusOK, detail)
@@ -151,12 +165,14 @@ func (a *App) handleGitChanges(w http.ResponseWriter, r *http.Request) {
 	_, worktree, err := a.worktreeByPath(r.URL.Query().Get("path"))
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	changes, err := a.gitEngine.Changes(r.Context(), worktree.Path)
 	if err != nil {
 		a.log.Warn("git changes failed", "path", worktree.Path, "err", err)
 		a.writeGitError(w, err)
+
 		return
 	}
 	if changes == nil {
@@ -169,12 +185,14 @@ func (a *App) handleGitSafety(w http.ResponseWriter, r *http.Request) {
 	_, worktree, err := a.worktreeByPath(r.URL.Query().Get("path"))
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	safety, err := a.gitEngine.Safety(r.Context(), worktree.Path)
 	if err != nil {
 		a.log.Warn("git safety failed", "path", worktree.Path, "err", err)
 		a.writeGitError(w, err)
+
 		return
 	}
 	writeJSON(w, http.StatusOK, safety)
@@ -184,12 +202,14 @@ func (a *App) handleGitWorktreeDeletionPreview(w http.ResponseWriter, r *http.Re
 	_, worktree, err := a.worktreeByPath(r.URL.Query().Get("path"))
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	preview, err := a.gitEngine.WorktreeDeletion(r.Context(), worktree.Path)
 	if err != nil {
 		a.log.Warn("git worktree deletion preview failed", "path", worktree.Path, "err", err)
 		a.writeGitError(w, err)
+
 		return
 	}
 	writeJSON(w, http.StatusOK, preview)
@@ -199,11 +219,13 @@ func (a *App) handleGitWorktreeDelete(w http.ResponseWriter, r *http.Request) {
 	var request gitWorktreeDeleteRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 	project, worktree, err := a.worktreeByPath(request.Path)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	path := worktree.Path
@@ -216,14 +238,16 @@ func (a *App) handleGitWorktreeDelete(w http.ResponseWriter, r *http.Request) {
 		if err := a.cleanupDeletedWorktree(ctx, path); err != nil {
 			result.Output = strings.TrimSpace(result.Output + "\n" + err.Error())
 		}
+
 		return result, nil
 	})
 }
 
 func (a *App) handleGitBranchDeletionPreview(w http.ResponseWriter, r *http.Request) {
-	_, path, err := a.gitProject(r)
+	path, err := a.gitProject(r)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	branch := r.URL.Query().Get("branch")
@@ -231,6 +255,7 @@ func (a *App) handleGitBranchDeletionPreview(w http.ResponseWriter, r *http.Requ
 	if err != nil {
 		a.log.Warn("git branch deletion preview failed", "path", path, "branch", branch, "err", err)
 		a.writeGitError(w, err)
+
 		return
 	}
 	writeJSON(w, http.StatusOK, preview)
@@ -240,16 +265,19 @@ func (a *App) handleGitBranchDelete(w http.ResponseWriter, r *http.Request) {
 	var request gitBranchDeleteRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 	project, err := a.projectByID(request.Project)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	path, err := gitProjectPath(project)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	branch := strings.TrimSpace(request.Branch)
@@ -261,15 +289,17 @@ func (a *App) handleGitBranchDelete(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) handleGitPushAllPreview(w http.ResponseWriter, r *http.Request) {
-	_, path, err := a.gitProject(r)
+	path, err := a.gitProject(r)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	preview, err := a.gitEngine.PushAllPreview(r.Context(), path)
 	if err != nil {
 		a.log.Warn("git push-all preview failed", "path", path, "err", err)
 		a.writeGitError(w, err)
+
 		return
 	}
 	writeJSON(w, http.StatusOK, preview)
@@ -279,20 +309,24 @@ func (a *App) handleGitPushAll(w http.ResponseWriter, r *http.Request) {
 	var request gitPushAllRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 	if len(request.Paths) == 0 {
 		writeError(w, http.StatusBadRequest, "select at least one worktree")
+
 		return
 	}
 	project, err := a.projectByID(request.Project)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	path, err := gitProjectPath(project)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	worktree := project.MainWorktree
@@ -309,6 +343,7 @@ func (a *App) handleGitFilePatch(w http.ResponseWriter, r *http.Request) {
 	_, worktree, err := a.worktreeByPath(r.URL.Query().Get("path"))
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	staged := false
@@ -316,6 +351,7 @@ func (a *App) handleGitFilePatch(w http.ResponseWriter, r *http.Request) {
 		staged, err = strconv.ParseBool(value)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "staged must be true or false")
+
 			return
 		}
 	}
@@ -323,6 +359,7 @@ func (a *App) handleGitFilePatch(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		a.log.Warn("git file patch failed", "path", worktree.Path, "file", r.URL.Query().Get("file"), "err", err)
 		a.writeGitError(w, err)
+
 		return
 	}
 	writeJSON(w, http.StatusOK, patch)
@@ -332,11 +369,13 @@ func (a *App) handleGitApplyFilePatch(w http.ResponseWriter, r *http.Request) {
 	var request gitPartialPatchRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 	project, worktree, err := a.worktreeByPath(request.Path)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	kind := "partial-stage"
@@ -356,11 +395,13 @@ func (a *App) handleGitDiff(w http.ResponseWriter, r *http.Request) {
 	_, worktree, err := a.worktreeByPath(r.URL.Query().Get("path"))
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	files, err := queryFiles(r)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
+
 		return
 	}
 	file := ""
@@ -372,6 +413,7 @@ func (a *App) handleGitDiff(w http.ResponseWriter, r *http.Request) {
 		staged, err = strconv.ParseBool(value)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "staged must be true or false")
+
 			return
 		}
 	}
@@ -380,6 +422,7 @@ func (a *App) handleGitDiff(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		a.log.Warn("git diff failed", "path", worktree.Path, "file", file, "err", err)
 		a.writeGitError(w, err)
+
 		return
 	}
 	writeJSON(w, http.StatusOK, diff)
@@ -513,20 +556,24 @@ func (a *App) handleGitStage(w http.ResponseWriter, r *http.Request) {
 	var request gitFileRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 	files, err := cleanRequestFiles(request.Files)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
+
 		return
 	}
 	if !request.All && len(files) == 0 {
 		writeError(w, http.StatusBadRequest, "files or all is required")
+
 		return
 	}
 	project, worktree, err := a.worktreeByPath(request.Path)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	a.submitGitOperation(w, project, worktree.Path, "stage", "", true, func(ctx context.Context) (gitflow.Result, error) {
@@ -538,20 +585,24 @@ func (a *App) handleGitUnstage(w http.ResponseWriter, r *http.Request) {
 	var request gitFileRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 	files, err := cleanRequestFiles(request.Files)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
+
 		return
 	}
 	if !request.All && len(files) == 0 {
 		writeError(w, http.StatusBadRequest, "files or all is required")
+
 		return
 	}
 	project, worktree, err := a.worktreeByPath(request.Path)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	a.submitGitOperation(w, project, worktree.Path, "unstage", "", true, func(ctx context.Context) (gitflow.Result, error) {
@@ -563,16 +614,19 @@ func (a *App) handleGitRevert(w http.ResponseWriter, r *http.Request) {
 	var request gitRevertRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 	file := strings.TrimSpace(request.File)
 	if file == "" {
 		writeError(w, http.StatusBadRequest, "file is required")
+
 		return
 	}
 	project, worktree, err := a.worktreeByPath(request.Path)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	oldPath := request.OldPath
@@ -586,17 +640,20 @@ func (a *App) handleGitIgnorePreview(w http.ResponseWriter, r *http.Request) {
 	_, worktree, err := a.worktreeByPath(r.URL.Query().Get("path"))
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	file := strings.TrimSpace(r.URL.Query().Get("file"))
 	if file == "" {
 		writeError(w, http.StatusBadRequest, "file is required")
+
 		return
 	}
 	preview, err := a.gitEngine.IgnorePreview(r.Context(), worktree.Path, file)
 	if err != nil {
 		a.log.Warn("git ignore preview failed", "path", worktree.Path, "file", file, "err", err)
 		a.writeGitError(w, err)
+
 		return
 	}
 	writeJSON(w, http.StatusOK, preview)
@@ -606,21 +663,25 @@ func (a *App) handleGitIgnore(w http.ResponseWriter, r *http.Request) {
 	var request gitIgnoreRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 	file := strings.TrimSpace(request.File)
 	if file == "" {
 		writeError(w, http.StatusBadRequest, "file is required")
+
 		return
 	}
 	pattern := strings.TrimSpace(request.Pattern)
 	if pattern == "" {
 		writeError(w, http.StatusBadRequest, "pattern is required")
+
 		return
 	}
 	project, worktree, err := a.worktreeByPath(request.Path)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	a.submitGitOperation(w, project, worktree.Path, "ignore", file, true, func(ctx context.Context) (gitflow.Result, error) {
@@ -632,15 +693,18 @@ func (a *App) handleGitCommitWrite(w http.ResponseWriter, r *http.Request) {
 	var request gitCommitRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 	if strings.TrimSpace(request.Message) == "" {
 		writeError(w, http.StatusBadRequest, gitflow.ErrEmptyMessage.Error())
+
 		return
 	}
 	project, worktree, err := a.worktreeByPath(request.Path)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	message := request.Message
@@ -653,12 +717,14 @@ func (a *App) handleGitAmendPreview(w http.ResponseWriter, r *http.Request) {
 	_, worktree, err := a.worktreeByPath(r.URL.Query().Get("path"))
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	preview, err := a.gitEngine.AmendPreview(r.Context(), worktree.Path)
 	if err != nil {
 		a.log.Warn("git amend preview failed", "path", worktree.Path, "err", err)
 		a.writeGitError(w, err)
+
 		return
 	}
 	writeJSON(w, http.StatusOK, preview)
@@ -668,15 +734,18 @@ func (a *App) handleGitAmend(w http.ResponseWriter, r *http.Request) {
 	var request gitAmendRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 	if strings.TrimSpace(request.Message) == "" {
 		writeError(w, http.StatusBadRequest, gitflow.ErrEmptyMessage.Error())
+
 		return
 	}
 	project, worktree, err := a.worktreeByPath(request.Path)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	message := request.Message
@@ -698,17 +767,20 @@ func (a *App) handleGitMergePreview(w http.ResponseWriter, r *http.Request) {
 	_, worktree, err := a.worktreeByPath(r.URL.Query().Get("path"))
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	source := strings.TrimSpace(r.URL.Query().Get("source"))
 	if source == "" {
 		writeError(w, http.StatusBadRequest, "source is required")
+
 		return
 	}
 	preview, err := a.gitEngine.SquashPreview(r.Context(), worktree.Path, source)
 	if err != nil {
 		a.log.Warn("git merge preview failed", "path", worktree.Path, "source", source, "err", err)
 		a.writeGitError(w, err)
+
 		return
 	}
 	writeJSON(w, http.StatusOK, preview)
@@ -718,10 +790,12 @@ func (a *App) handleGitMerge(w http.ResponseWriter, r *http.Request) {
 	var request gitMergeRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 	if strings.TrimSpace(request.Source) == "" {
 		writeError(w, http.StatusBadRequest, "source is required")
+
 		return
 	}
 	mode := strings.ToLower(strings.TrimSpace(request.Mode))
@@ -732,19 +806,23 @@ func (a *App) handleGitMerge(w http.ResponseWriter, r *http.Request) {
 	case gitflow.MergeModeSquash, gitflow.MergeModeCommit, gitflow.MergeModeFastForward:
 	default:
 		writeError(w, http.StatusBadRequest, "mode must be squash, merge or ff-only")
+
 		return
 	}
 	if mode != gitflow.MergeModeFastForward && strings.TrimSpace(request.Message) == "" {
 		writeError(w, http.StatusBadRequest, gitflow.ErrEmptyMessage.Error())
+
 		return
 	}
 	if request.AllowUnrelated && !a.gitConfigSnapshot().AllowUnrelatedHistories {
 		writeError(w, http.StatusBadRequest, "unrelated histories are disabled in git.allowUnrelatedHistories")
+
 		return
 	}
 	project, target, err := a.worktreeByPath(request.Path)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	source := strings.TrimSpace(request.Source)
@@ -769,6 +847,7 @@ func (a *App) handleGitMerge(w http.ResponseWriter, r *http.Request) {
 			AllowUnrelated: allowUnrelated,
 		})
 		result.Checkpoint = checkpoint
+
 		return result, err
 	})
 }
@@ -777,11 +856,13 @@ func (a *App) handleGitMergeAbort(w http.ResponseWriter, r *http.Request) {
 	var request gitSquashAbortRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 	project, target, err := a.worktreeByPath(request.Path)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	a.submitGitOperation(w, project, target.Path, "merge-abort", "", true, func(ctx context.Context) (gitflow.Result, error) {
@@ -793,17 +874,20 @@ func (a *App) handleGitSquashPreview(w http.ResponseWriter, r *http.Request) {
 	_, worktree, err := a.worktreeByPath(r.URL.Query().Get("path"))
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	source := strings.TrimSpace(r.URL.Query().Get("source"))
 	if source == "" {
 		writeError(w, http.StatusBadRequest, "source is required")
+
 		return
 	}
 	preview, err := a.gitEngine.SquashPreview(r.Context(), worktree.Path, source)
 	if err != nil {
 		a.log.Warn("git squash preview failed", "path", worktree.Path, "source", source, "err", err)
 		a.writeGitError(w, err)
+
 		return
 	}
 	writeJSON(w, http.StatusOK, preview)
@@ -813,24 +897,29 @@ func (a *App) handleGitSquash(w http.ResponseWriter, r *http.Request) {
 	var request gitSquashRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 	if strings.TrimSpace(request.Source) == "" {
 		writeError(w, http.StatusBadRequest, "source is required")
+
 		return
 	}
 	if strings.TrimSpace(request.Message) == "" {
 		writeError(w, http.StatusBadRequest, gitflow.ErrEmptyMessage.Error())
+
 		return
 	}
 	allowUnrelated := request.AllowUnrelated
 	if allowUnrelated && !a.gitConfigSnapshot().AllowUnrelatedHistories {
 		writeError(w, http.StatusBadRequest, "unrelated histories are disabled in git.allowUnrelatedHistories")
+
 		return
 	}
 	project, target, err := a.worktreeByPath(request.Path)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	source := strings.TrimSpace(request.Source)
@@ -847,6 +936,7 @@ func (a *App) handleGitSquash(w http.ResponseWriter, r *http.Request) {
 			AllowUnrelated: allowUnrelated,
 		})
 		result.Checkpoint = checkpoint
+
 		return result, err
 	})
 }
@@ -855,11 +945,13 @@ func (a *App) handleGitSquashAbort(w http.ResponseWriter, r *http.Request) {
 	var request gitSquashAbortRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 	project, target, err := a.worktreeByPath(request.Path)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	a.submitGitOperation(w, project, target.Path, "squash-abort", "", true, func(ctx context.Context) (gitflow.Result, error) {
@@ -871,17 +963,20 @@ func (a *App) handleGitCombinePreview(w http.ResponseWriter, r *http.Request) {
 	_, worktree, err := a.worktreeByPath(r.URL.Query().Get("path"))
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	commits := r.URL.Query()["commit"]
 	if len(commits) < 2 {
 		writeError(w, http.StatusBadRequest, gitflow.ErrTooFewCommits.Error())
+
 		return
 	}
 	preview, err := a.gitEngine.CombinePreview(r.Context(), worktree.Path, commits)
 	if err != nil {
 		a.log.Warn("git combine preview failed", "path", worktree.Path, "err", err)
 		a.writeGitError(w, err)
+
 		return
 	}
 	writeJSON(w, http.StatusOK, preview)
@@ -891,19 +986,23 @@ func (a *App) handleGitCombine(w http.ResponseWriter, r *http.Request) {
 	var request gitCombineRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 	if len(request.Commits) < 2 {
 		writeError(w, http.StatusBadRequest, gitflow.ErrTooFewCommits.Error())
+
 		return
 	}
 	if strings.TrimSpace(request.Message) == "" {
 		writeError(w, http.StatusBadRequest, gitflow.ErrEmptyMessage.Error())
+
 		return
 	}
 	project, worktree, err := a.worktreeByPath(request.Path)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	commits := append([]string(nil), request.Commits...)
@@ -921,6 +1020,7 @@ func (a *App) handleGitCombine(w http.ResponseWriter, r *http.Request) {
 			AllowPublished: allowPublished,
 		})
 		result.Checkpoint = checkpoint
+
 		return result, err
 	})
 }
@@ -929,16 +1029,19 @@ func (a *App) handleGitDeleteCommit(w http.ResponseWriter, r *http.Request) {
 	var request gitDeleteCommitRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 	hash := strings.TrimSpace(request.Hash)
 	if hash == "" {
 		writeError(w, http.StatusBadRequest, "hash is required")
+
 		return
 	}
 	project, worktree, err := a.worktreeByPath(request.Path)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	a.submitGitOperation(w, project, worktree.Path, "commit-delete", "", false, func(ctx context.Context) (gitflow.Result, error) {
@@ -950,20 +1053,24 @@ func (a *App) handleGitTag(w http.ResponseWriter, r *http.Request) {
 	var request gitTagRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 	name := strings.TrimSpace(request.Name)
 	if name == "" {
 		writeError(w, http.StatusBadRequest, "tag name is required")
+
 		return
 	}
 	if request.Annotated && strings.TrimSpace(request.Message) == "" {
 		writeError(w, http.StatusBadRequest, gitflow.ErrEmptyMessage.Error())
+
 		return
 	}
 	project, worktree, err := a.worktreeByPath(request.Path)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	ref := strings.TrimSpace(request.Ref)
@@ -988,16 +1095,19 @@ func (a *App) handleGitPushTag(w http.ResponseWriter, r *http.Request) {
 	var request gitTagNameRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 	name := strings.TrimSpace(request.Name)
 	if name == "" {
 		writeError(w, http.StatusBadRequest, "tag name is required")
+
 		return
 	}
 	project, worktree, err := a.worktreeByPath(request.Path)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	remote := strings.TrimSpace(request.Remote)
@@ -1010,16 +1120,19 @@ func (a *App) handleGitDeleteTag(w http.ResponseWriter, r *http.Request) {
 	var request gitTagNameRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 	name := strings.TrimSpace(request.Name)
 	if name == "" {
 		writeError(w, http.StatusBadRequest, "tag name is required")
+
 		return
 	}
 	project, worktree, err := a.worktreeByPath(request.Path)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	remote := strings.TrimSpace(request.Remote)
@@ -1032,11 +1145,13 @@ func (a *App) handleGitFetch(w http.ResponseWriter, r *http.Request) {
 	var request gitFetchRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 	project, worktree, err := a.worktreeByPath(request.Path)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	prune := a.gitConfigSnapshot().FetchPrune
@@ -1052,11 +1167,13 @@ func (a *App) handleGitPull(w http.ResponseWriter, r *http.Request) {
 	var request gitPullRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 	project, worktree, err := a.worktreeByPath(request.Path)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	strategy := strings.ToLower(strings.TrimSpace(request.Strategy))
@@ -1065,6 +1182,7 @@ func (a *App) handleGitPull(w http.ResponseWriter, r *http.Request) {
 	}
 	if strategy != "ff-only" {
 		writeError(w, http.StatusBadRequest, "only the ff-only pull strategy is supported")
+
 		return
 	}
 	a.submitGitOperation(w, project, worktree.Path, "pull", "", true, func(ctx context.Context) (gitflow.Result, error) {
@@ -1074,6 +1192,7 @@ func (a *App) handleGitPull(w http.ResponseWriter, r *http.Request) {
 		}
 		result, err := a.gitEngine.Pull(ctx, worktree.Path, strategy)
 		result.Checkpoint = checkpoint
+
 		return result, err
 	})
 }
@@ -1082,11 +1201,13 @@ func (a *App) handleGitPush(w http.ResponseWriter, r *http.Request) {
 	var request gitPushRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 	project, worktree, err := a.worktreeByPath(request.Path)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	publish := request.Publish
@@ -1100,14 +1221,17 @@ func (a *App) handleGitCancel(w http.ResponseWriter, r *http.Request) {
 	var request gitCancelRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 	if a.operations == nil {
 		writeError(w, http.StatusInternalServerError, "the Git operation manager is not configured")
+
 		return
 	}
 	if err := a.operations.Cancel(strings.TrimSpace(request.ID)); err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	writeJSON(w, http.StatusAccepted, map[string]bool{"cancelled": true})
@@ -1116,16 +1240,19 @@ func (a *App) handleGitCancel(w http.ResponseWriter, r *http.Request) {
 func (a *App) handleGitOperationOutput(w http.ResponseWriter, r *http.Request) {
 	if a.operations == nil {
 		writeError(w, http.StatusInternalServerError, "the Git operation manager is not configured")
+
 		return
 	}
 	id := strings.TrimSpace(r.URL.Query().Get("id"))
 	if id == "" {
 		writeError(w, http.StatusBadRequest, "id is required")
+
 		return
 	}
 	detail, ok := a.operations.DetailOutput(id)
 	if !ok {
 		writeError(w, http.StatusNotFound, gitflow.ErrUnknownOperation.Error())
+
 		return
 	}
 	writeJSON(w, http.StatusOK, detail)
@@ -1156,17 +1283,20 @@ func (a *App) checkpointWorktree(ctx context.Context, worktree, label string) (s
 	if a.supervisor != nil {
 		a.supervisor.RecordSnapshot(recorder.Worktree.Path, snapshot)
 	}
+
 	return snapshot.Hash, nil
 }
 
 func (a *App) submitGitOperation(w http.ResponseWriter, project ProjectStatus, worktree, kind, message string, gated bool, run func(context.Context) (gitflow.Result, error)) {
 	if a.operations == nil {
 		writeError(w, http.StatusInternalServerError, "the Git operation manager is not configured")
+
 		return
 	}
 	operation, err := a.operations.Submit(project.ID, kind, worktree, message, gated, run)
 	if err != nil {
 		a.writeGitError(w, err)
+
 		return
 	}
 	writeJSON(w, http.StatusAccepted, map[string]any{"operation": operation})
@@ -1176,6 +1306,7 @@ func (a *App) operationsSnapshot() []gitflow.Operation {
 	if a.operations == nil {
 		return []gitflow.Operation{}
 	}
+
 	return a.operations.Snapshot()
 }
 
@@ -1184,6 +1315,7 @@ func (a *App) operationsSnapshot() []gitflow.Operation {
 func (a *App) gitConfigSnapshot() GitConfig {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
+
 	return a.cfg.Git
 }
 
@@ -1206,6 +1338,7 @@ func (a *App) worktreeByPath(raw string) (ProjectStatus, WorktreeStatus, error) 
 			}
 		}
 	}
+
 	return ProjectStatus{}, WorktreeStatus{}, fmt.Errorf("%w: %s", errUnknownWorktree, raw)
 }
 
@@ -1234,6 +1367,7 @@ func (a *App) cleanupDeletedWorktree(ctx context.Context, path string) error {
 				if err := a.historyStore.RemoveWorktree(ctx, entry); err != nil {
 					problems = append(problems, fmt.Sprintf("remove history: %v", err))
 				}
+
 				break
 			}
 		}
@@ -1264,6 +1398,7 @@ func (a *App) cleanupDeletedWorktree(ctx context.Context, path string) error {
 	if len(problems) > 0 {
 		return fmt.Errorf("history cleanup: %s", strings.Join(problems, "; "))
 	}
+
 	return nil
 }
 

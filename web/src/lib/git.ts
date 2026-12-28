@@ -1,5 +1,6 @@
 // Typed client for the project Git endpoints. Reads are project-scoped; the
 // drawer never embeds a path in a URL.
+import { apiCall } from './api';
 
 export interface GitProject {
     id: string;
@@ -305,11 +306,6 @@ export interface GitCommitDetail {
     truncated?: boolean;
 }
 
-async function errorMessage(response: Response): Promise<string> {
-    const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-    return payload?.error ?? `request failed with ${response.status}`;
-}
-
 async function getJSON<T>(path: string, params: Record<string, string | string[]>): Promise<T> {
     const search = new URLSearchParams();
     for (const [key, value] of Object.entries(params)) {
@@ -319,22 +315,11 @@ async function getJSON<T>(path: string, params: Record<string, string | string[]
             search.set(key, value);
         }
     }
-    const response = await fetch(`${path}?${search}`, {
-        headers: { accept: 'application/json' },
-        cache: 'no-store',
-    });
-    if (!response.ok) throw new Error(await errorMessage(response));
-    return (await response.json()) as T;
+    return apiCall<T>('GET', `${path}?${search}`);
 }
 
 async function postJSON<T>(path: string, body: unknown): Promise<T> {
-    const response = await fetch(path, {
-        method: 'POST',
-        headers: { accept: 'application/json', 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-    });
-    if (!response.ok) throw new Error(await errorMessage(response));
-    return (await response.json()) as T;
+    return apiCall<T>('POST', path, body);
 }
 
 export interface RefOption {

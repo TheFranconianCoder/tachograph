@@ -84,6 +84,7 @@ func NewManager(opts ManagerOptions) *Manager {
 		detailLimit = previewLimit
 	}
 	ctx, cancel := context.WithCancel(context.Background())
+
 	return &Manager{
 		gate:         opts.Gate,
 		onChange:     opts.OnChange,
@@ -133,6 +134,7 @@ func (m *Manager) Submit(projectID, kind, worktree, message string, gated bool, 
 	m.mu.Lock()
 	if active := m.active[projectID]; active != "" {
 		m.mu.Unlock()
+
 		return Operation{}, ErrOperationBusy
 	}
 	operationCtx, operationCancel := context.WithCancel(m.ctx)
@@ -145,6 +147,7 @@ func (m *Manager) Submit(projectID, kind, worktree, message string, gated bool, 
 
 	m.changed()
 	go m.run(operationCtx, operation.ID, projectID, gated, run)
+
 	return snapshot, nil
 }
 
@@ -159,15 +162,18 @@ func (m *Manager) Cancel(id string) error {
 	operation, ok := m.operations[id]
 	if !ok {
 		m.mu.Unlock()
+
 		return ErrUnknownOperation
 	}
 	switch operation.State {
 	case OperationSucceeded, OperationFailed, OperationRejected, OperationConflicted, OperationCancelled:
 		m.mu.Unlock()
+
 		return ErrNotCancellable
 	}
 	if operation.State != OperationQueued && operation.Kind != "fetch" {
 		m.mu.Unlock()
+
 		return ErrNotCancellable
 	}
 	cancel := m.cancels[id]
@@ -176,6 +182,7 @@ func (m *Manager) Cancel(id string) error {
 		return ErrNotCancellable
 	}
 	cancel()
+
 	return nil
 }
 
@@ -190,6 +197,7 @@ func (m *Manager) Operation(id string) (Operation, bool) {
 	if !ok {
 		return Operation{}, false
 	}
+
 	return *operation, true
 }
 
@@ -206,6 +214,7 @@ func (m *Manager) DetailOutput(id string) (OperationOutput, bool) {
 	if !ok {
 		return OperationOutput{}, false
 	}
+
 	return OperationOutput{Output: operation.FullOutput, Truncated: operation.OutputTruncated}, true
 }
 
@@ -236,6 +245,7 @@ func (m *Manager) Snapshot() []Operation {
 			operations = append(operations, *operation)
 		}
 	}
+
 	return operations
 }
 
@@ -250,6 +260,7 @@ func (m *Manager) run(ctx context.Context, id, projectID string, gated bool, run
 	var err error
 	execute := func() error {
 		result, err = run(ctx)
+
 		return err
 	}
 	if gated {
@@ -376,6 +387,7 @@ func (m *Manager) worktree(id string) string {
 	if operation, ok := m.operations[id]; ok {
 		return operation.Worktree
 	}
+
 	return ""
 }
 
@@ -398,6 +410,7 @@ func operationID() string {
 	if _, err := rand.Read(buffer); err == nil {
 		return "op_" + hex.EncodeToString(buffer)
 	}
+
 	return fmt.Sprintf("op_%d", time.Now().UnixNano())
 }
 
@@ -409,6 +422,7 @@ func boundOutput(output string, limit int) (string, bool) {
 	if cut <= 0 {
 		cut = limit
 	}
+
 	return output[:cut] + "\n(output truncated)", true
 }
 
@@ -421,6 +435,7 @@ func redactCredentials(output string) string {
 	if output == "" || !strings.Contains(output, "@") {
 		return output
 	}
+
 	return credentialPattern.ReplaceAllString(output, "${1}***@")
 }
 
@@ -431,5 +446,6 @@ func chooseMessage(message string, result Result) string {
 	if result.State != "" {
 		return result.State
 	}
+
 	return ""
 }

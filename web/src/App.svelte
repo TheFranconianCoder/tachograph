@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onMount } from 'svelte';
+    import { Events, Window as WailsWindow } from '@wailsio/runtime';
     import ProjectPanel from './components/ProjectPanel.svelte';
     import RecorderActionsCard from './components/RecorderActionsCard.svelte';
     import RootsCard from './components/RootsCard.svelte';
@@ -14,20 +15,19 @@
         AppLayout,
         Button,
         Chip,
-        Dialog,
         EmptyState,
         Icon,
         PageHeader,
         SearchInput,
+        Spinner,
         Tooltip,
     } from 'tool-roll';
     import ConfirmDialog from './components/ui/ConfirmDialog.svelte';
     import TooltipLayer from './components/ui/TooltipLayer.svelte';
-    import { EventStream } from './lib/events/event-stream';
+    import { apiCall, errorText } from './lib/api';
     import { fetchRemote } from './lib/git';
     import { currentRoute, navigate, startRouter, timelineURL, gitURL, compareURL } from './lib/router';
     import { withMinimumSpin } from './lib/spin';
-    import { claimAsPrimary, claimWindow, focusPrimaryWindow } from './lib/single-window';
     import { rememberTheme, theme, type ThemeMode } from './lib/theme.svelte';
     import type { GitTab, GitURLState, Route } from './lib/router';
     import type { ConnectionState, Project, Status, Worktree } from './lib/types';
@@ -42,72 +42,86 @@
     let copiedPath = $state<string | null>(null);
     let now = $state(Date.now());
     let connection = $state<ConnectionState>('connecting');
+    let loading = $state(true);
+    let bootError = $state('');
     let statusReceivedAt = $state(Date.now());
     let route = $state<Route>(currentRoute());
-    let duplicateWindow = $state(false);
     let settingsOpen = $state(false);
+    let maximized = $state(false);
     let themeMode = $state<ThemeMode>(theme.mode);
     let refreshingStatus = $state(false);
     let refreshingProjects = $state(false);
     let projectsError = $state<string | null>(null);
     let activating = $state<Record<string, boolean>>({});
 
-    const stream = new EventStream({
-        url: '/api/v1/events',
-        onFrame: frame => {
-            if (frame.type !== 'status') return;
-            status = frame.data as Status;
-            statusReceivedAt = Date.now();
-        },
-        onState: state => {
-            connection = state;
-        },
-    });
-
     onMount(() => {
-        claimWindow(() => {
-            duplicateWindow = true;
-            window.close();
-        });
         const stopRouter = startRouter(next => {
             route = next;
         });
-        stream.start();
+        const cancelStatus = Events.On('tachograph:status', event => {
+            status = event.data as Status;
+            statusReceivedAt = Date.now();
+            connection = 'live';
+        });
+        const cancelMaximise = Events.On(Events.Types.Common.WindowMaximise, () => {
+            maximized = true;
+        });
+        const cancelUnmaximise = Events.On(Events.Types.Common.WindowUnMaximise, () => {
+            maximized = false;
+        });
+        const cancelFullscreen = Events.On(Events.Types.Common.WindowFullscreen, () => {
+            maximized = true;
+        });
+        const cancelUnfullscreen = Events.On(Events.Types.Common.WindowUnFullscreen, () => {
+            maximized = false;
+        });
+        void WailsWindow.IsMaximised()
+            .then(value => {
+                maximized = value;
+            })
+            .catch(() => {
+                maximized = false;
+            });
+        void loadBootstrap();
         const timer = window.setInterval(() => {
             now = Date.now();
         }, 5000);
-        const wake = (): void => stream.wake();
-        const visibility = (): void => {
-            if (document.visibilityState === 'visible') stream.wake();
-        };
-        window.addEventListener('focus', wake);
-        window.addEventListener('online', wake);
-        document.addEventListener('visibilitychange', visibility);
         return () => {
             stopRouter();
+            cancelStatus();
+            cancelMaximise();
+            cancelUnmaximise();
+            cancelFullscreen();
+            cancelUnfullscreen();
             window.clearInterval(timer);
-            window.removeEventListener('focus', wake);
-            window.removeEventListener('online', wake);
-            document.removeEventListener('visibilitychange', visibility);
-            stream.stop();
         };
     });
 
-    // A manual refresh reads the complete status document directly. If the read
-    // fails, rebuilding the event stream asks for a fresh snapshot instead.
+    // The first read gates the shell so a newly opened GUI shows a small
+    // loading state instead of an empty status card while the service answers.
+    async function loadBootstrap(): Promise<void> {
+        loading = true;
+        bootError = '';
+        try {
+            status = await apiCall<Status>('GET', '/api/v1/status');
+            statusReceivedAt = Date.now();
+            connection = 'live';
+        } catch (cause) {
+            connection = 'offline';
+            bootError = errorText(cause);
+        } finally {
+            loading = false;
+        }
+    }
+
+    // A manual refresh reads the complete status document through Wails.
     async function readStatus(): Promise<void> {
         try {
-            const response = await fetch('/api/v1/status', {
-                headers: { accept: 'application/json' },
-                cache: 'no-store',
-            });
-            if (!response.ok) {
-                throw new Error(`status request failed with ${response.status}`);
-            }
-            status = (await response.json()) as Status;
+            status = await apiCall<Status>('GET', '/api/v1/status');
             statusReceivedAt = Date.now();
+            connection = 'live';
         } catch {
-            stream.restart();
+            connection = 'offline';
         }
     }
 
@@ -197,13 +211,13 @@
     const connectionTitle = $derived.by(() => {
         switch (connection) {
             case 'live':
-                return 'Live updates via SSE';
+                return 'Live updates via Wails events';
             case 'reconnecting':
-                return 'Reconnecting to the local service';
+                return 'Reconnecting to the desktop service';
             case 'offline':
-                return 'Browser offline';
+                return 'Desktop service unavailable';
             default:
-                return 'Connecting to the local service';
+                return 'Connecting to the desktop service';
         }
     });
 
@@ -601,14 +615,12 @@
     });
 
     async function request(path: string, options: RequestInit = {}): Promise<void> {
-        const response = await fetch(path, {
-            headers: { 'content-type': 'application/json', accept: 'application/json' },
-            ...options,
-        });
-        if (!response.ok) {
-            const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-            throw new Error(payload?.error ?? `request failed with ${response.status}`);
-        }
+        const method = options.method ?? 'GET';
+        const body =
+            typeof options.body === 'string' && options.body.trim() !== ''
+                ? JSON.parse(options.body)
+                : undefined;
+        await apiCall(method, path, body);
     }
 
     async function addRoot(): Promise<void> {
@@ -749,19 +761,19 @@
         copied: number;
         errors: string[];
     }> {
-        const response = await fetch('/api/v1/lifecycle/apply', {
-            method: 'POST',
-            headers: { accept: 'application/json' },
-        });
-        if (!response.ok) {
-            const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-            throw new Error(payload?.error ?? `request failed with ${response.status}`);
-        }
-        return (await response.json()) as {
-            worktrees: number;
-            copied: number;
-            errors: string[];
-        };
+        return apiCall('POST', '/api/v1/lifecycle/apply');
+    }
+
+    function minimizeWindow(): void {
+        void WailsWindow.Minimise().catch(() => {});
+    }
+
+    function toggleMaximizeWindow(): void {
+        void WailsWindow.ToggleMaximise().catch(() => {});
+    }
+
+    function closeWindow(): void {
+        void WailsWindow.Close().catch(() => {});
     }
 
     async function copyPath(path: string): Promise<void> {
@@ -778,6 +790,27 @@
     }
 </script>
 
+{#if loading}
+    <div class="boot-state">
+        <div class="boot-state__card">
+            <div class="boot-state__row">
+                <Spinner size={20} label="Loading Tachograph" />
+                <span class="muted">Loading Tachograph…</span>
+            </div>
+        </div>
+    </div>
+{:else if bootError && !status}
+    <div class="boot-state">
+        <div class="boot-state__card boot-state__stack">
+            <Alert tone="danger" title="Tachograph could not start">
+                {bootError}
+            </Alert>
+            <div class="boot-state__row boot-state__row--start">
+                <Button variant="primary" onclick={() => void loadBootstrap()}>Retry</Button>
+            </div>
+        </div>
+    </div>
+{:else}
 <AppLayout
     brandIcon="/icon.svg"
     brandName="Tachograph"
@@ -786,6 +819,11 @@
     bind:theme={themeMode}
     onsettings={() => (settingsOpen = true)}
     onthemechange={handleThemeChange}
+    windowControls
+    {maximized}
+    onminimize={minimizeWindow}
+    onmaximize={toggleMaximizeWindow}
+    onclose={closeWindow}
 >
     {#snippet profile()}
         <Tooltip text={connectionTitle}>
@@ -855,7 +893,6 @@
                         {busy}
                         loading={busyAction === 'recording'}
                         onToggleRecording={toggleRecording}
-                        onToggleAutostart={toggleAutostart}
                     />
                 </div>
             </section>
@@ -947,41 +984,6 @@
         </section>
         </div>    </div>
 </AppLayout>
-
-    <Dialog
-        open={duplicateWindow}
-        title="Tachograph is already open"
-        description="Only one UI window can be active. Focus the existing window, or close this tab manually."
-        width="420px"
-        onClose={() => {}}
-    >
-        <p class="muted">
-            A second window cannot monitor the service at the same time. Focus the existing window
-            or take over in this tab.
-        </p>
-        {#snippet footer()}
-            <Button
-                variant="ghost"
-                size="sm"
-                onclick={() => {
-                    claimAsPrimary();
-                    duplicateWindow = false;
-                }}
-            >
-                Use this window
-            </Button>
-            <Button
-                variant="primary"
-                size="sm"
-                onclick={() => {
-                    focusPrimaryWindow();
-                    window.close();
-                }}
-            >
-                Focus existing window
-            </Button>
-        {/snippet}
-    </Dialog>
 
     {#if timelineWorktree}
         {#key timelineWorktree.path}
@@ -1077,14 +1079,45 @@
     open={settingsOpen}
     {status}
     theme={themeMode}
+    autostartBusy={busyAction === 'autostart'}
     onThemeChange={changeTheme}
+    onToggleAutostart={toggleAutostart}
     onClose={() => (settingsOpen = false)}
 />
 
 <ConfirmDialog />
 <TooltipLayer />
+{/if}
 
 <style>
+    .boot-state {
+        display: grid;
+        height: 100vh;
+        place-items: center;
+        padding: 24px;
+    }
+
+    .boot-state__card {
+        width: min(520px, 100%);
+    }
+
+    .boot-state__row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+    }
+
+    .boot-state__row--start {
+        justify-content: flex-start;
+    }
+
+    .boot-state__stack {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
     .projects-error {
         margin: 0 0 12px;
     }

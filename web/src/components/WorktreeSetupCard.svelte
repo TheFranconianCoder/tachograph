@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Alert, Button, Checkbox, Icon, IconButton, Input, Tooltip } from 'tool-roll';
+    import { Alert, Button, Card, Checkbox, Icon, IconButton, Input, Tooltip } from 'tool-roll';
 
     import type { WorktreeSetup } from '../lib/types';
 
@@ -99,6 +99,7 @@
     }
 </script>
 
+<Card padding="none">
 <details class="collapsible-card">
     <summary class="collapsible-card__head">
         <span class="collapsible-card__title">Worktree setup</span>
@@ -195,14 +196,11 @@
         {/if}
     </div>
 </details>
+</Card>
 
 <style>
     .collapsible-card {
         min-width: 0;
-        border: 1px solid var(--tr-line);
-        border-radius: var(--tr-radius-lg);
-        background: var(--tr-bg-elevated);
-        box-shadow: var(--tr-shadow-1);
     }
 
     .collapsible-card__head {

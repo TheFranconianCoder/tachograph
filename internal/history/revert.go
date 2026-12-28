@@ -123,6 +123,7 @@ func (r *Recorder) Revert(ctx context.Context, from, to string, selected ...stri
 		case "R":
 			if file.OldPath == "" {
 				result.Skipped = append(result.Skipped, file.Path)
+
 				continue
 			}
 			outcome, err := r.restoreFromCommit(ctx, base, file.OldPath, root)
@@ -153,6 +154,7 @@ func (r *Recorder) Revert(ctx context.Context, from, to string, selected ...stri
 			result.Skipped = append(result.Skipped, path)
 		}
 	}
+
 	return result, nil
 }
 
@@ -170,6 +172,7 @@ func worktreeRoot(r *Recorder) (string, error) {
 	if resolved, err := filepath.EvalSymlinks(root); err == nil {
 		root = resolved
 	}
+
 	return root, nil
 }
 
@@ -204,6 +207,7 @@ func (r *Recorder) restoreFromCommit(ctx context.Context, hash, relPath, root st
 	for _, entry := range entries {
 		if entry.Type != "blob" {
 			outcome.Skipped = append(outcome.Skipped, entry.Path)
+
 			continue
 		}
 		content := blobs[blobIndex]
@@ -211,6 +215,7 @@ func (r *Recorder) restoreFromCommit(ctx context.Context, hash, relPath, root st
 		changed, err := writeRestoredFile(root, entry, content)
 		if err != nil {
 			outcome.Skipped = append(outcome.Skipped, entry.Path)
+
 			continue
 		}
 		if changed {
@@ -219,6 +224,7 @@ func (r *Recorder) restoreFromCommit(ctx context.Context, hash, relPath, root st
 			outcome.Unchanged = append(outcome.Unchanged, entry.Path)
 		}
 	}
+
 	return outcome, nil
 }
 
@@ -238,6 +244,7 @@ func cleanRestorePath(value string) (string, error) {
 	if cleaned == ".git" || strings.HasPrefix(cleaned, ".git/") {
 		return "", fmt.Errorf("the Git directory cannot be restored")
 	}
+
 	return cleaned, nil
 }
 
@@ -271,6 +278,7 @@ func restoreEntries(ctx context.Context, placeholder, hash, relPath string) ([]r
 			Mode: uint32(mode),
 		})
 	}
+
 	return entries, nil
 }
 
@@ -315,6 +323,7 @@ func readBlobs(ctx context.Context, placeholder string, hashes []string) ([][]by
 		}
 		blobs = append(blobs, content)
 	}
+
 	return blobs, nil
 }
 
@@ -345,7 +354,9 @@ func writeRestoredFile(root string, entry restoreEntry, content []byte) (bool, e
 		if info, err := os.Lstat(dest); err == nil && info.IsDir() {
 			return false, fmt.Errorf("destination is a directory")
 		}
+		//nolint:errcheck // replacing a symlink destination is best-effort
 		_ = os.Remove(dest)
+
 		return true, os.Symlink(string(content), dest)
 	}
 
@@ -370,23 +381,34 @@ func writeRestoredFile(root string, entry restoreEntry, content []byte) (bool, e
 	}
 	tmpName := tmp.Name()
 	if _, err := tmp.Write(content); err != nil {
+		//nolint:errcheck // already handling a write error
 		tmp.Close()
+		//nolint:errcheck // best-effort cleanup of the temp file
 		_ = os.Remove(tmpName)
+
 		return false, err
 	}
 	if err := tmp.Chmod(mode); err != nil {
+		//nolint:errcheck // already handling a chmod error
 		tmp.Close()
+		//nolint:errcheck // best-effort cleanup of the temp file
 		_ = os.Remove(tmpName)
+
 		return false, err
 	}
 	if err := tmp.Close(); err != nil {
+		//nolint:errcheck // best-effort cleanup of the temp file
 		_ = os.Remove(tmpName)
+
 		return false, err
 	}
 	if err := os.Rename(tmpName, dest); err != nil {
+		//nolint:errcheck // best-effort cleanup of the temp file
 		_ = os.Remove(tmpName)
+
 		return false, err
 	}
+
 	return true, nil
 }
 
@@ -395,6 +417,7 @@ func modeMatches(current os.FileMode, entryMode uint32) bool {
 	if entryMode&0o111 != 0 {
 		want = 0o755
 	}
+
 	return current.Perm() == want
 }
 
@@ -416,6 +439,7 @@ func deleteRestoredPath(root, relPath string) (bool, error) {
 		if errors.Is(err, os.ErrNotExist) {
 			return false, nil
 		}
+
 		return false, err
 	}
 	if !withinRoot(root, realParent) {
@@ -426,6 +450,7 @@ func deleteRestoredPath(root, relPath string) (bool, error) {
 		if errors.Is(err, os.ErrNotExist) {
 			return false, nil
 		}
+
 		return false, err
 	}
 	if info.IsDir() {
@@ -434,6 +459,7 @@ func deleteRestoredPath(root, relPath string) (bool, error) {
 	if err := os.Remove(dest); err != nil {
 		return false, err
 	}
+
 	return true, nil
 }
 
@@ -442,5 +468,6 @@ func withinRoot(root, path string) bool {
 	if err != nil {
 		return false
 	}
+
 	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))
 }

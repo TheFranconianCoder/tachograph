@@ -74,7 +74,9 @@ func (s *Store) List(ctx context.Context) ([]KnownWorktree, error) {
 				path = config["core.worktree"]
 			}
 			if path == "" {
-				path, _ = runGit(ctx, placeholder, "rev-parse", "--show-toplevel")
+				if resolved, err := runGit(ctx, placeholder, "rev-parse", "--show-toplevel"); err == nil {
+					path = resolved
+				}
 			}
 			if path == "" {
 				continue
@@ -127,6 +129,7 @@ func (s *Store) List(ctx context.Context) ([]KnownWorktree, error) {
 	}
 
 	sort.Slice(known, func(i, j int) bool { return known[i].Path < known[j].Path })
+
 	return known, nil
 }
 
@@ -148,6 +151,7 @@ func readWorktreeConfig(path string) map[string]string {
 		}
 		if strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
 			section = strings.TrimSpace(line[1 : len(line)-1])
+
 			continue
 		}
 		key, value, ok := strings.Cut(line, "=")
@@ -161,6 +165,7 @@ func readWorktreeConfig(path string) map[string]string {
 		}
 		values[key] = unquoteConfigValue(value)
 	}
+
 	return values
 }
 
@@ -169,8 +174,10 @@ func unquoteConfigValue(value string) string {
 		if unquoted, err := strconv.Unquote(value); err == nil {
 			return unquoted
 		}
+
 		return value[1 : len(value)-1]
 	}
+
 	return value
 }
 
@@ -200,6 +207,7 @@ func gitDirForWorktree(worktree string) string {
 	if !filepath.IsAbs(gitDir) {
 		gitDir = filepath.Join(worktree, gitDir)
 	}
+
 	return filepath.Clean(gitDir)
 }
 
@@ -216,6 +224,7 @@ func commonDirForWorktree(worktree string) string {
 	if parent := filepath.Dir(gitDir); filepath.Base(parent) == "worktrees" {
 		return filepath.Dir(parent)
 	}
+
 	return ""
 }
 
@@ -240,9 +249,12 @@ func (s *Store) RemoveWorktree(ctx context.Context, known KnownWorktree) error {
 	repo := filepath.Join(projectDir, "repo")
 	if _, err := os.Stat(repo); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
+			//nolint:errcheck // best-effort cleanup of an empty project dir
 			_ = os.RemoveAll(projectDir)
+
 			return nil
 		}
+
 		return fmt.Errorf("inspect history repo %s: %w", repo, err)
 	}
 	if _, stderr, err := runGitRaw(ctx, repo, "worktree", "prune"); err != nil {
@@ -271,6 +283,7 @@ func (s *Store) RemoveWorktree(ctx context.Context, known KnownWorktree) error {
 		if err := os.RemoveAll(projectDir); err != nil {
 			return fmt.Errorf("remove project store %s: %w", projectDir, err)
 		}
+
 		return nil
 	}
 
@@ -281,6 +294,7 @@ func (s *Store) RemoveWorktree(ctx context.Context, known KnownWorktree) error {
 	if _, stderr, err := runGitRaw(ctx, repo, "gc", "--prune=now", "--quiet"); err != nil {
 		return fmt.Errorf("gc %s: %w (%s)", repo, err, strings.TrimSpace(stderr))
 	}
+
 	return nil
 }
 
@@ -314,10 +328,15 @@ func (s *Store) RecorderFromKnown(known KnownWorktree) *Recorder {
 	}
 	recorder.initManaged = known.InitAt != ""
 	if recorder.initManaged {
-		recorder.initAt, _ = time.Parse(time.RFC3339, known.InitAt)
-		recorder.initFirst, _ = time.Parse(time.RFC3339, known.InitFirst)
+		if parsed, err := time.Parse(time.RFC3339, known.InitAt); err == nil {
+			recorder.initAt = parsed
+		}
+		if parsed, err := time.Parse(time.RFC3339, known.InitFirst); err == nil {
+			recorder.initFirst = parsed
+		}
 		recorder.initPending.Store(!known.InitDone)
 	}
+
 	return recorder
 }
 
@@ -331,6 +350,7 @@ func mainWorktreeFromCommonDir(commonDir string) string {
 	if info, err := os.Stat(parent); err == nil && info.IsDir() {
 		return parent
 	}
+
 	return ""
 }
 
@@ -343,6 +363,7 @@ func isLegacyProjectDir(value string) bool {
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -351,5 +372,6 @@ func configValue(ctx context.Context, dir, key string) string {
 	if err != nil || code != 0 {
 		return ""
 	}
+
 	return value
 }

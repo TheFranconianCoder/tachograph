@@ -12,6 +12,7 @@ import (
 func (a *App) autostartSnapshot() bool {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
+
 	return a.cfg.Autostart
 }
 
@@ -27,6 +28,7 @@ func (a *App) autostartOptions() (autostart.Options, error) {
 		filepath.Clean(a.cfgPath) != filepath.Clean(defaultPath) {
 		args = append(args, "--config", a.cfgPath)
 	}
+
 	return autostart.Options{Executable: executable, Args: args}, nil
 }
 
@@ -39,6 +41,7 @@ func (a *App) disableAutostartEntry() {
 	options, err := a.autostartOptions()
 	if err != nil {
 		a.log.Warn("could not resolve the autostart command", "err", err)
+
 		return
 	}
 	if _, err := autostart.Sync(false, options); err != nil {
@@ -50,11 +53,13 @@ func (a *App) syncAutostart() {
 	options, err := a.autostartOptions()
 	if err != nil {
 		a.log.Warn("could not resolve the autostart command", "err", err)
+
 		return
 	}
 	result, err := autostart.Sync(a.cfg.Autostart, options)
 	if err != nil {
 		a.log.Warn("could not sync autostart", "err", err)
+
 		return
 	}
 	if a.cfg.Autostart {
@@ -67,6 +72,7 @@ func (a *App) syncAutostart() {
 func (a *App) handleAutostart(w http.ResponseWriter, r *http.Request) {
 	if a.opts.Socket != "" {
 		writeError(w, http.StatusConflict, "autostart is managed by Portier in socket mode")
+
 		return
 	}
 	var request struct {
@@ -74,16 +80,19 @@ func (a *App) handleAutostart(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 
 	options, err := a.autostartOptions()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
+
 		return
 	}
 	if _, err := autostart.Sync(request.Enabled, options); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not update autostart: "+err.Error())
+
 		return
 	}
 
@@ -93,6 +102,7 @@ func (a *App) handleAutostart(w http.ResponseWriter, r *http.Request) {
 	if err := SaveConfig(a.cfgPath, cfg); err != nil {
 		a.mu.Unlock()
 		writeError(w, http.StatusInternalServerError, err.Error())
+
 		return
 	}
 	a.cfg = cfg

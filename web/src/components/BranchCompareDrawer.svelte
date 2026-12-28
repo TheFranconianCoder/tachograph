@@ -17,6 +17,7 @@
     import { forgeCompareLink } from '../lib/forge';
     import { withMinimumSpin } from '../lib/spin';
     import { resolvedTheme } from '../lib/theme.svelte';
+    import { modalFocus } from '../lib/focusTrap';
     import { tooltipAttachment } from '../lib/tooltip.svelte';
 
     interface CompareState {
@@ -273,7 +274,7 @@
 
 <div class="drawer-backdrop" role="presentation" onclick={onClose}></div>
 
-<div class="drawer" role="dialog" aria-modal="true" aria-label="Compare refs">
+<div class="drawer" role="dialog" aria-modal="true" aria-label="Compare refs" {@attach modalFocus} tabindex="-1">
     <header class="drawer-head">
         <div class="drawer-heading">
             <Tooltip text="Back to the previous view">
@@ -372,7 +373,7 @@
                 {/if}
                 {#if forgeLink}
                     <a
-                        class="link-btn"
+                        class="link-btn tr-btn tr-btn--ghost tr-btn--sm"
                         href={forgeLink.url}
                         target="_blank"
                         rel="noreferrer"
@@ -506,18 +507,14 @@
 
                             <div class="commit-diff">
                                 <div class="pane-head">
-                                    <button
-                                        type="button"
-                                        class="icon-toggle"
-                                        aria-expanded={commitSidebarOpen}
-                                        aria-label={commitSidebarOpen ? 'Hide commit details' : 'Show commit details'}
-                                        {@attach tooltipAttachment(() => (commitSidebarOpen ? 'Hide the commit sidebar' : 'Show the commit sidebar'))}
-                                        onclick={() => (commitSidebarOpen = !commitSidebarOpen)}
-                                    >
-                                        <span class={["chevron-toggle", (commitSidebarOpen) && "chevron-toggle--open"]}>
-                                            <Icon name="chevron" size={14} />
-                                        </span>
-                                    </button>
+                                    <Tooltip text={commitSidebarOpen ? 'Hide the commit sidebar' : 'Show the commit sidebar'}>
+                                        <IconButton
+                                            icon={commitSidebarOpen ? 'chevron-left' : 'chevron-right'}
+                                            label={commitSidebarOpen ? 'Hide commit details' : 'Show commit details'}
+                                            size="sm"
+                                            onclick={() => (commitSidebarOpen = !commitSidebarOpen)}
+                                        />
+                                    </Tooltip>
                                     {#if !commitSidebarOpen}
                                         <span class="faint mono">commit {commit.slice(0, 8)}</span>
                                         {#if detail}
@@ -613,18 +610,14 @@
                             </div>
                             <div class="diff-column">
                                 <div class="pane-head">
-                                    <button
-                                        type="button"
-                                        class="icon-toggle"
-                                        aria-expanded={filesOpen}
-                                        aria-label={filesOpen ? 'Hide the file list' : 'Show the file list'}
-                                        {@attach tooltipAttachment(() => (filesOpen ? 'Hide the file list' : 'Show the file list'))}
-                                        onclick={() => (filesOpen = !filesOpen)}
-                                    >
-                                        <span class={["chevron-toggle", (filesOpen) && "chevron-toggle--open"]}>
-                                            <Icon name="chevron" size={14} />
-                                        </span>
-                                    </button>
+                                    <Tooltip text={filesOpen ? 'Hide the file list' : 'Show the file list'}>
+                                        <IconButton
+                                            icon={filesOpen ? 'chevron-left' : 'chevron-right'}
+                                            label={filesOpen ? 'Hide the file list' : 'Show the file list'}
+                                            size="sm"
+                                            onclick={() => (filesOpen = !filesOpen)}
+                                        />
+                                    </Tooltip>
                                     {#if selectedFile}
                                         <span class="faint">Diff</span>
                                         <span class="mono truncate">{selectedFile}</span>
@@ -851,33 +844,7 @@
     }
 
     .link-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        height: 27px;
-        min-width: 0;
-        max-width: 100%;
-        padding: 0 9px;
-        border: 0;
-        border-radius: var(--tr-radius-sm);
-        color: var(--tr-muted);
-        font-size: 12px;
-        font-weight: 520;
-        white-space: nowrap;
         text-decoration: none;
-        transition:
-            background 0.14s var(--tr-ease),
-            color 0.14s var(--tr-ease);
-    }
-
-    .link-btn:hover {
-        background: var(--tr-bg-hover);
-        color: var(--tr-ink);
-    }
-
-    .link-btn:focus-visible {
-        outline: 2px solid var(--tr-accent);
-        outline-offset: 2px;
     }
 
     .compare-grid {
@@ -946,40 +913,10 @@
         font-size: 9px;
     }
 
-    .chevron-toggle {
-        display: inline-flex;
-    }
 
-    .chevron-toggle--open {
-        transform: rotate(180deg);
-    }
 
-    .icon-toggle {
-        display: inline-flex;
-        flex: none;
-        align-items: center;
-        justify-content: center;
-        width: 22px;
-        height: 22px;
-        padding: 0;
-        border: 0;
-        border-radius: var(--tr-radius-sm);
-        background: transparent;
-        color: var(--tr-muted);
-        transition:
-            background 0.14s var(--tr-ease),
-            color 0.14s var(--tr-ease);
-    }
 
-    .icon-toggle:hover {
-        background: var(--tr-bg-hover);
-        color: var(--tr-ink);
-    }
 
-    .icon-toggle:focus-visible {
-        outline: 2px solid var(--tr-accent);
-        outline-offset: 2px;
-    }
 
     .commit-body {
         flex: none;
@@ -1205,6 +1142,12 @@
         .header-compare {
             grid-area: compare;
             justify-content: flex-start;
+        }
+    }
+
+    @media (min-width: 861px) and (max-width: 1280px) {
+        .compare-view:not(.compare-view--collapsed) {
+            grid-template-columns: minmax(300px, 420px) minmax(0, 1fr);
         }
     }
 

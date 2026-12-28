@@ -16,6 +16,7 @@ func execute(t *testing.T, args ...string) (string, error) {
 	root.SetErr(&out)
 	root.SetArgs(normalizeFlags(args))
 	err := root.Execute()
+
 	return out.String(), err
 }
 
@@ -34,11 +35,10 @@ func TestVersionCommand(t *testing.T) {
 func TestCommandTree(t *testing.T) {
 	root := newRootCmd()
 	want := map[string]bool{
-		"app": true, "open": true, "status": true, "install": true, "uninstall": true,
-		"restart": true, "apply": true, "history": true, "shell": true, "graph": true,
-		"compare": true, "changes": true, "stage": true, "unstage": true, "commit": true,
-		"squash": true, "merge": true, "tag": true, "combine": true, "fetch": true,
-		"pull": true, "push": true, "version": true,
+		"app": true, "open": true, "status": true, "apply": true, "history": true,
+		"shell": true, "graph": true, "compare": true, "changes": true, "stage": true,
+		"unstage": true, "commit": true, "squash": true, "merge": true, "tag": true,
+		"combine": true, "fetch": true, "pull": true, "push": true, "version": true,
 	}
 	for _, cmd := range root.Commands() {
 		delete(want, cmd.Name())
@@ -67,7 +67,7 @@ func TestHelp(t *testing.T) {
 	if err != nil {
 		t.Fatalf("help failed: %v", err)
 	}
-	for _, want := range []string{"history", "tag", "version", "--config", "--port"} {
+	for _, want := range []string{"history", "tag", "version", "--config", "--port", "--foreground"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("help output missing %q:\n%s", want, out)
 		}

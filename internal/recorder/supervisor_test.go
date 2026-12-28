@@ -115,6 +115,7 @@ func TestIdlePollBacksOffToMax(t *testing.T) {
 
 	waitFor(t, 2*time.Second, func() bool {
 		status, _ := supervisor.Status("/worktree")
+
 		return status.IntervalMs == 80
 	})
 	if calls := fake.Calls(); calls < 2 {
@@ -138,6 +139,7 @@ func TestUnchangedPollDoesNotSpin(t *testing.T) {
 
 	waitFor(t, 2*time.Second, func() bool {
 		status, _ := supervisor.Status("/worktree")
+
 		return status.IntervalMs == 200
 	})
 	calls := fake.Calls()
@@ -165,6 +167,7 @@ func TestWatchingKeepsPollSlow(t *testing.T) {
 	waitFor(t, 2*time.Second, func() bool { return fake.Calls() >= 1 })
 	waitFor(t, 2*time.Second, func() bool {
 		status, _ := supervisor.Status("/worktree")
+
 		return status.IntervalMs == 500
 	})
 	time.Sleep(100 * time.Millisecond)
@@ -393,12 +396,14 @@ func (f *fakeSnapshotter) Snapshot(ctx context.Context) (history.Snapshot, error
 	if at.IsZero() {
 		at = time.Now()
 	}
+
 	return history.Snapshot{Hash: hash, CreatedAt: at}, nil
 }
 
 func (f *fakeSnapshotter) Calls() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+
 	return f.calls
 }
 
@@ -425,6 +430,7 @@ func testRecorder(t *testing.T) *history.Recorder {
 	if err != nil {
 		t.Fatalf("Ensure: %v", err)
 	}
+
 	return recorder
 }
 
@@ -433,6 +439,7 @@ func snapshots(supervisor *Supervisor, path string) int {
 	if !ok {
 		return -1
 	}
+
 	return status.Snapshots
 }
 
@@ -450,12 +457,13 @@ func waitFor(t *testing.T, timeout time.Duration, condition func() bool) {
 
 func mustGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	command := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	command := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...)
 	command.Env = append(os.Environ(), testutil.GitEnv()...)
 	output, err := command.CombinedOutput()
 	if err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, output)
 	}
+
 	return string(output)
 }
 

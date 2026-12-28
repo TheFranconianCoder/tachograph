@@ -35,6 +35,7 @@ func Run(candidate Candidate) error {
 	if !info.IsDir() {
 		return fmt.Errorf("worktree %s is not a directory", candidate.Path)
 	}
+
 	return runShell(candidate)
 }
 
@@ -66,6 +67,7 @@ func Banner(candidate Candidate, color bool) string {
 		if !color {
 			return text
 		}
+
 		return code + text + ansiReset
 	}
 	border := func(left, right string) string {
@@ -86,6 +88,7 @@ func Banner(candidate Candidate, color bool) string {
 		lines = append(lines, "│ "+style(ansiDim, key)+"  "+value+padding+" │")
 	}
 	lines = append(lines, border("╰", "╯"))
+
 	return strings.Join(lines, "\n")
 }
 
@@ -99,6 +102,7 @@ func colorEnabled() bool {
 		return false
 	}
 	info, err := os.Stderr.Stat()
+
 	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }
 
@@ -145,6 +149,7 @@ func environment(candidate Candidate) []string {
 			env = append(env, marker.key+"="+value)
 		}
 	}
+
 	return env
 }
 
@@ -155,11 +160,13 @@ func shellExecutable(envKey, fallback string) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("%s %q: %w", envKey, value, err)
 		}
+
 		return path, nil
 	}
 	path, err := exec.LookPath(fallback)
 	if err != nil {
 		return "", fmt.Errorf("no shell found: %w", err)
 	}
+
 	return path, nil
 }

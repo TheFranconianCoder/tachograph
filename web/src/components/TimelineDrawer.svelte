@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onMount, tick } from 'svelte';
-    import { Alert, Button, Chip, IconButton, SearchInput, Tooltip } from 'tool-roll';
+    import { Alert, Button, Chip, IconButton, Input, SearchInput, Tooltip } from 'tool-roll';
     import DiffView from './DiffView.svelte';
     import Icon from './ui/Icon.svelte';
     import HighlightPath from './ui/HighlightPath.svelte';
@@ -19,6 +19,7 @@
     } from '../lib/timeline';
     import type { SnapshotDetail, TimelineEntry } from '../lib/timeline';
     import { resolvedTheme } from '../lib/theme.svelte';
+    import { modalFocus } from '../lib/focusTrap';
     import { tooltipAttachment } from '../lib/tooltip.svelte';
     import type { Worktree } from '../lib/types';
 
@@ -79,7 +80,7 @@
     let labelDraft = $state('');
     let labelSaving = $state(false);
     let labelError = $state<string | null>(null);
-    let labelInput = $state<HTMLInputElement | null>(null);
+    let labelForm = $state<HTMLFormElement | null>(null);
     let filesOpen = $state(true);
     let now = $state(Date.now());
 
@@ -308,7 +309,7 @@
         labelError = null;
         labelEditing = true;
         await tick();
-        labelInput?.focus();
+        labelForm?.querySelector<HTMLInputElement>('input')?.focus();
     }
 
     function cancelLabelEdit(): void {
@@ -448,7 +449,7 @@
 
 <div class="drawer-backdrop" role="presentation" onclick={onClose}></div>
 
-<div class="drawer" role="dialog" aria-modal="true" aria-label="Project timeline">
+<div class="drawer" role="dialog" aria-modal="true" aria-label="Project timeline" {@attach modalFocus} tabindex="-1">
     <header class="drawer-head">
         <div class="drawer-title">
             <h2>Timeline</h2>
@@ -456,20 +457,17 @@
                 <span class="drawer-sub__name truncate">{projectName || '—'}</span>
                 <span class="drawer-sub__sep" aria-hidden="true">·</span>
                 {#if onOpenChanges}
-                    <button
-                        type="button"
-                        class="branch-chip"
-                        {@attach tooltipAttachment(() => (`Open Changes for ${worktree.branch}`))}
-                        onclick={onOpenChanges}
-                    >
-                        <Icon name="git" size={11} />
-                        <span class="truncate">{worktree.branch}</span>
-                    </button>
+                    <Tooltip text={`Open Changes for ${worktree.branch}`}>
+                        <Chip tone="accent" mono onclick={onOpenChanges}>
+                            <Icon name="git" size={11} />
+                            <span class="truncate">{worktree.branch}</span>
+                        </Chip>
+                    </Tooltip>
                 {:else}
-                    <span class="branch-chip branch-chip--static">
+                    <Chip mono>
                         <Icon name="git" size={11} />
                         <span class="truncate">{worktree.branch}</span>
-                    </span>
+                    </Chip>
                 {/if}
                 <span class="drawer-sub__sep" aria-hidden="true">·</span>
                 <span class="drawer-sub__path truncate">{worktreePath}</span>
@@ -645,13 +643,10 @@
                     {#if !selectedFrom && !all}
                         <div class="label-row">
                             {#if labelEditing}
-                                <form class="label-form" onsubmit={saveLabel}>
-                                    <input
-                                        class="tr-control label-input"
-                                        type="text"
-                                        maxlength="120"
+                                <form class="label-form" onsubmit={saveLabel} bind:this={labelForm}>
+                                    <Input
+                                        class="label-input"
                                         placeholder="Label for this snapshot"
-                                        bind:this={labelInput}
                                         bind:value={labelDraft}
                                         disabled={labelSaving}
                                     />
@@ -678,14 +673,11 @@
                                     </div>
                                 {/if}
                             {:else if detail.label}
-                                <button
-                                    type="button"
-                                    class="label-chip"
-                                    {@attach tooltipAttachment(() => ('Edit label'))}
-                                    onclick={() => void startLabelEdit()}
-                                >
-                                    {detail.label}
-                                </button>
+                                <Tooltip text="Edit label">
+                                    <Chip tone="accent" onclick={() => void startLabelEdit()}>
+                                        {detail.label}
+                                    </Chip>
+                                </Tooltip>
                             {:else}
                                 <Button
                                     variant="ghost"
@@ -779,18 +771,14 @@
 
                     <div class="snapshot-diff">
                         <div class="diff-bar">
-                            <button
-                                type="button"
-                                class="diff-toggle"
-                                aria-expanded={filesOpen}
-                                aria-label={filesOpen ? 'Hide the file list' : 'Show the file list'}
-                                {@attach tooltipAttachment(() => (filesOpen ? 'Hide the file list' : 'Show the file list'))}
-                                onclick={() => (filesOpen = !filesOpen)}
-                            >
-                                <span class={["chevron-toggle", (filesOpen) && "chevron-toggle--open"]}>
-                                    <Icon name="chevron" size={14} />
-                                </span>
-                            </button>
+                            <Tooltip text={filesOpen ? 'Hide the file list' : 'Show the file list'}>
+                                <IconButton
+                                    icon={filesOpen ? 'chevron-left' : 'chevron-right'}
+                                    label={filesOpen ? 'Hide the file list' : 'Show the file list'}
+                                    size="sm"
+                                    onclick={() => (filesOpen = !filesOpen)}
+                                />
+                            </Tooltip>
                             <span class="faint">
                                 {detail.files.length}
                                 {detail.files.length === 1 ? 'file' : 'files'}
@@ -922,43 +910,12 @@
         flex: 1 1 auto;
         min-width: 0;
     }
-
-    .branch-chip {
+    .drawer-sub :global(.tr-chip) {
         display: inline-flex;
-        flex: none;
-        gap: 4px;
         align-items: center;
-        max-width: 18rem;
+        gap: 4px;
         height: 18px;
-        padding: 0 7px;
-        overflow: hidden;
-        border: 0;
-        border-radius: var(--tr-radius-pill);
-        background: var(--tr-accent-soft);
-        color: var(--tr-accent);
-        font-family: var(--tr-font-mono);
         font-size: 9.5px;
-        font-weight: 600;
-        white-space: nowrap;
-    }
-
-    button.branch-chip {
-        cursor: pointer;
-    }
-
-    button.branch-chip:hover {
-        background: var(--tr-accent);
-        color: var(--tr-bg-elevated);
-    }
-
-    button.branch-chip:focus-visible {
-        outline: 2px solid var(--tr-accent);
-        outline-offset: 1px;
-    }
-
-    .branch-chip--static {
-        color: var(--tr-faint);
-        background: var(--tr-bg-muted);
     }
 
     .drawer-filter {
@@ -1205,33 +1162,15 @@
         min-width: 0;
     }
 
-    .label-form .label-input {
+    .label-form :global(.label-input) {
         flex: 1;
         height: 28px;
         font-size: 11px;
     }
 
-    .label-chip {
-        max-width: 100%;
-        overflow: hidden;
-        padding: 2px 8px;
-        border: 1px solid transparent;
-        border-radius: var(--tr-radius-pill);
-        background: var(--tr-accent-soft);
-        color: var(--tr-accent);
-        font-size: 10.5px;
-        font-weight: 600;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        cursor: pointer;
-    }
-
-    .label-chip:hover {
-        border-color: var(--tr-accent);
-    }
-
     .label-row :global(.label-add) {
-        padding-left: 0;
+        margin-left: -2px;
+        padding-left: 2px;
     }
 
     .label-error {
@@ -1309,41 +1248,6 @@
         font-size: 10.5px;
     }
 
-    .diff-toggle {
-        display: inline-flex;
-        flex: none;
-        align-items: center;
-        justify-content: center;
-        width: 22px;
-        height: 22px;
-        padding: 0;
-        border: 0;
-        border-radius: var(--tr-radius-sm);
-        background: transparent;
-        color: var(--tr-muted);
-        transition:
-            background 0.14s var(--tr-ease),
-            color 0.14s var(--tr-ease);
-    }
-
-    .diff-toggle:hover {
-        background: var(--tr-bg-hover);
-        color: var(--tr-ink);
-    }
-
-    .diff-toggle:focus-visible {
-        outline: 2px solid var(--tr-accent);
-        outline-offset: 2px;
-    }
-
-    .chevron-toggle {
-        display: inline-flex;
-    }
-
-    .chevron-toggle--open {
-        transform: rotate(180deg);
-    }
-
     .detail-files {
         flex: 1;
         min-height: 0;
@@ -1388,7 +1292,7 @@
         display: inline-flex;
         flex: none;
         align-items: center;
-        margin-right: 4px;
+        margin-right: 1px;
     }
 
     .detail-file:last-child {
@@ -1458,6 +1362,12 @@
 
     .snapshot-diff .diff-scope {
         margin-top: 0;
+    }
+
+    @media (min-width: 861px) and (max-width: 1280px) {
+        .snapshot-view:not(.snapshot-view--collapsed) {
+            grid-template-columns: minmax(300px, 420px) minmax(0, 1fr);
+        }
     }
 
     @media (max-width: 860px) {

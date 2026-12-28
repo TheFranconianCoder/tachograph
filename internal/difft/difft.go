@@ -28,6 +28,7 @@ func NormalizeTabWidth(width int) int {
 	if width > 0 {
 		return width
 	}
+
 	return DefaultTabWidth
 }
 
@@ -59,11 +60,13 @@ func Resolve(mode, configured string) Tool {
 		if path := find(configured, deltaNames); path != "" {
 			return Tool{Name: ModeDelta, Path: path}
 		}
+
 		return Tool{Name: ModeGit}
 	case ModeDifft:
 		if path := find(configured, difftNames); path != "" {
 			return Tool{Name: ModeDifft, Path: path}
 		}
+
 		return Tool{Name: ModeGit}
 	default:
 		if configured = strings.TrimSpace(configured); configured != "" {
@@ -77,6 +80,7 @@ func Resolve(mode, configured string) Tool {
 		if path := find("", difftNames); path != "" {
 			return Tool{Name: ModeDifft, Path: path}
 		}
+
 		return Tool{Name: ModeGit}
 	}
 }
@@ -86,6 +90,7 @@ func toolName(path string) string {
 	if strings.Contains(strings.ToLower(filepath.Base(path)), "delta") {
 		return ModeDelta
 	}
+
 	return ModeDifft
 }
 
@@ -122,6 +127,7 @@ func find(configured string, names []string) string {
 			return candidates[i]
 		}
 	}
+
 	return ""
 }
 
@@ -132,6 +138,7 @@ func executable(configured string) string {
 	if isExecutable(configured) {
 		return configured
 	}
+
 	return ""
 }
 
@@ -143,6 +150,7 @@ func miseRoots() []string {
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
 		roots = append(roots, filepath.Join(home, ".local", "share", "mise"))
 	}
+
 	return roots
 }
 
@@ -152,6 +160,7 @@ func glob(pattern string) []string {
 		return nil
 	}
 	sort.Strings(matches)
+
 	return matches
 }
 
@@ -160,5 +169,6 @@ func isExecutable(path string) bool {
 	if err != nil || info.IsDir() {
 		return false
 	}
+
 	return info.Mode()&0o111 != 0
 }

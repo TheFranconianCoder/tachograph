@@ -14,10 +14,12 @@ visual rules and made Tool Roll improvements unavailable to Tachograph.
 
 ## Rules & Solutions
 
-- **Tool Roll is the source of truth.** `web/package.json` depends on the pinned Tool Roll
-  release (`github:TheFranconianCoder/tool-roll#v0.5.2`), `web/src/main.ts` imports
-  `tool-roll/style.css`, and components consume `--tr-*` tokens. Tachograph must not declare its
-  own colour palette, radius scale or font family definitions.
+- **Tool Roll is the source of truth.** `web/package.json` pins
+  `github:TheFranconianCoder/tool-roll#v0.6.0` for reproducible release builds.
+  `web/vite.config.ts` aliases the sibling `../../tool-roll` checkout only in `serve` mode so
+  development picks up local Tool Roll changes; production builds resolve the pinned package.
+  `web/src/main.ts` imports `tool-roll/style.css`, and components consume `--tr-*` tokens.
+  Tachograph must not declare its own colour palette, radius scale or font family definitions.
 - **Fonts come from Tool Roll's stack.** Tool Roll's stylesheet loads self-hosted Inter Variable
   and Fira Code (latin 400/600) through its bundled `@fontsource` dependencies; Tachograph has no
   direct font dependencies or font imports. The old JetBrains Mono font is removed, and the OFL
@@ -40,6 +42,11 @@ visual rules and made Tool Roll improvements unavailable to Tachograph.
   branch comparison and partial staging) keep their URL state, keyboard shortcuts and layout
   classes but use Tool Roll controls and tokens. Read-only diff, patch and output regions opt into
   selection with `.tr-selectable`.
-- **Consequences:** visual changes that belong to the shared studio language are made in Tool Roll
-  and released there; Tachograph updates its pinned Tool Roll release tag. A Tool Roll change is
-  not duplicated locally, and the web type check covers component prop usage.
+- **Tool Roll supplies the base; Tachograph owns its app-specific layout choices.** Each app has
+  different space and focus requirements. Do not adapt Tool Roll for Tachograph-only spacing,
+  sizing or focus-ring geometry; keep those overrides in `web/src/app.css` (for example, Tachograph
+  keeps focus rings inside buttons and icon buttons). Shared visual-language changes that belong
+  to every studio app are still made in Tool Roll, released there, and pinned in `web/package.json`.
+- **Consequences:** shared visual-language changes are made in Tool Roll and apply to Steward and
+  Tachograph alike; Tachograph-specific layout and focus adjustments stay local and never require
+  a Tool Roll change. The web type check covers component prop usage.

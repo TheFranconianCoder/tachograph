@@ -125,6 +125,7 @@ func (r *Recorder) Timeline(ctx context.Context, limit, offset int, file string)
 		page.Entries = page.Entries[:limit]
 		page.HasMore = true
 	}
+
 	return page, nil
 }
 
@@ -161,6 +162,7 @@ func (r *Recorder) timelineLowerBound(ctx context.Context) string {
 	if first == "" {
 		return root
 	}
+
 	return r.legacyInitializationBound(ctx, root, first)
 }
 
@@ -174,6 +176,7 @@ func (r *Recorder) initBaseline(ctx context.Context) string {
 	if _, code, err := runGitStatus(ctx, r.Placeholder, "merge-base", "--is-ancestor", hash, "HEAD"); err != nil || code != 0 {
 		return ""
 	}
+
 	return hash
 }
 
@@ -224,6 +227,7 @@ func (r *Recorder) legacyInitializationBound(ctx context.Context, root, first st
 		lower = current.hash
 		previous = current
 	}
+
 	return lower
 }
 
@@ -231,6 +235,7 @@ func (r *Recorder) legacyInitializationBound(ctx context.Context, root, first st
 // modification, deletion, rename or type change.
 func (r *Recorder) onlyAddedBetween(ctx context.Context, from, to string) bool {
 	output, err := runGit(ctx, r.Placeholder, "diff-tree", "--no-commit-id", "--name-only", "-r", "--diff-filter=MDRTU", from, to)
+
 	return err == nil && strings.TrimSpace(output) == ""
 }
 
@@ -243,17 +248,18 @@ func (r *Recorder) BackfillInitialization(ctx context.Context) error {
 	if r.initManaged || r.isMainWorktree() || r.initRefHash(ctx) != "" {
 		return nil
 	}
+
 	return r.Exclusive(func() error {
 		if r.initRefHash(ctx) != "" {
 			return nil
 		}
 		root, err := runGit(ctx, r.Placeholder, "rev-list", "--max-parents=0", "HEAD")
 		if err != nil || root == "" {
-			return nil
+			return nil //nolint:nilerr // missing history is not a backfill failure
 		}
 		subject, err := runGit(ctx, r.Placeholder, "show", "-s", "--format=%s", root)
 		if err != nil {
-			return nil
+			return nil //nolint:nilerr // ignore an unreadable legacy root
 		}
 		if !strings.HasPrefix(subject, "base:") {
 			return nil
@@ -268,11 +274,11 @@ func (r *Recorder) BackfillInitialization(ctx context.Context) error {
 		}
 		date, err := runGit(ctx, r.Placeholder, "show", "-s", "--format=%aI", bound)
 		if err != nil {
-			return nil
+			return nil //nolint:nilerr // ignore a legacy commit without a date
 		}
 		at, err := time.Parse(time.RFC3339, date)
 		if err != nil || time.Since(at) < initAdoptWindow {
-			return nil
+			return nil //nolint:nilerr // invalid or recent dates are not adopted
 		}
 		if err := r.setInitRef(ctx, bound); err != nil {
 			return err
@@ -287,6 +293,7 @@ func (r *Recorder) BackfillInitialization(ctx context.Context) error {
 		if err := r.SetConfig(ctx, initConfigAt, stamp); err != nil {
 			return err
 		}
+
 		return r.SetConfig(ctx, initConfigFirst, stamp)
 	})
 }
@@ -297,6 +304,7 @@ func (r *Recorder) isMainWorktree() bool {
 	if r.Project.MainWorktree == "" || r.Worktree.Path == "" {
 		return false
 	}
+
 	return filepath.Clean(r.Project.MainWorktree) == filepath.Clean(r.Worktree.Path)
 }
 
@@ -308,6 +316,7 @@ func (r *Recorder) firstCommitAfter(ctx context.Context, hash string) string {
 		return ""
 	}
 	first, _, _ := strings.Cut(strings.TrimSpace(commits), "\n")
+
 	return first
 }
 
@@ -349,6 +358,7 @@ func (r *Recorder) SnapshotDetail(ctx context.Context, hash string, files ...str
 		}
 		detail.Truncated = detail.Truncated || diffTruncated
 	}
+
 	return detail, nil
 }
 
@@ -424,6 +434,7 @@ func (r *Recorder) RangeDetail(ctx context.Context, from, to string, files ...st
 			detail.Count = count
 		}
 	}
+
 	return detail, nil
 }
 
@@ -471,6 +482,7 @@ func (r *Recorder) WorktreeDetail(ctx context.Context, files ...string) (Snapsho
 			return SnapshotDetail{}, fmt.Errorf("%w: %s", ErrFileNotInSnapshot, file)
 		}
 		detail.Files = []SnapshotFile{}
+
 		return detail, nil
 	}
 
@@ -497,6 +509,7 @@ func (r *Recorder) WorktreeDetail(ctx context.Context, files ...string) (Snapsho
 			detail.Count = count
 		}
 	}
+
 	return detail, nil
 }
 
@@ -506,6 +519,7 @@ func (r *Recorder) commitDetail(ctx context.Context, hash string) (SnapshotDetai
 		if _, _, checkErr := runGitRaw(ctx, r.Placeholder, "cat-file", "-e", hash+"^{commit}"); checkErr != nil {
 			return SnapshotDetail{}, fmt.Errorf("%w: %s", ErrSnapshotNotFound, hash)
 		}
+
 		return SnapshotDetail{}, fmt.Errorf("snapshot metadata: %w", err)
 	}
 	parts := strings.SplitN(meta, "\x00", 4)
@@ -524,6 +538,7 @@ func (r *Recorder) commitDetail(ctx context.Context, hash string) (SnapshotDetai
 	}
 	detail.Kind, _, _ = classifySubject(detail.Subject)
 	detail.Label = r.labelMap()[detail.Hash]
+
 	return detail, nil
 }
 
@@ -532,6 +547,7 @@ func (r *Recorder) resolveCommit(ctx context.Context, hash string) (string, erro
 	if err != nil {
 		return "", fmt.Errorf("%w: %s", ErrSnapshotNotFound, hash)
 	}
+
 	return strings.TrimSpace(full), nil
 }
 
@@ -566,9 +582,11 @@ func (r *Recorder) changedFiles(ctx context.Context, from, to string) ([]Snapsho
 		files = append(files, SnapshotFile{Path: path, OldPath: oldPath, Status: status})
 		if len(files) >= snapshotMaxFiles {
 			truncated = true
+
 			break
 		}
 	}
+
 	return files, truncated, nil
 }
 
@@ -586,6 +604,7 @@ func (r *Recorder) diffBetween(ctx context.Context, from, to string, files []str
 	if err != nil {
 		return "", "", false, fmt.Errorf("snapshot diff: %w", err)
 	}
+
 	return result.Patch, result.Tool, result.Truncated, nil
 }
 
@@ -603,6 +622,7 @@ func substringPathspec(value string) string {
 		b.WriteRune(r)
 	}
 	b.WriteString("*")
+
 	return b.String()
 }
 
@@ -612,6 +632,7 @@ func hasSnapshotFile(files []SnapshotFile, path string) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -627,6 +648,7 @@ func cleanFileSelection(files []string) []string {
 		seen[file] = true
 		selected = append(selected, file)
 	}
+
 	return selected
 }
 
@@ -644,6 +666,7 @@ func classifySubject(subject string) (kind, branch, head string) {
 				head = inner[at+1:]
 			}
 		}
+
 		return kind, branch, head
 	}
 	if strings.HasPrefix(subject, "archive:") {
@@ -652,5 +675,6 @@ func classifySubject(subject string) (kind, branch, head string) {
 	if strings.HasPrefix(subject, "base:") {
 		return "base", "", ""
 	}
+
 	return "commit", "", ""
 }

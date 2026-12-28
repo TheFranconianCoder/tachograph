@@ -1,0 +1,41 @@
+version: 3
+
+info:
+  companyName: "The Franconian Coder"
+  productName: "Tachograph"
+  productIdentifier: "io.github.thefranconiancoder.tachograph"
+  description: "Local history recorder for every worktree"
+  version: "2.0.0"
+
+dev_mode:
+  root_path: .
+  log_level: warn
+  debounce: 500
+  ignore:
+    dir:
+      - .git
+      - node_modules
+      - web
+      - dist
+      - internal/web/dist
+    file:
+      - .DS_Store
+      - .gitignore
+      - .gitkeep
+      - "*_test.go"
+    watched_extension:
+      - "*.go"
+    git_ignore: true
+  executes:
+    - cmd: wails3 task build:dev
+      type: blocking
+    # Use the argv form so the Wails watcher does not add its own TCP
+    # readiness gate; the Tachograph GUI waits for the dev server itself.
+    - command:
+        - wails3
+        - task
+        - common:dev:frontend
+      type: background
+    - cmd: ./dist/tachograph --gui --port 19211
+      type: primary
+      exit_policy: shutdown

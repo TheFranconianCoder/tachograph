@@ -163,7 +163,8 @@ func (e *Engine) Inventory(ctx context.Context, projectPath string) (Inventory, 
 		Branches:   branches,
 		Tags:       tags,
 		Worktrees:  worktrees,
-		Operations: []Operation{}}, nil
+		Operations: []Operation{},
+	}, nil
 }
 
 func (e *Engine) worktreeList(ctx context.Context, dir string) ([]worktreeEntry, error) {
@@ -195,6 +196,7 @@ func (e *Engine) worktreeList(ctx context.Context, dir string) ([]worktreeEntry,
 		}
 	}
 	appendCurrent()
+
 	return entries, nil
 }
 
@@ -211,6 +213,7 @@ func (e *Engine) RemoteURLs(ctx context.Context, projectPath string) (map[string
 	if err != nil {
 		return nil, err
 	}
+
 	return e.remoteURLs(ctx, project.MainWorktree, remotes)
 }
 
@@ -223,6 +226,7 @@ func (e *Engine) remoteURLs(ctx context.Context, dir string, remotes []string) (
 		}
 		urls[remote] = sanitizeRemoteURL(strings.TrimSpace(url))
 	}
+
 	return urls, nil
 }
 
@@ -236,11 +240,13 @@ func sanitizeRemoteURL(value string) string {
 	switch parsed.Scheme {
 	case "http", "https":
 		parsed.User = nil
+
 		return parsed.String()
 	case "ssh":
 		if parsed.User != nil {
 			parsed.User = url.User(parsed.User.Username())
 		}
+
 		return parsed.String()
 	default:
 		return value
@@ -259,6 +265,7 @@ func (e *Engine) remotes(ctx context.Context, dir string) ([]string, error) {
 		}
 	}
 	sort.Strings(remotes)
+
 	return remotes, nil
 }
 
@@ -357,6 +364,7 @@ func (e *Engine) branches(ctx context.Context, dir string, entries []worktreeEnt
 	}
 
 	sortBranchesByAge(branches)
+
 	return branches, nil
 }
 
@@ -374,6 +382,7 @@ func sortBranchesByAge(branches []Branch) {
 		if branches[i].Remote != branches[j].Remote {
 			return !branches[i].Remote
 		}
+
 		return branches[i].Name < branches[j].Name
 	})
 }
@@ -391,6 +400,7 @@ func sortWorktreesByAge(worktrees []WorktreeState, mainWorktree string) {
 		if !left.Equal(right) {
 			return left.After(right)
 		}
+
 		return worktrees[i].Path < worktrees[j].Path
 	})
 }
@@ -400,6 +410,7 @@ func parseBranchTime(value string) time.Time {
 	if err != nil {
 		return time.Time{}
 	}
+
 	return parsed
 }
 
@@ -411,6 +422,7 @@ func parseTrack(value string) (ahead, behind int, gone bool) {
 		fields := strings.Fields(part)
 		if len(fields) == 1 && fields[0] == "gone" {
 			gone = true
+
 			continue
 		}
 		if len(fields) != 2 {
@@ -423,6 +435,7 @@ func parseTrack(value string) (ahead, behind int, gone bool) {
 			behind = parseInt(fields[1])
 		}
 	}
+
 	return ahead, behind, gone
 }
 
@@ -466,6 +479,7 @@ func (e *Engine) worktreeState(ctx context.Context, entry worktreeEntry) Worktre
 			}
 		}
 	}
+
 	return state
 }
 
@@ -486,11 +500,13 @@ func porcelainModified(line string) bool {
 
 func fileExists(path string) bool {
 	info, err := os.Stat(path)
+
 	return err == nil && !info.IsDir()
 }
 
 func dirExists(path string) bool {
 	info, err := os.Stat(path)
+
 	return err == nil && info.IsDir()
 }
 
@@ -498,5 +514,6 @@ func samePath(left, right string) bool {
 	if left == "" || right == "" {
 		return false
 	}
+
 	return filepath.Clean(left) == filepath.Clean(right)
 }

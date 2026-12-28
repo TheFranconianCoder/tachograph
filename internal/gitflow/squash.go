@@ -44,6 +44,7 @@ func (e *SquashConflictError) Error() string {
 	if len(e.Paths) == 0 {
 		return ErrSquashConflicts.Error()
 	}
+
 	return fmt.Sprintf("%s: %s", ErrSquashConflicts, strings.Join(e.Paths, ", "))
 }
 
@@ -105,6 +106,7 @@ func (e *Engine) SquashPreview(ctx context.Context, targetPath, source string) (
 		}
 		preview.SuggestedMessage = message
 	}
+
 	return preview, nil
 }
 
@@ -169,6 +171,7 @@ func (e *Engine) Squash(ctx context.Context, opts SquashOptions) (Result, error)
 		if len(conflicts) > 0 {
 			return Result{Conflicts: conflicts}, &SquashConflictError{Paths: conflicts}
 		}
+
 		return Result{}, fmt.Errorf("squash merge: %w", err)
 	}
 
@@ -183,6 +186,7 @@ func (e *Engine) Squash(ctx context.Context, opts SquashOptions) (Result, error)
 		return Result{}, err
 	}
 	e.clearSquashState(ctx, dir)
+
 	return Result{State: "succeeded", Output: output, Commit: head}, nil
 }
 
@@ -209,6 +213,7 @@ func (e *Engine) AbortSquash(ctx context.Context, targetPath string) (Result, er
 		return Result{}, fmt.Errorf("abort squash: %w", err)
 	}
 	e.clearSquashState(ctx, dir)
+
 	return Result{State: "succeeded", Output: "aborted squash; target restored to " + shortHash(orig)}, nil
 }
 
@@ -226,6 +231,7 @@ func (e *Engine) targetClean(ctx context.Context, dir string) (bool, error) {
 			return false, nil
 		}
 	}
+
 	return true, nil
 }
 
@@ -238,6 +244,7 @@ func (e *Engine) headCommit(ctx context.Context, dir string) (string, error) {
 	if head == "" {
 		return "", errors.New("resolve HEAD: empty revision")
 	}
+
 	return head, nil
 }
 
@@ -246,6 +253,7 @@ func (e *Engine) commitMessage(ctx context.Context, dir, hash string) (string, e
 	if err != nil {
 		return "", fmt.Errorf("read commit message: %w", err)
 	}
+
 	return message, nil
 }
 
@@ -254,6 +262,7 @@ func (e *Engine) clearSquashState(ctx context.Context, dir string) {
 	if err != nil {
 		return
 	}
+	//nolint:errcheck // squash state cleanup is best-effort
 	_ = os.Remove(filepath.Join(filepath.Clean(strings.TrimSpace(gitDir)), "SQUASH_MSG"))
 }
 
@@ -261,6 +270,7 @@ func shortHash(hash string) string {
 	if len(hash) > 10 {
 		return hash[:10]
 	}
+
 	return hash
 }
 

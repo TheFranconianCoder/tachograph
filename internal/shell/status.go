@@ -65,7 +65,11 @@ func FetchURL(ctx context.Context, base string) (Status, error) {
 	defer func() { _ = response.Body.Close() }()
 
 	if response.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(io.LimitReader(response.Body, 4096))
+		body, readErr := io.ReadAll(io.LimitReader(response.Body, 4096))
+		if readErr != nil {
+			return Status{}, fmt.Errorf("status returned %s", response.Status)
+		}
+
 		return Status{}, fmt.Errorf("status returned %s: %s", response.Status, strings.TrimSpace(string(body)))
 	}
 
@@ -73,5 +77,6 @@ func FetchURL(ctx context.Context, base string) (Status, error) {
 	if err := json.NewDecoder(response.Body).Decode(&status); err != nil {
 		return Status{}, fmt.Errorf("decode status response: %w", err)
 	}
+
 	return status, nil
 }

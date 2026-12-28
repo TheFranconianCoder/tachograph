@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Alert, Button, Chip, Dialog } from 'tool-roll';
+    import { Alert, Button, Chip, Dialog, KeyValueList, type KeyValueItem } from 'tool-roll';
     import Icon from './ui/Icon.svelte';
     import { cancelGitOperation, fetchGitOperationOutput } from '../lib/git';
     import type { GitOperation } from '../lib/git';
@@ -29,7 +29,7 @@
     const canCancel = $derived(operation.kind === 'fetch' && !terminal);
     const duration = $derived(operationDuration(operation, now));
 
-    const metadata = $derived(
+    const metadata = $derived<KeyValueItem[]>(
         [
             { label: 'Kind', value: operation.kind },
             { label: 'State', value: operation.state },
@@ -51,7 +51,9 @@
             { label: 'Message', value: operation.message ?? '' },
             { label: 'Conflicts', value: (operation.conflicts ?? []).join(', ') },
             { label: 'Removed refs', value: (operation.removedRefs ?? []).join(', ') },
-        ].filter(entry => entry.value !== '')
+        ]
+            .filter(entry => entry.value !== '')
+            .map(entry => ({ key: entry.label, value: entry.value, mono: true }))
     );
 
     $effect(() => {
@@ -120,14 +122,9 @@
         <Button variant="primary" size="sm" onclick={onClose}>Close</Button>
     {/snippet}
 
-    <dl class="meta">
-        {#each metadata as entry (entry.label)}
-            <div class="meta-row">
-                <dt>{entry.label}</dt>
-                <dd class="mono tr-selectable">{entry.value}</dd>
-            </div>
-        {/each}
-    </dl>
+    <div class="meta tr-selectable">
+        <KeyValueList items={metadata} />
+    </div>
 
     <div class="output-head">
         <span class="field-label">Output</span>
@@ -156,29 +153,7 @@
 
 <style>
     .meta {
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr);
-        gap: 3px 12px;
         margin: 0 0 14px;
-        font-size: 11px;
-    }
-
-    .meta-row {
-        display: contents;
-    }
-
-    .meta dt {
-        color: var(--tr-faint);
-        font-size: 9.5px;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-    }
-
-    .meta dd {
-        margin: 0;
-        min-width: 0;
-        font-size: 11px;
-        overflow-wrap: anywhere;
     }
 
     .output-head {

@@ -142,6 +142,7 @@ func (a *App) projectsSnapshot() []ProjectStatus {
 		if projects[left].Name == projects[right].Name {
 			return projects[left].CommonDir < projects[right].CommonDir
 		}
+
 		return projects[left].Name < projects[right].Name
 	})
 
@@ -156,6 +157,7 @@ func (a *App) uiProjectsSnapshot() []ProjectStatus {
 	if !a.activeOnlyFilter() {
 		return projects
 	}
+
 	return filterActiveProjects(projects)
 }
 
@@ -166,6 +168,7 @@ func filterActiveProjects(projects []ProjectStatus) []ProjectStatus {
 			filtered = append(filtered, project)
 		}
 	}
+
 	return filtered
 }
 
@@ -184,12 +187,14 @@ func worktreeRefs(projects []ProjectStatus) []WorktreeRef {
 			})
 		}
 	}
+
 	return refs
 }
 
 func (a *App) activeOnlyFilter() bool {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
+
 	return a.cfg.UI.ActiveOnly
 }
 
@@ -204,6 +209,7 @@ func activeProject(project ProjectStatus) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -217,6 +223,7 @@ func (a *App) worktreeStats() map[string]*history.ChangeStats {
 			stats[filepath.Clean(path)] = entry.Stats
 		}
 	}
+
 	return stats
 }
 
@@ -242,6 +249,7 @@ func sortWorktrees(worktrees []WorktreeStatus, mainWorktree string) {
 		if aName != bName {
 			return aName < bName
 		}
+
 		return a.Path < b.Path
 	})
 }
@@ -250,6 +258,7 @@ func samePath(left, right string) bool {
 	if left == "" || right == "" {
 		return false
 	}
+
 	return filepath.Clean(left) == filepath.Clean(right)
 }
 
@@ -267,6 +276,7 @@ func newestSnapshot(worktrees []WorktreeStatus) string {
 			newestTime = parsed
 		}
 	}
+
 	return newest
 }
 
@@ -278,6 +288,7 @@ func snapshotTime(value string) time.Time {
 	if err != nil {
 		return time.Time{}
 	}
+
 	return parsed
 }
 
@@ -286,5 +297,6 @@ func (a *App) rootsSnapshot() []string {
 	defer a.mu.RUnlock()
 	roots := make([]string, len(a.cfg.Roots))
 	copy(roots, a.cfg.Roots)
+
 	return roots
 }

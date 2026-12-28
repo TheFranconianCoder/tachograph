@@ -77,7 +77,7 @@ func TestRevertTriggersSnapshotImmediately(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/revert", strings.NewReader(string(body)))
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/revert", strings.NewReader(string(body)))
 	response := httptest.NewRecorder()
 	app.handleRevert(response, request)
 	if response.Code != http.StatusOK {
@@ -86,6 +86,7 @@ func TestRevertTriggersSnapshotImmediately(t *testing.T) {
 
 	waitForApp(t, 5*time.Second, func() bool {
 		status, ok := supervisor.Status(historyRecorder.Worktree.Path)
+
 		return ok && status.Snapshots >= 1
 	})
 	if content, err := os.ReadFile(filepath.Join(worktree, "a.txt")); err != nil || string(content) != "one\n" {
@@ -101,7 +102,7 @@ func TestJSONResponsesAreNotCached(t *testing.T) {
 	server := httptest.NewServer(app.handler())
 	defer server.Close()
 
-	response, err := http.Get(server.URL + "/api/v1/health")
+	response, err := testHTTPGet(t, server.URL+"/api/v1/health")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +207,7 @@ func TestActivateWorktreeWakesProjectAndSnapshotsChangedWorktree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/worktrees/activate", strings.NewReader(string(body)))
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/worktrees/activate", strings.NewReader(string(body)))
 	response := httptest.NewRecorder()
 	app.handleActivateWorktree(response, request)
 	if response.Code != http.StatusAccepted {
@@ -215,6 +216,7 @@ func TestActivateWorktreeWakesProjectAndSnapshotsChangedWorktree(t *testing.T) {
 
 	waitForApp(t, 5*time.Second, func() bool {
 		status, ok := supervisor.Status(worktreeB)
+
 		return ok && status.Snapshots >= 1
 	})
 	time.Sleep(100 * time.Millisecond)
@@ -249,9 +251,10 @@ func TestActivateWorktreeRejectsUnknownPausedAndEmptyRequests(t *testing.T) {
 	}
 
 	post := func(body string) int {
-		request := httptest.NewRequest(http.MethodPost, "/api/v1/worktrees/activate", strings.NewReader(body))
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/worktrees/activate", strings.NewReader(body))
 		response := httptest.NewRecorder()
 		app.handleActivateWorktree(response, request)
+
 		return response.Code
 	}
 	if got := post(`{"path":""}`); got != http.StatusBadRequest {

@@ -1,0 +1,58 @@
+version: "2"
+
+run:
+  build-tags:
+    - production
+    - purego
+    - nofakecgo
+
+linters:
+  default: none
+  enable:
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    - bodyclose
+    - durationcheck
+    - errname
+    - errorlint
+    - makezero
+    - nilerr
+    - nlreturn
+    - noctx
+    - prealloc
+    - predeclared
+    - unconvert
+    - unparam
+    - whitespace
+  settings:
+    errcheck:
+      check-blank: true
+      # A close on a reader has nothing to report (and nothing to do): the error of
+      # the *work* was already handled.
+      exclude-functions:
+        - (io.Closer).Close
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment
+        # `shadow` is opt-in in the standard tool and flags the idiomatic
+        # `if err := f(); err != nil` inside a function that already has an `err`. It is a style
+        # heuristic, not a correctness check, and every hit here was a deliberate short declaration.
+        - shadow
+    staticcheck:
+      checks:
+        - all
+    errorlint:
+      errorf: true
+      asserts: true
+      comparison: true
+  exclusions:
+    rules:
+      # Test code: unchecked setup errors and unused params are acceptable.
+      - path: _test\.go
+        linters:
+          - errcheck
+          - unparam

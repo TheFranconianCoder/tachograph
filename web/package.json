@@ -1,7 +1,7 @@
 {
     "name": "tachograph-web",
     "private": true,
-    "version": "1.1.0",
+    "version": "2.0.0",
     "type": "module",
     "packageManager": "pnpm@11.13.1",
     "scripts": {
@@ -19,6 +19,7 @@
         "vite": "^8.4.5"
     },
     "dependencies": {
-        "tool-roll": "github:TheFranconianCoder/tool-roll#v0.5.2"
+        "tool-roll": "github:TheFranconianCoder/tool-roll#v0.6.0",
+        "@wailsio/runtime": "3.1.0"
     }
 }

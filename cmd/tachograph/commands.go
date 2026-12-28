@@ -8,19 +8,18 @@ import (
 
 	"github.com/TheFranconianCoder/tachograph/internal/app"
 	"github.com/TheFranconianCoder/tachograph/internal/gitflow"
-	"github.com/TheFranconianCoder/tachograph/internal/portier"
 	"github.com/TheFranconianCoder/tachograph/internal/version"
 )
 
 var (
 	configPath    string
-	configPathErr error
+	errConfigPath error
 )
 
 func newRootCmd() *cobra.Command {
 	path, err := app.ConfigPath()
 	configPath = path
-	configPathErr = err
+	errConfigPath = err
 
 	root := &cobra.Command{
 		Use:   "tachograph",
@@ -41,8 +40,10 @@ Launching it (or app) starts the tray and the local service; the other verbs are
 	root.RunE = func(cmd *cobra.Command, args []string) error {
 		if showVersion {
 			_, err := fmt.Fprintln(cmd.OutOrStdout(), version.Full())
+
 			return err
 		}
+
 		return runApp(opts, configPath)
 	}
 	root.PersistentFlags().StringVar(&configPath, "config", configPath, "config file")
@@ -51,9 +52,6 @@ Launching it (or app) starts the tray and the local service; the other verbs are
 		appCmd(),
 		openCmd(),
 		statusCmd(),
-		installCmd(),
-		uninstallCmd(),
-		restartCmd(),
 		applyCmd(),
 		historyCmd(),
 		shellCmd(),
@@ -72,6 +70,7 @@ Launching it (or app) starts the tray and the local service; the other verbs are
 		pushCmd(),
 		versionCmd(),
 	)
+
 	return root
 }
 
@@ -90,6 +89,7 @@ func normalizeFlags(args []string) []string {
 			out[i] = "-" + arg
 		}
 	}
+
 	return out
 }
 
@@ -104,24 +104,27 @@ func versionCmd() *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			_, err := fmt.Fprintln(cmd.OutOrStdout(), version.Full())
+
 			return err
 		},
 	}
 }
 
 type appOptions struct {
-	headless bool
-	noOpen   bool
-	socket   string
-	debug    bool
-	port     int
+	headless   bool
+	noOpen     bool
+	foreground bool
+	socket     string
+	debug      bool
+	port       int
 }
 
 func addAppFlags(cmd *cobra.Command, opts *appOptions) {
 	f := cmd.Flags()
-	f.BoolVar(&opts.headless, "headless", false, "run without a tray icon")
-	f.BoolVar(&opts.noOpen, "no-open", false, "do not open the UI")
-	f.StringVar(&opts.socket, "socket", "", "listen on a Unix socket (Portier mode)")
+	f.BoolVar(&opts.headless, "headless", false, "run the control service without the desktop window")
+	f.BoolVar(&opts.noOpen, "no-open", false, "start in the tray without showing the window")
+	f.BoolVar(&opts.foreground, "foreground", false, "run the tray in the foreground instead of detaching from the terminal")
+	f.StringVar(&opts.socket, "socket", "", "listen on a Unix socket for headless control")
 	f.BoolVar(&opts.debug, "debug", false, "log writing git commands and verbose diagnostics")
 	f.IntVar(&opts.port, "port", 0, "override the configured port")
 }
@@ -138,6 +141,7 @@ func appCmd() *cobra.Command {
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		return runApp(opts, configPath)
 	}
+
 	return cmd
 }
 
@@ -152,10 +156,11 @@ func openCmd() *cobra.Command {
 		Short: "Open the running UI",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runOpen(configPath, port)
+			return runOpen(cmd.Context(), configPath, port)
 		},
 	}
 	clientPortFlag(cmd, &port)
+
 	return cmd
 }
 
@@ -163,72 +168,14 @@ func statusCmd() *cobra.Command {
 	var port int
 	cmd := &cobra.Command{
 		Use:   "status",
-		Short: "Print the status report",
+		Short: "Print the running service status report",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runStatus(configPath, port)
+			return runStatus(cmd.Context(), configPath, port)
 		},
 	}
 	clientPortFlag(cmd, &port)
-	return cmd
-}
 
-type installOptions struct {
-	name     string
-	mode     string
-	mise     bool
-	miseTool string
-	miseDir  string
-	miseBin  string
-	noOpen   bool
-}
-
-func installCmd() *cobra.Command {
-	opts := installOptions{}
-	cmd := &cobra.Command{
-		Use:   "install",
-		Short: "Register with Portier (requires portier)",
-		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, args []string) error {
-			return runInstall(opts, configPath)
-		},
-	}
-	f := cmd.Flags()
-	f.StringVar(&opts.name, "name", "tachograph", "portier registration name")
-	f.StringVar(&opts.mode, "mode", portier.DefaultMode, "lazy or eager")
-	f.BoolVar(&opts.mise, "mise", false, "run through mise exec")
-	f.StringVar(&opts.miseTool, "mise-tool", "", "mise tool/executable name")
-	f.StringVar(&opts.miseDir, "mise-dir", "", "mise config directory")
-	f.StringVar(&opts.miseBin, "mise-bin", "", "mise binary")
-	f.BoolVar(&opts.noOpen, "no-open", false, "do not open the URL after registration")
-	return cmd
-}
-
-func uninstallCmd() *cobra.Command {
-	var name string
-	cmd := &cobra.Command{
-		Use:   "uninstall",
-		Short: "Remove the Portier registration",
-		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, args []string) error {
-			return runUninstall(name, configPath)
-		},
-	}
-	cmd.Flags().StringVar(&name, "name", "", "portier registration name (default: stored or tachograph)")
-	return cmd
-}
-
-func restartCmd() *cobra.Command {
-	var name string
-	cmd := &cobra.Command{
-		Use:   "restart",
-		Short: "Restart the Portier-managed instance",
-		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, args []string) error {
-			return runRestart(name, configPath)
-		},
-	}
-	cmd.Flags().StringVar(&name, "name", "", "portier registration name (default: stored or tachograph)")
 	return cmd
 }
 
@@ -243,6 +190,7 @@ func applyCmd() *cobra.Command {
 		},
 	}
 	clientPortFlag(cmd, &port)
+
 	return cmd
 }
 
@@ -256,6 +204,7 @@ func historyCmd() *cobra.Command {
 		},
 	}
 	cmd.AddCommand(historyCommand("init"), historyCommand("snapshot"))
+
 	return cmd
 }
 
@@ -279,11 +228,13 @@ func historyCommand(name string) *cobra.Command {
 			if len(args) == 1 {
 				path = args[0]
 			}
+
 			return runHistory(name, opts, path, configPath)
 		},
 	}
 	cmd.Flags().StringVar(&opts.dataDir, "data-dir", "", "history root (default: from config or XDG data directory)")
 	cmd.Flags().BoolVar(&opts.debug, "debug", false, "log writing git commands")
+
 	return cmd
 }
 
@@ -298,6 +249,7 @@ func shellCmd() *cobra.Command {
 		},
 	}
 	clientPortFlag(cmd, &port)
+
 	return cmd
 }
 
@@ -321,6 +273,7 @@ func graphCmd() *cobra.Command {
 	clientPortFlag(cmd, &opts.port)
 	f.IntVar(&opts.limit, "limit", 0, "commit window; defaults to git.graphLimit")
 	f.BoolVar(&opts.asJSON, "json", false, "print the structured graph")
+
 	return cmd
 }
 
@@ -346,6 +299,7 @@ func compareCmd() *cobra.Command {
 	f.StringVar(&opts.file, "file", "", "limit the patch to one path")
 	f.StringVar(&opts.mode, "mode", "feature", "feature (merge base) or both")
 	f.BoolVar(&opts.asJSON, "json", false, "print the structured comparison")
+
 	return cmd
 }
 
@@ -366,6 +320,7 @@ func changesCmd() *cobra.Command {
 	}
 	clientPortFlag(cmd, &opts.port)
 	cmd.Flags().BoolVar(&opts.asJSON, "json", false, "print the structured change list")
+
 	return cmd
 }
 
@@ -396,6 +351,7 @@ func changeOperationCmd(kind string) *cobra.Command {
 	}
 	clientPortFlag(cmd, &opts.port)
 	cmd.Flags().BoolVar(&opts.all, "all", false, "apply to every matching file")
+
 	return cmd
 }
 
@@ -425,6 +381,7 @@ func commitCmd() *cobra.Command {
 	f.BoolVar(&opts.allowPublished, "allow-published", false, "allow amending a published commit")
 	f.BoolVar(&opts.sign, "sign", false, "sign the amended commit even when commit.gpgSign is false")
 	f.BoolVar(&opts.asJSON, "json", false, "print the finished operation")
+
 	return cmd
 }
 
@@ -456,6 +413,7 @@ func squashCmd() *cobra.Command {
 	f.BoolVar(&opts.abort, "abort", false, "abort a pending squash")
 	f.BoolVar(&opts.allowUnrelated, "allow-unrelated", false, "allow unrelated histories")
 	f.BoolVar(&opts.asJSON, "json", false, "print the structured result")
+
 	return cmd
 }
 
@@ -489,6 +447,7 @@ func mergeCmd() *cobra.Command {
 	f.BoolVar(&opts.abort, "abort", false, "abort a pending merge or squash")
 	f.BoolVar(&opts.allowUnrelated, "allow-unrelated", false, "allow unrelated histories")
 	f.BoolVar(&opts.asJSON, "json", false, "print the structured result")
+
 	return cmd
 }
 
@@ -532,6 +491,7 @@ func tagCmd() *cobra.Command {
 	push.Flags().StringVar(&pushOpts.remote, "remote", "", "remote name")
 	push.Flags().BoolVar(&pushOpts.asJSON, "json", false, "print the finished operation")
 	cmd.AddCommand(push)
+
 	return cmd
 }
 
@@ -557,6 +517,7 @@ func combineCmd() *cobra.Command {
 	f.BoolVar(&opts.preview, "preview", false, "show the rewrite plan without changing anything")
 	f.BoolVar(&opts.allowPublished, "allow-published", false, "rewrite commits that exist upstream")
 	f.BoolVar(&opts.asJSON, "json", false, "print the structured result")
+
 	return cmd
 }
 
@@ -585,6 +546,7 @@ func fetchCmd() *cobra.Command {
 	}
 	clientPortFlag(cmd, &opts.port)
 	cmd.Flags().BoolVar(&opts.asJSON, "json", false, "print the finished operation")
+
 	return cmd
 }
 
@@ -600,6 +562,7 @@ func pullCmd() *cobra.Command {
 	}
 	clientPortFlag(cmd, &opts.port)
 	cmd.Flags().BoolVar(&opts.asJSON, "json", false, "print the finished operation")
+
 	return cmd
 }
 
@@ -624,12 +587,14 @@ func pushCmd() *cobra.Command {
 	cmd.Flags().BoolVar(&opts.setUpstream, "set-upstream", false, "publish the branch and set its upstream")
 	cmd.Flags().StringVar(&opts.remote, "remote", "", "remote name; defaults to the branch upstream")
 	cmd.Flags().BoolVar(&opts.asJSON, "json", false, "print the finished operation")
+
 	return cmd
 }
 
 func requireConfigPath() error {
-	if configPathErr != nil {
-		return configPathErr
+	if errConfigPath != nil {
+		return errConfigPath
 	}
+
 	return nil
 }

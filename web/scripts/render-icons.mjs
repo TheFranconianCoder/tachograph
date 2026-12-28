@@ -3,17 +3,13 @@
  *
  * The pictogram in `web/icons/pictogram.svg` (a copy of
  * `studio-page/design/pictograms/tachograph.svg`) is the artwork — the machined-gloss project
- * mark on its quartic-squircle tile (`x⁴ + y⁴ = r⁴`). It is never redrawn, only reframed: the squircle icon keeps the transparent corners, while
- * the full-bleed Apple touch icon puts the graphite background behind it for iOS's own mask. The
- * maskable icons drop the drawn squircle entirely, fill the canvas with the tile's graphite
- * light, and scale the glyph into the central 80% safe-zone circle so Android/One UI's
- * adaptive-icon crop does not cut the artwork or zoom it to the edges. Manifest URLs carry a
- * `?v=N` cache-buster: bump it whenever icon bytes change.
+ * mark on its quartic-squircle tile (`x⁴ + y⁴ = r⁴`). It is never redrawn, only reframed.
+ * The window/tray icon carries the recorder-state badge in the lower-right corner.
  *
  *   node scripts/render-icons.mjs          # write the icons
  *   node scripts/render-icons.mjs --check  # only report what would change
  *
- * sharp is a dev dependency of the web package; it is used here and not by the PWA build.
+ * sharp is a dev dependency of the web package; it is used here and not by the frontend build.
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -27,14 +23,10 @@ const REPO = path.resolve(WEB, '..');
 const PUBLIC = path.join(WEB, 'public');
 const PICTOGRAM = path.join(WEB, 'icons', 'pictogram.svg');
 const APP_DIR = path.join(REPO, 'internal', 'app');
-const TRAY_ICON = path.join(APP_DIR, 'icon.png');
+const APP_ICON = path.join(APP_DIR, 'icon.png');
 
-/** The icon canvas. Every asset is derived from it, so the geometry below is size-independent. */
 const SIZE = 512;
-/** The pictogram's background — the same graphite as the manifest's theme/background color. */
 const BACKGROUND = '#0b0f14';
-/** The tray badge carries the recorder state. The colors are the dark-theme UI accents;
- *  the graphite tile is the backdrop, so they stay readable on any panel. */
 const TRAY_STATES = {
     idle: '#94a3b8',
     polling: '#60a5fa',
@@ -43,7 +35,6 @@ const TRAY_STATES = {
 
 const sharp = require('sharp');
 
-/** appIconSvg is the squircle app icon: the studio pictogram with its project label. */
 function appIconSvg(pictogram) {
     return pictogram
         .replace(/aria-label="[^"]*"/, 'aria-label="Tachograph"')
@@ -53,44 +44,6 @@ function appIconSvg(pictogram) {
         );
 }
 
-/** fullBleedSvg is the square, opaque variant for iOS's apple-touch-icon, which applies its
- *  own squircle mask to an opaque square. */
-/** Maskable safe-zone scale: Android/One UI treats the bitmap as an adaptive icon, masks it
- *  with its own shape and crops its outer bleed. Keeping the glyph within the central 80%
- *  circle leaves the platform in charge of the silhouette and avoids an enlarged, edge-to-edge
- *  mark. */
-const MASKABLE_SCALE = 0.85;
-
-/** maskableSvg is the full-bleed Android icon: no drawn squircle or rim, the tile gradient
- *  fills the whole canvas, and the glyph is centred inside the 80% safe zone. */
-function maskableSvg(pictogram) {
-    let svg = appIconSvg(pictogram);
-    svg = svg.replace(/\n    <path id="tile-shape" d="[^"]*\/>/, '');
-    svg = svg.replace(
-        /\n  <use href="#tile-shape" fill="url\(#tile\)"\/>\n  <use href="#tile-shape" fill="url\(#tileSheen\)"\/>/,
-        `\n  <rect width="${SIZE}" height="${SIZE}" fill="url(#tile)" />\n  <rect width="${SIZE}" height="${SIZE}" fill="url(#tileSheen)" />`
-    );
-    svg = svg.replace(
-        /\n  <g transform="translate\(256 256\) scale\(0\.(?:9765625|953125)\) translate\(-256 -256\)">\s*<use href="#tile-shape"[^>]*\/>\s*<\/g>/g,
-        ''
-    );
-    svg = svg.replace(
-        /\n  <g filter="url\(#lift\)">/,
-        `\n  <g transform="translate(256 256) scale(${MASKABLE_SCALE}) translate(-256 -256)">\n  <g filter="url(#lift)">`
-    );
-    svg = svg.replace(/\n<\/svg>\s*$/, '\n  </g>\n</svg>\n');
-    return svg;
-}
-
-function fullBleedSvg(pictogram) {
-    return appIconSvg(pictogram).replace(
-        /(<svg\b[^>]*>)/,
-        `$1\n  <rect width="${SIZE}" height="${SIZE}" fill="${BACKGROUND}" />`
-    );
-}
-
-/** statusTraySvg adds the recorder-state badge to the lower-right corner. The dark outline
- *  separates it from the artwork and keeps the dot readable when the icon is scaled down. */
 function statusTraySvg(pictogram, accent) {
     const badge = `  <circle cx="416" cy="416" r="46" fill="${accent}" stroke="${BACKGROUND}" stroke-width="20" />\n`;
     return appIconSvg(pictogram).replace('</svg>', `${badge}</svg>`);
@@ -113,21 +66,12 @@ const main = async () => {
     const squircle = appIconSvg(pictogram);
 
     await write(path.join(PUBLIC, 'icon.svg'), Buffer.from(squircle));
-    await write(path.join(PUBLIC, 'icon-192.png'), await png(squircle, 192, { alpha: true }));
-    await write(path.join(PUBLIC, 'icon-512.png'), await png(squircle, 512, { alpha: true }));
-    const maskable = maskableSvg(pictogram);
-    for (const size of [192, 512]) {
-        await write(path.join(PUBLIC, `icon-maskable-${size}.png`), await png(maskable, size, { alpha: false }));
-    }
-    // iOS never sees the SVG and does not read `purpose: maskable`: it wants a plain 180 px
-    // square and applies its own squircle.
-    await write(
-        path.join(PUBLIC, 'apple-touch-icon.png'),
-        await png(fullBleedSvg(pictogram), 180, { alpha: false })
-    );
-    await write(TRAY_ICON, await png(squircle, 32, { alpha: true }));
+    await write(APP_ICON, await png(squircle, 512, { alpha: true }));
     for (const [state, accent] of Object.entries(TRAY_STATES)) {
-        await write(path.join(APP_DIR, `icon-${state}.png`), await png(statusTraySvg(pictogram, accent), 32, { alpha: true }));
+        await write(
+            path.join(APP_DIR, `icon-${state}.png`),
+            await png(statusTraySvg(pictogram, accent), 32, { alpha: true })
+        );
     }
 
     let changed = 0;

@@ -85,8 +85,10 @@ func (e *Engine) Tag(ctx context.Context, opts TagOptions) (Result, error) {
 	result.Output = joinOutput(result.Output, pushed.Output)
 	if err != nil {
 		result.State = "failed"
+
 		return result, err
 	}
+
 	return result, nil
 }
 
@@ -137,6 +139,7 @@ func (e *Engine) PushTag(ctx context.Context, projectPath, name, remote string) 
 			return result, fmt.Errorf("push tag: %w", err)
 		}
 	}
+
 	return Result{State: "succeeded", Output: joinOutput(fmt.Sprintf("pushed tag %s to %s", name, remote), output)}, nil
 }
 
@@ -178,6 +181,7 @@ func (e *Engine) DeleteTag(ctx context.Context, projectPath, name, remote string
 			if isAuthFailure(lower) {
 				return result, fmt.Errorf("%w: run the same command in tachograph shell or a terminal", ErrAuthRequired)
 			}
+
 			return result, fmt.Errorf("delete remote tag: %w", pushErr)
 		}
 		output = append(output, pushed)
@@ -194,6 +198,7 @@ func (e *Engine) DeleteTag(ctx context.Context, projectPath, name, remote string
 		return Result{Output: joinOutput(output...)}, fmt.Errorf("delete tag: %w", err)
 	}
 	output = append(output, fmt.Sprintf("deleted tag %s", name))
+
 	return Result{State: "succeeded", Output: joinOutput(output...)}, nil
 }
 
@@ -204,10 +209,12 @@ func (e *Engine) validateTagName(ctx context.Context, dir, name string) error {
 	if _, code, err := e.runStatus(ctx, dir, "check-ref-format", "refs/tags/"+name); err != nil || code != 0 {
 		return fmt.Errorf("%w: %s", ErrInvalidTag, name)
 	}
+
 	return nil
 }
 
 func (e *Engine) tagExists(ctx context.Context, dir, name string) bool {
 	output, err := e.read(ctx, dir, "rev-parse", "--verify", "--quiet", "refs/tags/"+name)
+
 	return err == nil && strings.TrimSpace(output) != ""
 }

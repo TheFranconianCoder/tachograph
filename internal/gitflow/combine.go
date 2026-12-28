@@ -69,6 +69,7 @@ func (e *Engine) CombinePreview(ctx context.Context, path string, commits []stri
 		for candidate, value := range chain {
 			if value == hash {
 				index = candidate
+
 				break
 			}
 		}
@@ -122,10 +123,7 @@ func (e *Engine) CombinePreview(ctx context.Context, path string, commits []stri
 	if err != nil {
 		return CombinePreview{}, err
 	}
-	published, err := e.publishedSelection(ctx, dir, oldestFirst)
-	if err != nil {
-		return CombinePreview{}, err
-	}
+	published := e.publishedSelection(ctx, dir, oldestFirst)
 
 	return CombinePreview{
 		Path:             dir,
@@ -175,8 +173,9 @@ func (e *Engine) Combine(ctx context.Context, opts CombineOptions) (Result, erro
 		// Put HEAD back where it was. The index already holds the old tip tree,
 		// so the branch and index are restored without touching the worktree.
 		if _, restoreErr := e.run(ctx, dir, "reset", "--soft", preview.Head); restoreErr != nil {
-			return Result{}, fmt.Errorf("combine commits: %w (could not restore HEAD: %v)", err, restoreErr)
+			return Result{}, fmt.Errorf("combine commits: %w (could not restore HEAD: %w)", err, restoreErr)
 		}
+
 		return Result{}, fmt.Errorf("combine commits: %w", err)
 	}
 	head, err := e.headCommit(ctx, dir)
@@ -187,6 +186,7 @@ func (e *Engine) Combine(ctx context.Context, opts CombineOptions) (Result, erro
 	if strings.TrimSpace(output) != "" {
 		summary += "\n" + output
 	}
+
 	return Result{State: "succeeded", Output: summary, Commit: head}, nil
 }
 
@@ -201,6 +201,7 @@ func (e *Engine) firstParentChain(ctx context.Context, dir, head string) ([]stri
 			chain = append(chain, hash)
 		}
 	}
+
 	return chain, nil
 }
 
@@ -209,6 +210,7 @@ func (e *Engine) commitParents(ctx context.Context, dir, hash string) ([]string,
 	if err != nil {
 		return nil, fmt.Errorf("read commit parents: %w", err)
 	}
+
 	return strings.Fields(output), nil
 }
 
@@ -233,6 +235,7 @@ func (e *Engine) commitRows(ctx context.Context, dir string, hashes []string) ([
 		commit.Signature, commit.Signer = normalizeSignature(fields[5], fields[6])
 		commits = append(commits, commit)
 	}
+
 	return commits, nil
 }
 
@@ -250,24 +253,26 @@ func (e *Engine) commitAuthor(ctx context.Context, dir, hash string) (string, er
 	if name == "" || email == "" {
 		return "", nil
 	}
+
 	return fmt.Sprintf("%s <%s>", name, email), nil
 }
 
-func (e *Engine) publishedSelection(ctx context.Context, dir string, hashes []string) (bool, error) {
+func (e *Engine) publishedSelection(ctx context.Context, dir string, hashes []string) bool {
 	upstream, code, err := e.runStatus(ctx, dir, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
 	if err != nil || code != 0 {
-		return false, nil
+		return false
 	}
 	upstream = strings.TrimSpace(upstream)
 	if upstream == "" {
-		return false, nil
+		return false
 	}
 	for _, hash := range hashes {
 		if e.isAncestor(ctx, dir, hash, upstream) {
-			return true, nil
+			return true
 		}
 	}
-	return false, nil
+
+	return false
 }
 
 func cleanCommitHashes(ctx context.Context, e *Engine, dir string, values []string) (map[string]bool, error) {
@@ -283,5 +288,6 @@ func cleanCommitHashes(ctx context.Context, e *Engine, dir string, values []stri
 		}
 		selected[hash] = true
 	}
+
 	return selected, nil
 }

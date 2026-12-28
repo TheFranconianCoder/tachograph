@@ -48,6 +48,7 @@ func DefaultCacheDir() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("resolve home directory: %w", err)
 	}
+
 	return filepath.Join(home, ".local", "share", "tachograph", "git"), nil
 }
 
@@ -62,6 +63,7 @@ func (e *Engine) lockGraph(projectID string) func() {
 	e.cacheMu.Unlock()
 
 	lock.Lock()
+
 	return lock.Unlock
 }
 
@@ -69,6 +71,7 @@ func (e *Engine) cachePath(projectID string) string {
 	if e.cacheDir == "" || projectID == "" {
 		return ""
 	}
+
 	return filepath.Join(e.cacheDir, projectID+"-"+graphCacheFile)
 }
 
@@ -91,6 +94,7 @@ func (e *Engine) loadGraphCache(projectID, commonDir string) *graphCache {
 	if cache.Tips == nil {
 		cache.Tips = map[string]string{}
 	}
+
 	return &cache
 }
 
@@ -112,6 +116,7 @@ func (e *Engine) saveGraphCache(cache *graphCache) {
 	if err := os.WriteFile(temporary, data, 0o644); err != nil {
 		return
 	}
+	//nolint:errcheck // the graph cache is best-effort
 	_ = os.Rename(temporary, path)
 }
 
@@ -158,6 +163,7 @@ func (e *Engine) graphRefTip(ctx context.Context, dir string) (graphRefs, error)
 			// notes, ...). Track their tips for cache invalidation without
 			// turning them into branch chips.
 			tips[full] = commit
+
 			continue
 		}
 		tips[full] = commit
@@ -172,6 +178,7 @@ func (e *Engine) graphRefTip(ctx context.Context, dir string) (graphRefs, error)
 			tips["HEAD"] = strings.TrimSpace(head)
 		}
 	}
+
 	return graphRefs{Refs: refs, Tags: tags, Tips: tips, Decorations: decorations}, nil
 }
 
@@ -199,11 +206,13 @@ func (e *Engine) graphCacheUsable(ctx context.Context, dir string, cache *graphC
 			return false
 		}
 	}
+
 	return true
 }
 
 func (e *Engine) isAncestor(ctx context.Context, dir, ancestor, descendant string) bool {
 	_, code, err := e.runStatus(ctx, dir, "merge-base", "--is-ancestor", ancestor, descendant)
+
 	return err == nil && code == 0
 }
 
@@ -245,6 +254,7 @@ func (e *Engine) graphLog(ctx context.Context, dir string, exclude []string) ([]
 		commits = append(commits, commit)
 	}
 	markUnverifiedSignatures(ctx, e, dir, commits)
+
 	return commits, nil
 }
 
@@ -265,6 +275,7 @@ func (e *Engine) refreshGraph(ctx context.Context, project ProjectRef, refs grap
 			Tips:      refs.Tips,
 			Commits:   commits,
 		})
+
 		return commits, nil
 	}
 
@@ -281,6 +292,7 @@ func (e *Engine) refreshGraph(ctx context.Context, project ProjectRef, refs grap
 		cache.Tags = refs.Tags
 		cache.Tips = refs.Tips
 		e.saveGraphCache(cache)
+
 		return cache.Commits, nil
 	}
 
@@ -301,6 +313,7 @@ func (e *Engine) refreshGraph(ctx context.Context, project ProjectRef, refs grap
 	cache.Tips = refs.Tips
 	cache.Commits = commits
 	e.saveGraphCache(cache)
+
 	return commits, nil
 }
 
@@ -313,6 +326,7 @@ func sameTips(left, right map[string]string) bool {
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -327,5 +341,6 @@ func distinctTips(tips map[string]string) []string {
 		values = append(values, hash)
 	}
 	sort.Strings(values)
+
 	return values
 }

@@ -31,11 +31,13 @@ func TestInstanceLockIsExclusiveAndReusable(t *testing.T) {
 
 func TestSocketAcceptsOnlyLiveListener(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "app.sock")
-	if conn, err := net.DialTimeout("unix", path, 50*time.Millisecond); err == nil {
+	dialer := net.Dialer{Timeout: 50 * time.Millisecond}
+	if conn, err := dialer.DialContext(t.Context(), "unix", path); err == nil {
 		_ = conn.Close()
 		t.Fatal("missing socket unexpectedly accepted")
 	}
-	ln, err := net.Listen("unix", path)
+	var listenConfig net.ListenConfig
+	ln, err := listenConfig.Listen(t.Context(), "unix", path)
 	if err != nil {
 		t.Skipf("unix sockets unavailable: %v", err)
 	}

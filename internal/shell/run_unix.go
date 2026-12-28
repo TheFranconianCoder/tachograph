@@ -17,5 +17,6 @@ func runShell(candidate Candidate) error {
 		return fmt.Errorf("change to worktree %s: %w", candidate.Path, err)
 	}
 	fmt.Fprintln(os.Stderr, Banner(candidate, colorEnabled()))
+
 	return syscall.Exec(executable, []string{executable}, environment(candidate))
 }

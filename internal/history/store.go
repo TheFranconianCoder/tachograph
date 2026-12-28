@@ -77,6 +77,7 @@ func (s *Store) repoLock(projectDir string) *sync.Mutex {
 		lock = &sync.Mutex{}
 		s.locks[projectDir] = lock
 	}
+
 	return lock
 }
 
@@ -89,6 +90,7 @@ func DefaultRoot() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("resolve home directory: %w", err)
 	}
+
 	return filepath.Join(home, ".local", "share", "tachograph", "history"), nil
 }
 
@@ -191,6 +193,7 @@ func (r *Recorder) Summary(ctx context.Context) (HistorySummary, error) {
 	if parsed, err := time.Parse(time.RFC3339, strings.TrimSpace(parts[1])); err == nil {
 		summary.LastSnapshot = parsed
 	}
+
 	return summary, nil
 }
 
@@ -279,6 +282,7 @@ func (s *Store) Ensure(ctx context.Context, worktreePath string) (*Recorder, err
 	if err := recorder.loadInitState(ctx); err != nil {
 		return nil, err
 	}
+
 	return recorder, nil
 }
 
@@ -295,6 +299,7 @@ func (r *Recorder) Exclusive(fn func() error) error {
 		r.lock.Lock()
 		defer r.lock.Unlock()
 	}
+
 	return fn()
 }
 
@@ -331,6 +336,7 @@ func (r *Recorder) Snapshot(ctx context.Context) (Snapshot, error) {
 		if err := r.finishInitialization(ctx); err != nil {
 			return Snapshot{}, err
 		}
+
 		return Snapshot{}, ErrNoChanges
 	}
 
@@ -374,6 +380,7 @@ func (r *Recorder) Snapshot(ctx context.Context) (Snapshot, error) {
 		if err := r.advanceInitialization(ctx, hash, createdAt); err != nil {
 			return Snapshot{}, err
 		}
+
 		return Snapshot{
 			Hash:      hash,
 			Message:   message,
@@ -401,6 +408,7 @@ func (r *Recorder) onlyAdditions(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("inspect staged changes: %w", err)
 	}
+
 	return strings.TrimSpace(output) == "", nil
 }
 
@@ -411,6 +419,7 @@ func (r *Recorder) advanceInitialization(ctx context.Context, hash string, at ti
 		r.initFirst = at
 		// The cap is not correctness-critical; a failed config write is retried
 		// implicitly because every later init snapshot tries again.
+		//nolint:errcheck // best-effort migration; retried on the next snapshot
 		_ = r.SetConfig(ctx, initConfigFirst, at.UTC().Format(time.RFC3339))
 	}
 	if err := r.setInitRef(ctx, hash); err != nil {
@@ -419,6 +428,7 @@ func (r *Recorder) advanceInitialization(ctx context.Context, hash string, at ti
 	if !r.initFirst.IsZero() && at.Sub(r.initFirst) > initMaxWindow {
 		return r.finishInitialization(ctx)
 	}
+
 	return nil
 }
 
@@ -440,6 +450,7 @@ func (r *Recorder) finishInitialization(ctx context.Context) error {
 		return err
 	}
 	r.initPending.Store(false)
+
 	return nil
 }
 
@@ -453,6 +464,7 @@ func (r *Recorder) firstSnapshot(ctx context.Context, hash string) bool {
 	if err != nil {
 		return false
 	}
+
 	return parent == root
 }
 
@@ -468,6 +480,7 @@ func (r *Recorder) initRefHash(ctx context.Context) string {
 	if err != nil {
 		return ""
 	}
+
 	return hash
 }
 
@@ -476,6 +489,7 @@ func (r *Recorder) setInitRef(ctx context.Context, hash string) error {
 	if _, err := runGit(ctx, r.Placeholder, "update-ref", initRefName(r.Worktree.Dir), hash); err != nil {
 		return fmt.Errorf("record initialization baseline: %w", err)
 	}
+
 	return nil
 }
 
@@ -489,6 +503,7 @@ func (r *Recorder) worktreeBusy() bool {
 	if _, err := os.Stat(filepath.Join(r.worktreeGitDir, "index.lock")); err != nil {
 		return false
 	}
+
 	return r.initAt.IsZero() || time.Since(r.initAt) <= initBusyWindow
 }
 
@@ -516,6 +531,7 @@ func (r *Recorder) startInitialization(ctx context.Context, worktreeRoot string)
 	if err := r.SetConfig(ctx, initConfigDone, done); err != nil {
 		return err
 	}
+
 	return r.SetConfig(ctx, initConfigAt, now.UTC().Format(time.RFC3339))
 }
 
@@ -531,6 +547,7 @@ func worktreeIsFresh(worktreePath string, now time.Time) bool {
 	if err != nil {
 		return false
 	}
+
 	return now.Sub(info.ModTime()) <= initAdoptWindow
 }
 
@@ -545,6 +562,7 @@ func (r *Recorder) loadInitState(ctx context.Context) error {
 	if at == "" {
 		r.initManaged = false
 		r.initPending.Store(false)
+
 		return nil
 	}
 	r.initManaged = true
@@ -561,6 +579,7 @@ func (r *Recorder) loadInitState(ctx context.Context) error {
 			r.initFirst = parsed
 		}
 	}
+
 	return nil
 }
 
@@ -580,6 +599,7 @@ func (r *Recorder) cumulativeStats(ctx context.Context, hash string) *ChangeStat
 	if err != nil || strings.TrimSpace(output) == "" {
 		return nil
 	}
+
 	return parseNumstat(output)
 }
 
@@ -600,6 +620,7 @@ func parseNumstat(output string) *ChangeStats {
 			stats.Deleted += deleted
 		}
 	}
+
 	return stats
 }
 
@@ -625,6 +646,7 @@ func (r *Recorder) stageWorktree(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("stage worktree: %w (%s)", err, strings.TrimSpace(stderr))
 	}
+
 	return nil
 }
 
@@ -652,6 +674,7 @@ func quotedRepositoryPaths(message string) []string {
 			paths = append(paths, value)
 		}
 	}
+
 	return paths
 }
 
@@ -686,6 +709,7 @@ func ensureHistoryRepo(ctx context.Context, repo string) error {
 			return fmt.Errorf("create history base commit: %w", err)
 		}
 	}
+
 	return nil
 }
 
@@ -739,6 +763,7 @@ func ensureExcludePaths(repo string, patterns ...string) error {
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		return fmt.Errorf("write history exclude file: %w", err)
 	}
+
 	return nil
 }
 
@@ -761,6 +786,7 @@ func (r *Recorder) Config(ctx context.Context, key string) (string, error) {
 	if code != 0 {
 		return "", fmt.Errorf("git config --get %s exited with code %d", key, code)
 	}
+
 	return value, nil
 }
 
@@ -769,6 +795,7 @@ func (r *Recorder) SetConfig(ctx context.Context, key, value string) error {
 	if _, err := runGit(ctx, r.Placeholder, "config", "--worktree", key, value); err != nil {
 		return fmt.Errorf("set history config %s: %w", key, err)
 	}
+
 	return nil
 }
 
@@ -810,6 +837,7 @@ func ensurePlaceholder(ctx context.Context, repo, placeholder string, worktree W
 			return false, fmt.Errorf("configure history worktree: %w", err)
 		}
 	}
+
 	return fresh, nil
 }
 
@@ -833,6 +861,7 @@ func projectInfo(ctx context.Context, worktree, commonDir string) (string, strin
 			return filepath.Base(mainWorktree), mainWorktree
 		}
 	}
+
 	return filepath.Base(filepath.Dir(commonDir)), ""
 }
 
@@ -842,6 +871,7 @@ func shortHash(value string, length int) string {
 	if length > len(encoded) {
 		length = len(encoded)
 	}
+
 	return encoded[:length]
 }
 
@@ -870,5 +900,6 @@ func slugOr(value, fallback string) string {
 	if slug == "" {
 		return fallback
 	}
+
 	return slug
 }

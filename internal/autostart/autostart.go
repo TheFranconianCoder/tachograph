@@ -4,6 +4,7 @@
 package autostart
 
 import (
+	"context"
 	"encoding/xml"
 	"fmt"
 	"os"
@@ -53,11 +54,13 @@ func syncLinux(enabled bool, opts Options) (Result, error) {
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 			return Result{Path: path}, err
 		}
+
 		return Result{Path: path}, nil
 	}
 	if err := writeFile(path, desktopEntry(opts)); err != nil {
 		return Result{Path: path}, err
 	}
+
 	return Result{Path: path, Enabled: true}, nil
 }
 
@@ -66,6 +69,7 @@ func linuxPath() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("resolve config directory: %w", err)
 	}
+
 	return filepath.Join(configDir, "autostart", "tachograph.desktop"), nil
 }
 
@@ -75,6 +79,7 @@ func desktopEntry(opts Options) string {
 		"Type=Application",
 		"Name=Tachograph",
 		"Comment=Local history recorder for Git worktrees",
+		"Icon=io.github.thefranconiancoder.tachograph",
 		"Exec=" + desktopExec(opts),
 		"Terminal=false",
 		"X-GNOME-Autostart-enabled=true",
@@ -88,6 +93,7 @@ func desktopExec(opts Options) string {
 	for _, arg := range opts.Args {
 		parts = append(parts, quoteDesktop(arg))
 	}
+
 	return strings.Join(parts, " ")
 }
 
@@ -96,6 +102,7 @@ func quoteDesktop(value string) string {
 		return value
 	}
 	replacer := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "`", "\\`", "$", "\\$")
+
 	return `"` + replacer.Replace(value) + `"`
 }
 
@@ -108,11 +115,13 @@ func syncDarwin(enabled bool, opts Options) (Result, error) {
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 			return Result{Path: path}, err
 		}
+
 		return Result{Path: path}, nil
 	}
 	if err := writeFile(path, launchAgent(opts)); err != nil {
 		return Result{Path: path}, err
 	}
+
 	return Result{Path: path, Enabled: true}, nil
 }
 
@@ -121,6 +130,7 @@ func darwinPath() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("resolve home directory: %w", err)
 	}
+
 	return filepath.Join(home, "Library", "LaunchAgents", "dev.tachograph.tray.plist"), nil
 }
 
@@ -133,6 +143,7 @@ func launchAgent(opts Options) string {
 	builder.WriteString("  <key>ProgramArguments</key>\n  <array>\n")
 	for _, value := range append([]string{opts.Executable}, opts.Args...) {
 		builder.WriteString("    <string>")
+		//nolint:errcheck // strings.Builder writes cannot fail
 		_ = xml.EscapeText(&builder, []byte(value))
 		builder.WriteString("</string>\n")
 	}
@@ -140,6 +151,7 @@ func launchAgent(opts Options) string {
 	builder.WriteString("  <key>RunAtLoad</key><true/>\n")
 	builder.WriteString("  <key>KeepAlive</key><false/>\n")
 	builder.WriteString("</dict>\n</plist>\n")
+
 	return builder.String()
 }
 
@@ -149,22 +161,25 @@ func syncWindows(enabled bool, opts Options) (Result, error) {
 	path := key + `\` + name
 
 	if !enabled {
-		command := exec.Command("reg", "delete", key, "/v", name, "/f")
+		command := exec.CommandContext(context.Background(), "reg", "delete", key, "/v", name, "/f")
 		output, err := command.CombinedOutput()
 		if err != nil {
 			message := strings.ToLower(string(output))
 			if strings.Contains(message, "unable to find") || strings.Contains(message, "not find") {
 				return Result{Path: path}, nil
 			}
+
 			return Result{Path: path}, fmt.Errorf("remove autostart entry: %w (%s)", err, strings.TrimSpace(string(output)))
 		}
+
 		return Result{Path: path}, nil
 	}
 
-	command := exec.Command("reg", "add", key, "/v", name, "/t", "REG_SZ", "/d", windowsCommand(opts), "/f")
+	command := exec.CommandContext(context.Background(), "reg", "add", key, "/v", name, "/t", "REG_SZ", "/d", windowsCommand(opts), "/f")
 	if output, err := command.CombinedOutput(); err != nil {
 		return Result{Path: path}, fmt.Errorf("write autostart entry: %w (%s)", err, strings.TrimSpace(string(output)))
 	}
+
 	return Result{Path: path, Enabled: true}, nil
 }
 
@@ -174,6 +189,7 @@ func windowsCommand(opts Options) string {
 	for _, arg := range opts.Args {
 		parts = append(parts, quoteWindows(arg))
 	}
+
 	return strings.Join(parts, " ")
 }
 
@@ -181,6 +197,7 @@ func quoteWindows(value string) string {
 	if value != "" && !strings.ContainsAny(value, " \t\"") {
 		return value
 	}
+
 	return `"` + strings.ReplaceAll(value, `"`, `\"`) + `"`
 }
 
@@ -193,8 +210,11 @@ func writeFile(path, content string) error {
 		return err
 	}
 	if err := os.Rename(tmp, path); err != nil {
+		//nolint:errcheck // best-effort cleanup of the temp file
 		_ = os.Remove(tmp)
+
 		return err
 	}
+
 	return nil
 }

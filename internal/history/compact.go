@@ -64,6 +64,7 @@ func (s *Store) compactProjectAt(ctx context.Context, projectDir string, opts Re
 		if errors.Is(err, os.ErrNotExist) {
 			return result, nil
 		}
+
 		return result, fmt.Errorf("inspect history repo %s: %w", repo, err)
 	}
 
@@ -107,6 +108,7 @@ func (s *Store) compactProjectAt(ctx context.Context, projectDir string, opts Re
 				remap[commit.Hash] = commit.Hash
 			}
 			result.Kept += len(commits)
+
 			continue
 		}
 
@@ -120,6 +122,7 @@ func (s *Store) compactProjectAt(ctx context.Context, projectDir string, opts Re
 				remap[commit.Hash] = commit.Hash
 			}
 			result.Kept += len(commits)
+
 			continue
 		}
 		for oldHash, newHash := range branchRemap {
@@ -193,6 +196,7 @@ func branchCommits(ctx context.Context, repo, ref string) ([]commitInfo, error) 
 			Message: parts[3],
 		})
 	}
+
 	return commits, nil
 }
 
@@ -255,12 +259,14 @@ func planRetention(commits []commitInfo, now time.Time, opts RetentionOptions, p
 		// older than maxAge by design and must not be rewritten on every run.
 		if strings.HasPrefix(commits[i].Message, "archive:") {
 			plan.keep[i] = true
+
 			continue
 		}
 		at := commits[i].Time
 		age := now.Sub(at)
 		if age < 0 {
 			plan.keep[i] = true
+
 			continue
 		}
 
@@ -318,11 +324,13 @@ func planRetention(commits []commitInfo, now time.Time, opts RetentionOptions, p
 	if plan.firstVisibleKept < len(commits) {
 		plan.leadingDropped = plan.firstVisibleKept - protected
 	}
+
 	return plan
 }
 
 func weekKey(at time.Time) string {
 	year, week := at.UTC().ISOWeek()
+
 	return fmt.Sprintf("%04d-W%02d", year, week)
 }
 
@@ -332,6 +340,7 @@ func initRefForBranch(ref string) string {
 	if dir == ref {
 		dir = filepath.Base(ref)
 	}
+
 	return initRefPrefix + dir
 }
 
@@ -342,6 +351,7 @@ func refValue(ctx context.Context, repo, ref string) string {
 	if err != nil {
 		return ""
 	}
+
 	return hash
 }
 
@@ -356,6 +366,7 @@ func commitIndex(commits []commitInfo, hash string) int {
 			return i
 		}
 	}
+
 	return -1
 }
 
@@ -395,6 +406,7 @@ func rewriteBranch(ctx context.Context, repo string, commits []commitInfo, plan 
 	if parent == "" {
 		return "", nil, fmt.Errorf("retention kept no commits")
 	}
+
 	return parent, remap, nil
 }
 
@@ -413,6 +425,7 @@ func commitTree(ctx context.Context, repo, tree, parent string, at time.Time, me
 	if err != nil {
 		return "", fmt.Errorf("commit-tree: %w", err)
 	}
+
 	return strings.TrimSpace(hash), nil
 }
 
@@ -426,5 +439,6 @@ func collectGarbage(ctx context.Context, repo string) error {
 	if _, stderr, err := runGitRaw(ctx, repo, "gc", "--prune=now", "--quiet"); err != nil {
 		return fmt.Errorf("gc: %w (%s)", err, strings.TrimSpace(stderr))
 	}
+
 	return nil
 }

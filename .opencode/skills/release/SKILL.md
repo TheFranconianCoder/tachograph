@@ -75,7 +75,7 @@ plain "release it" authorizes step 4.
 .opencode/skills/release/scripts/release.sh X.Y.Z
 ```
 
-The script re-runs the preflight, builds the PWA, cross-builds
+The script re-runs the preflight, builds the Wails frontend and bindings, cross-builds
 
 - `dist/tachograph-linux-amd64`
 - `dist/tachograph-linux-arm64`

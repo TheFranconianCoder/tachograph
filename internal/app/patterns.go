@@ -19,6 +19,7 @@ func (a *App) worktreePatternsSnapshot() []string {
 	defer a.mu.RUnlock()
 	patterns := make([]string, len(a.cfg.Worktrees.Patterns))
 	copy(patterns, a.cfg.Worktrees.Patterns)
+
 	return patterns
 }
 
@@ -30,11 +31,13 @@ func (a *App) handlePatternAdd(w http.ResponseWriter, r *http.Request) {
 	var request patternRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 	pattern, err := cleanWorktreePattern(request.Pattern)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
+
 		return
 	}
 
@@ -43,6 +46,7 @@ func (a *App) handlePatternAdd(w http.ResponseWriter, r *http.Request) {
 		if existing == pattern {
 			a.mu.Unlock()
 			writeJSON(w, http.StatusOK, map[string]any{"patterns": a.worktreePatternsSnapshot()})
+
 			return
 		}
 	}
@@ -51,6 +55,7 @@ func (a *App) handlePatternAdd(w http.ResponseWriter, r *http.Request) {
 	if err := SaveConfig(a.cfgPath, cfg); err != nil {
 		a.mu.Unlock()
 		writeError(w, http.StatusInternalServerError, err.Error())
+
 		return
 	}
 	a.cfg = cfg
@@ -65,11 +70,13 @@ func (a *App) handlePatternRemove(w http.ResponseWriter, r *http.Request) {
 	var request patternRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+
 		return
 	}
 	pattern := strings.TrimSpace(request.Pattern)
 	if pattern == "" {
 		writeError(w, http.StatusBadRequest, "pattern is required")
+
 		return
 	}
 
@@ -85,6 +92,7 @@ func (a *App) handlePatternRemove(w http.ResponseWriter, r *http.Request) {
 	if err := SaveConfig(a.cfgPath, cfg); err != nil {
 		a.mu.Unlock()
 		writeError(w, http.StatusInternalServerError, err.Error())
+
 		return
 	}
 	a.cfg = cfg
@@ -127,5 +135,6 @@ func cleanWorktreePattern(value string) (string, error) {
 	if _, err := filepath.Glob(expanded); err != nil {
 		return "", fmt.Errorf("pattern %q: %w", value, err)
 	}
+
 	return value, nil
 }

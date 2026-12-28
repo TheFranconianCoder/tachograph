@@ -15,7 +15,7 @@ allow:
   - Zlib
   - BSL-1.0
 
-  # Bundled font families (Inter, Fira Code).
+  # Bundled font families (Inter, Fira Code via Tool Roll).
   - OFL-1.1
 
   # Same license as the project.

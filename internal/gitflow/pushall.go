@@ -31,8 +31,8 @@ type PushAllPreview struct {
 	Worktrees []PushCandidate `json:"worktrees"`
 }
 
-// PushAll previews every worktree of a project for a batch push. It never
-// changes a ref and never contacts a remote.
+// PushAllPreview previews every worktree of a project for a batch push. It
+// never changes a ref and never contacts a remote.
 func (e *Engine) PushAllPreview(ctx context.Context, projectPath string) (PushAllPreview, error) {
 	project, err := e.resolveProject(ctx, projectPath)
 	if err != nil {
@@ -61,8 +61,10 @@ func (e *Engine) PushAllPreview(ctx context.Context, projectPath string) (PushAl
 		if right.Path == project.MainWorktree {
 			return false
 		}
+
 		return left.Path < right.Path
 	})
+
 	return preview, nil
 }
 
@@ -76,28 +78,23 @@ func (e *Engine) pushCandidate(ctx context.Context, entry worktreeEntry, remotes
 	}
 	if len(remotes) == 0 {
 		candidate.Reason = ErrNoRemotes.Error()
+
 		return candidate
 	}
 	if candidate.Detached {
 		candidate.Reason = "HEAD is detached"
+
 		return candidate
 	}
 	if candidate.Dirty {
 		candidate.Reason = "worktree has uncommitted changes"
+
 		return candidate
 	}
 
-	upstream, err := e.upstreamName(ctx, entry.Path)
-	if err != nil {
-		candidate.Reason = err.Error()
-		return candidate
-	}
+	upstream := e.upstreamName(ctx, entry.Path)
 	candidate.Upstream = upstream
-	configured, err := e.branchRemote(ctx, entry.Path, entry.Branch, upstream)
-	if err != nil {
-		candidate.Reason = err.Error()
-		return candidate
-	}
+	configured := e.branchRemote(ctx, entry.Path, entry.Branch, upstream)
 	remote := configured
 	if remote == "" || remote == "." {
 		switch {
@@ -109,6 +106,7 @@ func (e *Engine) pushCandidate(ctx context.Context, entry worktreeEntry, remotes
 	}
 	if remote == "" || !validRemoteName(remote) || !containsString(remotes, remote) {
 		candidate.Reason = "choose a remote for this branch"
+
 		return candidate
 	}
 	candidate.Remote = remote
@@ -124,6 +122,7 @@ func (e *Engine) pushCandidate(ctx context.Context, entry worktreeEntry, remotes
 		}
 	}
 	candidate.Eligible = true
+
 	return candidate
 }
 
@@ -169,12 +168,14 @@ func (e *Engine) PushAll(ctx context.Context, projectPath string, paths []string
 		if !candidate.Eligible {
 			failures++
 			lines = append(lines, fmt.Sprintf("skipped %s: %s", worktreeLabel(candidate), candidate.Reason))
+
 			continue
 		}
 		pushResult, pushErr := e.Push(ctx, candidate.Path, candidate.Upstream == "", candidate.Remote)
 		if pushErr != nil {
 			failures++
 			lines = append(lines, fmt.Sprintf("failed %s: %v", worktreeLabel(candidate), pushErr))
+
 			continue
 		}
 		lines = append(lines, "ok: "+pushSummary(candidate.Branch, candidate.Remote, pushResult.Output))
@@ -183,8 +184,10 @@ func (e *Engine) PushAll(ctx context.Context, projectPath string, paths []string
 	result := Result{State: "succeeded", Output: strings.Join(lines, "\n")}
 	if failures > 0 {
 		result.State = "partial"
+
 		return result, fmt.Errorf("batch push finished with %d of %d branches failed", failures, total)
 	}
+
 	return result, nil
 }
 
@@ -192,5 +195,6 @@ func worktreeLabel(candidate PushCandidate) string {
 	if candidate.Branch != "" {
 		return candidate.Branch
 	}
+
 	return filepath.Base(candidate.Path)
 }

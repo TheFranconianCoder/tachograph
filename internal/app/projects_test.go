@@ -174,7 +174,7 @@ func TestHandleActiveOnlyPersistsConfig(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	a := &App{cfg: DefaultConfig(), cfgPath: path, dirty: newDirtyState()}
 
-	request := httptest.NewRequest(http.MethodPut, "/api/v1/projects/active-only",
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/api/v1/projects/active-only",
 		strings.NewReader(`{"enabled":true}`))
 	response := httptest.NewRecorder()
 	a.handleActiveOnly(response, request)

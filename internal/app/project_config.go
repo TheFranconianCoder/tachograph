@@ -61,6 +61,7 @@ func (c *ProjectCopy) UnmarshalYAML(node *yaml.Node) error {
 		}
 	}
 	*c = ProjectCopy(value)
+
 	return nil
 }
 
@@ -70,6 +71,7 @@ func ProjectConfigPath(mainWorktree string) string {
 	if mainWorktree == "" {
 		return ""
 	}
+
 	return filepath.Join(mainWorktree, ProjectConfigFile)
 }
 
@@ -97,11 +99,13 @@ func LoadProjectConfig(mainWorktree string) (ProjectConfig, error) {
 		if errors.Is(err, io.EOF) {
 			return ProjectConfig{}, nil
 		}
+
 		return ProjectConfig{}, fmt.Errorf("parse %s: %w", path, err)
 	}
 	if err := cfg.validate(); err != nil {
 		return ProjectConfig{}, fmt.Errorf("%s: %w", path, err)
 	}
+
 	return cfg, nil
 }
 
@@ -128,6 +132,7 @@ func (c ProjectConfig) validate() error {
 		}
 		seen[key] = true
 	}
+
 	return nil
 }
 
@@ -146,6 +151,7 @@ func (c ProjectConfig) Actions() ([]LifecycleAction, error) {
 			Overwrite: entry.Overwrite,
 		}})
 	}
+
 	return actions, nil
 }
 
@@ -153,6 +159,7 @@ func (c ProjectCopy) optional() bool {
 	if c.Optional == nil {
 		return true
 	}
+
 	return *c.Optional
 }
 
@@ -162,6 +169,7 @@ func loadProjectActions(mainWorktree string) ([]LifecycleAction, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return cfg.Actions()
 }
 
@@ -181,6 +189,7 @@ func mergeLifecycleActions(global, project []LifecycleAction) []LifecycleAction 
 		key := copyActionKey(action)
 		if position, ok := index[key]; ok && key != "" {
 			merged[position] = action
+
 			continue
 		}
 		if key != "" {
@@ -188,6 +197,7 @@ func mergeLifecycleActions(global, project []LifecycleAction) []LifecycleAction 
 		}
 		merged = append(merged, action)
 	}
+
 	return merged
 }
 
@@ -199,5 +209,6 @@ func copyActionKey(action LifecycleAction) string {
 	if path == "" {
 		return ""
 	}
+
 	return filepath.ToSlash(filepath.Clean(path))
 }

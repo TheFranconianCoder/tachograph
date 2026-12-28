@@ -39,7 +39,7 @@ func TestGitOperationOutputAPI(t *testing.T) {
 
 	get := func(query url.Values) (int, map[string]any) {
 		t.Helper()
-		response, err := http.Get(server.URL + "/api/v1/git/operations/output?" + query.Encode())
+		response, err := testHTTPGet(t, server.URL+"/api/v1/git/operations/output?"+query.Encode())
 		if err != nil {
 			t.Fatalf("GET: %v", err)
 		}
@@ -48,6 +48,7 @@ func TestGitOperationOutputAPI(t *testing.T) {
 		if err := json.NewDecoder(response.Body).Decode(&payload); err != nil {
 			t.Fatalf("decode: %v", err)
 		}
+
 		return response.StatusCode, payload
 	}
 

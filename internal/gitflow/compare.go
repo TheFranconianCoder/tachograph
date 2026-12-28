@@ -157,6 +157,7 @@ func (e *Engine) Compare(ctx context.Context, projectPath, base, head, mode, fil
 	compare.Diff = rendered.Patch
 	compare.DiffTool = rendered.Tool
 	compare.Truncated = compare.Truncated || rendered.Truncated
+
 	return compare, nil
 }
 
@@ -168,6 +169,7 @@ func (e *Engine) countRange(ctx context.Context, dir, base, head string) (ahead,
 	if output, err := e.read(ctx, dir, "rev-list", "--count", head+".."+base); err == nil {
 		behind = parseInt(output)
 	}
+
 	return ahead, behind
 }
 
@@ -180,6 +182,7 @@ func (e *Engine) mergeBase(ctx context.Context, dir, base, head string) (string,
 	if code != 0 {
 		return "", nil
 	}
+
 	return strings.TrimSpace(output), nil
 }
 
@@ -225,6 +228,7 @@ func (e *Engine) rangeCommits(ctx context.Context, dir, base, head string) ([]Co
 			}
 		}
 	}
+
 	return commits, truncated, nil
 }
 
@@ -234,6 +238,7 @@ func (e *Engine) changedFiles(ctx context.Context, dir, from, to string) ([]File
 	if err != nil {
 		return nil, false, fmt.Errorf("list changed files: %w", err)
 	}
+
 	return parseNameStatus(output)
 }
 
@@ -242,6 +247,7 @@ func (e *Engine) worktreeChangedFiles(ctx context.Context, dir, from string) ([]
 	if err != nil {
 		return nil, false, fmt.Errorf("list worktree changes: %w", err)
 	}
+
 	return parseNameStatus(output)
 }
 
@@ -271,6 +277,7 @@ func parseNameStatus(output string) ([]File, bool, error) {
 			return files, true, nil
 		}
 	}
+
 	return files, false, nil
 }
 
@@ -280,5 +287,6 @@ func hasFile(files []File, path string) bool {
 			return true
 		}
 	}
+
 	return false
 }

@@ -1,6 +1,7 @@
 <script lang="ts">
     import {
         Button,
+        Checkbox,
         Dialog,
         FormField,
         KeyValueList,
@@ -16,17 +17,32 @@
         open: boolean;
         status: Status | null;
         theme: ThemeMode;
+        autostartBusy?: boolean;
         onThemeChange: (mode: ThemeMode) => void;
+        onToggleAutostart: (enabled: boolean) => void;
         onClose: () => void;
     }
 
-    let { open, status, theme, onThemeChange, onClose }: Props = $props();
+    let {
+        open,
+        status,
+        theme,
+        autostartBusy = false,
+        onThemeChange,
+        onToggleAutostart,
+        onClose,
+    }: Props = $props();
 
     const themeOptions: SelectOption[] = [
         { value: 'auto', label: 'Follow system' },
         { value: 'light', label: 'Light' },
         { value: 'dark', label: 'Dark' },
     ];
+
+    let autostart = $state(false);
+    $effect(() => {
+        autostart = status?.autostart ?? false;
+    });
 
     const projects = $derived(status?.projects ?? []);
     const worktrees = $derived(projects.reduce((total, project) => total + project.worktrees.length, 0));
@@ -84,6 +100,19 @@
         </section>
 
         <section class="settings-section">
+            <h3>Startup</h3>
+            <span onchange={() => onToggleAutostart(autostart)}>
+                <Checkbox
+                    bind:checked={autostart}
+                    disabled={autostartBusy || !status}
+                    description="Start Tachograph in the tray after login without opening the window."
+                >
+                    Start at login
+                </Checkbox>
+            </span>
+        </section>
+
+        <section class="settings-section">
             <h3>Runtime</h3>
             <KeyValueList items={runtime} />
         </section>
@@ -119,4 +148,5 @@
         font-size: 12.5px;
         font-weight: 650;
     }
+
 </style>

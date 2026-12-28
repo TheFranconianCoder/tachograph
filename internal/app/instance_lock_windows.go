@@ -32,6 +32,7 @@ func acquireInstanceLock(path string) (*instanceLock, error) {
 	lock := &instanceLock{file: file}
 	flags := uint32(windows.LOCKFILE_EXCLUSIVE_LOCK | windows.LOCKFILE_FAIL_IMMEDIATELY)
 	if err := windows.LockFileEx(windows.Handle(file.Fd()), flags, 0, 1, 0, &lock.overlapped); err != nil {
+		//nolint:errcheck // closing the lock file after a failure has no recovery path
 		_ = file.Close()
 		if errors.Is(err, windows.ERROR_LOCK_VIOLATION) {
 			return nil, errInstanceLocked
@@ -53,7 +54,9 @@ func (l *instanceLock) release() {
 	if l == nil || l.file == nil {
 		return
 	}
+	//nolint:errcheck // best-effort release during shutdown
 	_ = windows.UnlockFileEx(windows.Handle(l.file.Fd()), 0, 1, 0, &l.overlapped)
+	//nolint:errcheck // best-effort release during shutdown
 	_ = l.file.Close()
 	l.file = nil
 }

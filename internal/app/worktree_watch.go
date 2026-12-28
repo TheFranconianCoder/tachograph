@@ -34,6 +34,7 @@ func (a *App) worktreeWatchLoop(ctx context.Context) {
 			if !initialized {
 				last = signature
 				initialized = true
+
 				continue
 			}
 			if signature == last {
@@ -80,6 +81,7 @@ func (a *App) worktreeMetadataSignature() string {
 		entries, err := os.ReadDir(filepath.Join(project.CommonDir, "worktrees"))
 		if err != nil {
 			parts = append(parts, project.CommonDir+"|missing")
+
 			continue
 		}
 		names := make([]string, 0, len(entries))
@@ -92,11 +94,13 @@ func (a *App) worktreeMetadataSignature() string {
 		parts = append(parts, project.CommonDir+"|"+strings.Join(names, ","))
 	}
 	sort.Strings(parts)
+
 	return strings.Join(parts, ";")
 }
 
 func (a *App) scanningNow() bool {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
+
 	return a.scanning
 }

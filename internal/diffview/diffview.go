@@ -88,6 +88,7 @@ func (r Request) mode() (mode, error) {
 	if selected != 1 {
 		return 0, errors.New("exactly one diff mode is required")
 	}
+
 	return chosen, nil
 }
 
@@ -115,6 +116,7 @@ func (r Renderer) Render(ctx context.Context, req Request) (Result, error) {
 						return finish(rendered, "delta"), nil
 					}
 				}
+
 				return finish(expandDiffTabs(diff, tabWidth), "git"), nil
 			}
 		} else {
@@ -129,12 +131,14 @@ func (r Renderer) Render(ctx context.Context, req Request) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("render diff: %w", err)
 	}
+
 	return finish(expandDiffTabs(diff, tabWidth), "git"), nil
 }
 
 // finish bounds the patch and reports truncation.
 func finish(patch, tool string) Result {
 	patch, truncated := Bound(patch)
+
 	return Result{Patch: patch, Tool: tool, Truncated: truncated}
 }
 
@@ -147,6 +151,7 @@ func Bound(patch string) (string, bool) {
 	if cut <= 0 {
 		cut = MaxPatchBytes
 	}
+
 	return patch[:cut], true
 }
 
@@ -159,6 +164,7 @@ func (r Request) pathspec() []string {
 	for _, file := range r.Files {
 		pathspec = append(pathspec, LiteralPathspec(file))
 	}
+
 	return pathspec
 }
 
@@ -166,37 +172,37 @@ func (r Request) pathspec() []string {
 func plainArgs(req Request, kind mode) []string {
 	switch kind {
 	case modeRange:
-		args := []string{"diff", "--find-renames", "--unified=1", "--no-color", "--no-ext-diff", "--no-textconv", req.From, req.To}
-		return append(args, req.pathspec()...)
+		return withPathspec([]string{"diff", "--find-renames", "--unified=1", "--no-color", "--no-ext-diff", "--no-textconv", req.From, req.To}, req)
 	case modeWorktreeFrom:
-		args := []string{"diff", "--find-renames", "--unified=1", "--no-color", "--no-ext-diff", "--no-textconv", req.WorktreeFrom}
-		return append(args, req.pathspec()...)
+		return withPathspec([]string{"diff", "--find-renames", "--unified=1", "--no-color", "--no-ext-diff", "--no-textconv", req.WorktreeFrom}, req)
 	case modeStaged:
-		args := []string{"diff", "--cached", "--find-renames", "--unified=1", "--no-color", "--no-ext-diff", "--no-textconv"}
-		return append(args, req.pathspec()...)
+		return withPathspec([]string{"diff", "--cached", "--find-renames", "--unified=1", "--no-color", "--no-ext-diff", "--no-textconv"}, req)
 	case modeWorktree:
-		args := []string{"diff", "--find-renames", "--unified=1", "--no-color", "--no-ext-diff", "--no-textconv"}
-		return append(args, req.pathspec()...)
+		return withPathspec([]string{"diff", "--find-renames", "--unified=1", "--no-color", "--no-ext-diff", "--no-textconv"}, req)
 	default:
 		return []string{"diff", "--no-index", "--find-renames", "--unified=1", "--no-color", "--no-ext-diff", "--no-textconv", "--", os.DevNull, req.Untracked}
 	}
+}
+
+func withPathspec(base []string, req Request) []string {
+	pathspec := req.pathspec()
+	args := make([]string, 0, len(base)+len(pathspec))
+	args = append(args, base...)
+
+	return append(args, pathspec...)
 }
 
 // difftArgs runs difftastic as Git's external diff.
 func difftArgs(req Request, kind mode) []string {
 	switch kind {
 	case modeRange:
-		args := []string{"diff", "--find-renames", "--unified=1", "--no-textconv", "--ext-diff", req.From, req.To}
-		return append(args, req.pathspec()...)
+		return withPathspec([]string{"diff", "--find-renames", "--unified=1", "--no-textconv", "--ext-diff", req.From, req.To}, req)
 	case modeWorktreeFrom:
-		args := []string{"diff", "--find-renames", "--unified=1", "--no-textconv", "--ext-diff", req.WorktreeFrom}
-		return append(args, req.pathspec()...)
+		return withPathspec([]string{"diff", "--find-renames", "--unified=1", "--no-textconv", "--ext-diff", req.WorktreeFrom}, req)
 	case modeStaged:
-		args := []string{"diff", "--cached", "--find-renames", "--unified=1", "--no-textconv", "--ext-diff"}
-		return append(args, req.pathspec()...)
+		return withPathspec([]string{"diff", "--cached", "--find-renames", "--unified=1", "--no-textconv", "--ext-diff"}, req)
 	case modeWorktree:
-		args := []string{"diff", "--find-renames", "--unified=1", "--no-textconv", "--ext-diff"}
-		return append(args, req.pathspec()...)
+		return withPathspec([]string{"diff", "--find-renames", "--unified=1", "--no-textconv", "--ext-diff"}, req)
 	default:
 		return []string{"diff", "--no-index", "--find-renames", "--unified=1", "--no-textconv", "--ext-diff", "--", os.DevNull, req.Untracked}
 	}

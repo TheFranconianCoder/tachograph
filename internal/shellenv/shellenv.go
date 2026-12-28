@@ -67,6 +67,7 @@ func resolve(optOutVar string, timeout time.Duration) (string, bool) {
 	if path == "" {
 		return "", false
 	}
+
 	return path, true
 }
 
@@ -84,8 +85,10 @@ func lastPath(out string) string {
 		if value == "" || !strings.Contains(value, "/") {
 			continue
 		}
+
 		return value
 	}
+
 	return ""
 }
 
@@ -94,5 +97,6 @@ func disabled(value string) bool {
 	case "0", "false", "no", "off":
 		return true
 	}
+
 	return false
 }

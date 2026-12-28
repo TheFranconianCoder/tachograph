@@ -176,6 +176,7 @@ func graphHasCommit(graph Graph, hash string) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -191,5 +192,6 @@ func orphanRepo(t *testing.T) string {
 	git(t, repo, "add", "-A")
 	git(t, repo, "commit", "-m", "base")
 	write(t, filepath.Join(repo, "a.txt"), "changed\n")
+
 	return repo
 }

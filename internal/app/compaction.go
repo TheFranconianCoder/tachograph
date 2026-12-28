@@ -23,6 +23,7 @@ func compactionOptions(cfg CompactionConfig) (history.RetentionOptions, time.Dur
 		if parsed < 0 {
 			parsed = 0
 		}
+
 		return parsed, nil
 	}
 
@@ -111,6 +112,7 @@ func (a *App) compactAll(ctx context.Context) {
 	entries, err := a.historyStore.List(ctx)
 	if err != nil {
 		a.log.Warn("compaction scan failed", "err", err)
+
 		return
 	}
 
@@ -122,6 +124,7 @@ func (a *App) compactAll(ctx context.Context) {
 		result, err := a.historyStore.CompactProject(ctx, project, a.compaction)
 		if err != nil {
 			a.log.Warn("history compaction failed", "project", project, "err", err)
+
 			continue
 		}
 		switch {
@@ -148,6 +151,7 @@ func (a *App) refreshSnapshots(ctx context.Context, project string) {
 	entries, err := a.historyStore.List(ctx)
 	if err != nil {
 		a.log.Warn("compaction refresh failed", "project", project, "err", err)
+
 		return
 	}
 	for _, entry := range entries {
@@ -158,6 +162,7 @@ func (a *App) refreshSnapshots(ctx context.Context, project string) {
 		summary, err := recorder.Summary(ctx)
 		if err != nil {
 			a.log.Debug("summary after compaction unavailable", "path", entry.Path, "err", err)
+
 			continue
 		}
 		a.supervisor.Resync(entry.Path, summary.Snapshots, summary.LastSnapshot, summary.LastHash)

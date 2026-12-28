@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Alert, Button, Dialog } from 'tool-roll';
+    import { Alert, Button, Dialog, RadioGroup } from 'tool-roll';
     import { fetchIgnorePreview, ignoreFile } from '../lib/git';
     import type { GitIgnorePreview, GitOperation } from '../lib/git';
 
@@ -24,6 +24,15 @@
 
     const busy = $derived(submitting || pendingOperation !== '');
     const canIgnore = $derived(Boolean(preview) && selected !== '' && !loading && !busy);
+    const patternOptions = $derived(
+        (preview?.patterns ?? []).map(option => ({
+            value: option.pattern,
+            label: option.label,
+            description: option.hint
+                ? `${option.pattern} · ${option.hint}`
+                : option.pattern,
+        }))
+    );
 
     function close(): void {
         if (!busy) onClose();
@@ -97,28 +106,17 @@
                 Adds one line to the root <span class="mono">.gitignore</span>. The file stays on
                 disk and leaves the change list.
             </p>
-            <div class="options" role="radiogroup" aria-label="Ignore pattern">
-                {#each preview.patterns as option (option.pattern)}
-                    <label class={["option", (selected === option.pattern) && "selected"]}>
-                        <input
-                            type="radio"
-                            name="ignore-pattern"
-                            value={option.pattern}
-                            bind:group={selected}
-                            disabled={busy}
-                        />
-                        <span class="option__body">
-                            <span class="option__label">{option.label}</span>
-                            <span class="option__pattern mono tr-selectable">{option.pattern}</span>
-                            {#if option.hint}
-                                <span class="option__hint muted">{option.hint}</span>
-                            {/if}
-                        </span>
-                    </label>
-                {:else}
-                    <Alert tone="warning">No ignore pattern is available for this file.</Alert>
-                {/each}
-            </div>
+            {#if preview.patterns.length > 0}
+                <RadioGroup
+                    name="ignore-pattern"
+                    bind:value={selected}
+                    options={patternOptions}
+                    legend="Ignore pattern"
+                    disabled={busy}
+                />
+            {:else}
+                <Alert tone="warning">No ignore pattern is available for this file.</Alert>
+            {/if}
         {/if}
 
         {#if error && preview}
@@ -145,60 +143,6 @@
         margin: 0;
         font-size: 11.5px;
         line-height: 1.45;
-    }
-
-    .options {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-    }
-
-    .option {
-        display: flex;
-        gap: 9px;
-        align-items: flex-start;
-        padding: 8px 10px;
-        border: 1px solid var(--tr-line);
-        border-radius: var(--tr-radius-sm);
-        background: var(--tr-bg);
-        cursor: pointer;
-    }
-
-    .option:hover {
-        background: var(--tr-bg-hover);
-    }
-
-    .option.selected {
-        border-color: var(--tr-accent);
-        background: var(--tr-accent-soft);
-    }
-
-    .option input {
-        flex: none;
-        margin-top: 2px;
-        accent-color: var(--tr-accent);
-    }
-
-    .option__body {
-        display: flex;
-        flex-direction: column;
-        gap: 1px;
-        min-width: 0;
-    }
-
-    .option__label {
-        font-size: 11.5px;
-        font-weight: 600;
-    }
-
-    .option__pattern {
-        font-size: 11px;
-        overflow-wrap: anywhere;
-    }
-
-    .option__hint {
-        font-size: 10.5px;
-        line-height: 1.4;
     }
 
     .operation-error :global(.tr-alert__text) {

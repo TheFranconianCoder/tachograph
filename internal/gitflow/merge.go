@@ -38,6 +38,7 @@ func (e *MergeConflictError) Error() string {
 	if len(e.Paths) == 0 {
 		return ErrMergeConflicts.Error()
 	}
+
 	return fmt.Sprintf("%s: %s", ErrMergeConflicts, strings.Join(e.Paths, ", "))
 }
 
@@ -114,6 +115,7 @@ func (e *Engine) fastForward(ctx context.Context, opts MergeOptions) (Result, er
 	if err != nil {
 		return Result{}, err
 	}
+
 	return Result{State: "fast-forward", Output: output, Commit: head}, nil
 }
 
@@ -159,6 +161,7 @@ func (e *Engine) mergeCommit(ctx context.Context, opts MergeOptions) (Result, er
 		if len(conflicts) > 0 {
 			return Result{Conflicts: conflicts}, &MergeConflictError{Paths: conflicts}
 		}
+
 		return Result{}, fmt.Errorf("merge: %w", err)
 	}
 	output, err := e.run(ctx, dir, "commit", "-m", message)
@@ -170,6 +173,7 @@ func (e *Engine) mergeCommit(ctx context.Context, opts MergeOptions) (Result, er
 	if err != nil {
 		return Result{}, err
 	}
+
 	return Result{State: "merged", Output: output, Commit: head}, nil
 }
 
@@ -193,6 +197,7 @@ func (e *Engine) mergeTargets(ctx context.Context, opts MergeOptions) (string, s
 	if targetHead == sourceHash || ahead == 0 {
 		return "", "", "", ErrAlreadyUpToDate
 	}
+
 	return dir, targetHead, sourceHash, nil
 }
 
@@ -213,8 +218,10 @@ func (e *Engine) AbortMerge(ctx context.Context, targetPath string) (Result, err
 		if err != nil {
 			return Result{}, fmt.Errorf("abort merge: %w", err)
 		}
+
 		return Result{State: "succeeded", Output: joinOutput("aborted merge; target restored", output)}, nil
 	}
+
 	return e.AbortSquash(ctx, targetPath)
 }
 

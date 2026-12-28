@@ -454,7 +454,7 @@ func TestSignedCommit(t *testing.T) {
 	git(t, repo, "commit", "-m", "base")
 
 	key := filepath.Join(root, "signing-key")
-	command := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key)
+	command := exec.CommandContext(t.Context(), "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key)
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("ssh-keygen: %v\n%s", err, output)
 	}
@@ -568,6 +568,7 @@ func containsFile(files []File, path string) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -587,11 +588,12 @@ func write(t *testing.T, path, content string) {
 
 func git(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	command := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	command := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...)
 	command.Env = append(os.Environ(), testutil.GitEnv()...)
 	output, err := command.CombinedOutput()
 	if err != nil {
 		t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, output)
 	}
+
 	return string(output)
 }
