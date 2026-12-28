@@ -16,8 +16,10 @@ import (
 
 // Options is the command started at login.
 type Options struct {
-	Executable string
-	Args       []string
+	Executable     string
+	Args           []string
+	Icon           string
+	StartupWMClass string
 }
 
 // Result describes the managed entry.
@@ -46,12 +48,12 @@ func Sync(enabled bool, opts Options) (Result, error) {
 }
 
 func syncLinux(enabled bool, opts Options) (Result, error) {
-	path, err := linuxPath()
+	path, legacyPath, err := linuxPaths()
 	if err != nil {
 		return Result{}, err
 	}
 	if !enabled {
-		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		if err := removeLinuxEntries(path, legacyPath); err != nil {
 			return Result{Path: path}, err
 		}
 
@@ -60,17 +62,31 @@ func syncLinux(enabled bool, opts Options) (Result, error) {
 	if err := writeFile(path, desktopEntry(opts)); err != nil {
 		return Result{Path: path}, err
 	}
+	if err := removeLinuxEntries(legacyPath); err != nil {
+		return Result{Path: path}, err
+	}
 
 	return Result{Path: path, Enabled: true}, nil
 }
 
-func linuxPath() (string, error) {
+func linuxPaths() (string, string, error) {
 	configDir, err := os.UserConfigDir()
 	if err != nil {
-		return "", fmt.Errorf("resolve config directory: %w", err)
+		return "", "", fmt.Errorf("resolve config directory: %w", err)
+	}
+	dir := filepath.Join(configDir, "autostart")
+
+	return filepath.Join(dir, "io.github.thefranconiancoder.tachograph.desktop"), filepath.Join(dir, "tachograph.desktop"), nil
+}
+
+func removeLinuxEntries(paths ...string) error {
+	for _, path := range paths {
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			return err
+		}
 	}
 
-	return filepath.Join(configDir, "autostart", "tachograph.desktop"), nil
+	return nil
 }
 
 func desktopEntry(opts Options) string {
@@ -78,10 +94,13 @@ func desktopEntry(opts Options) string {
 		"[Desktop Entry]",
 		"Type=Application",
 		"Name=Tachograph",
-		"Comment=Local history recorder for Git worktrees",
-		"Icon=io.github.thefranconiancoder.tachograph",
+		"Comment=Local history recorder for every Git worktree",
 		"Exec=" + desktopExec(opts),
+		"Icon=" + opts.Icon,
 		"Terminal=false",
+		"Categories=Development;Utility;",
+		"StartupNotify=false",
+		"StartupWMClass=" + opts.StartupWMClass,
 		"X-GNOME-Autostart-enabled=true",
 		"",
 	}, "\n")

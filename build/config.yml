@@ -16,7 +16,7 @@ dev_mode:
       - .git
       - node_modules
       - web
-      - dist
+      - bin
       - internal/web/dist
     file:
       - .DS_Store
@@ -36,6 +36,6 @@ dev_mode:
         - task
         - common:dev:frontend
       type: background
-    - cmd: ./dist/tachograph --gui --port 19211
+    - cmd: ./bin/tachograph --gui --port 19211
       type: primary
       exit_policy: shutdown

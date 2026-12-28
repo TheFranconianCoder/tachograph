@@ -432,10 +432,11 @@ detection and project-repository isolation.
   refreshes the entry (`app --no-open`, plus `--config` for a non-default config) and removes it when
   disabled. Linux uses an XDG desktop entry, macOS a LaunchAgent, Windows the HKCU Run key. Failures
   are warnings, never fatal.
-- Release tooling (done): the local release skill in `.opencode/skills/release` runs a preflight,
-  builds Linux, macOS and Windows binaries with the version stamped in, writes `SHA256SUMS`, and
-  publishes with `gh release create`. There are no GitHub workflows; notes are drafted in
-  `.release/` and removed after a successful publish.
+- Release packaging (done): `task package:linux`, `task build:windows`, and `task package:macos:zip`
+  build the release artifacts in `bin/`; `task release:checksums` writes `bin/SHA256SUMS`. Linux
+  artifacts are raw binaries, Windows embeds its icon and manifest, and macOS ships a universal
+  `Tachograph.app` zip. Artifacts are uploaded manually to the GitHub release for `v<VERSION>`; there
+  are no GitHub workflows.
 - Worktree shell (done): `tachograph shell [WORKTREE]` must be run from the root worktree, offers
   the linked worktrees of that project and opens a subshell in the chosen one. From a linked
   worktree it exits with the root path. Without an argument, or when a query is ambiguous, a small

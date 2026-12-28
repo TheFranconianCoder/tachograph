@@ -3,7 +3,7 @@
 <p align="center"><em>The local history recorder for every worktree.</em></p>
 
 <p align="center">
-  <a href="https://go.dev"><img src="https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white" alt="Go 1.26"></a>
+  <a href="https://go.dev"><img src="https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white" alt="Go 1.27"></a>
   <a href="https://svelte.dev"><img src="https://img.shields.io/badge/Svelte-5-FF3E00?logo=svelte&logoColor=white" alt="Svelte 5"></a>
   <a href="https://git-scm.com"><img src="https://img.shields.io/badge/Git-history%20store-F05032?logo=git&logoColor=white" alt="Git history store"></a>
   <a href="https://github.com/watchexec/watchexec"><img src="https://img.shields.io/badge/watchexec-event--driven-DEA584?logo=rust&logoColor=white" alt="watchexec"></a>
@@ -46,70 +46,152 @@ both.
 
 ---
 
-## Install
+## Installation
 
-Download the binary for your platform from the
-[GitHub releases](https://github.com/TheFranconianCoder/tachograph/releases):
+Tachograph is installed manually from a GitHub Release. It is a desktop app; no installer or package
+manager is required.
 
-```text
-tachograph-linux-amd64
-tachograph-linux-arm64
-tachograph-darwin-amd64
-tachograph-darwin-arm64
-tachograph-windows-amd64.exe
-SHA256SUMS
-```
+Release assets are named as follows:
 
-Linux and macOS:
+| Platform | Release asset | Recommended install location |
+| --- | --- | --- |
+| Linux | `tachograph-linux-amd64` (or `tachograph-linux-arm64`) | `~/.local/bin/tachograph` |
+| Windows | `tachograph-windows-amd64.exe` (or `tachograph-windows-arm64.exe`) | `%LOCALAPPDATA%\Programs\Tachograph\Tachograph.exe` |
+| macOS | `tachograph-darwin-universal.zip` (contains `Tachograph.app`) | `/Applications/Tachograph.app`, or `~/Applications/Tachograph.app` without admin write access |
+
+### Linux
+
+1. Download `tachograph-linux-<arch>` and place it at `~/.local/bin/tachograph` (ensure `~/.local/bin` is on `PATH`, or use `/usr/local/bin/tachograph`).
+2. `chmod +x ~/.local/bin/tachograph` and run `tachograph` once.
+3. The tray start writes the desktop entry and icon under `~/.local/share/` and applies autostart according to `config.yaml`. The first run opens the GUI and writes the default config.
+4. Verify the download with `sha256sum -c SHA256SUMS` before installing.
+
+When started from an interactive terminal, `tachograph` detaches the tray supervisor into its own session and returns the prompt immediately; logs go to `~/.local/state/tachograph/tachograph.log`. Use `tachograph --foreground` to keep the tray attached to the terminal for debugging. Desktop/autostart launches are never detached again.
+
+### Windows
+
+1. Download `tachograph-windows-<arch>.exe` and place it at `%LOCALAPPDATA%\Programs\Tachograph\Tachograph.exe` (create the folder if needed).
+2. Run it once. The `.exe` already has the icon and manifest embedded, and sets the AppUserModelID for taskbar grouping.
+3. Pin the running GUI window to the taskbar if desired. Autostart uses the same executable path.
+4. Avoid installing into `%ProgramFiles%` unless you run with elevated permissions.
+
+### macOS
+
+1. Download `tachograph-darwin-universal.zip`, unzip it, and move `Tachograph.app` to `/Applications` (or `~/Applications` if you do not have write permission there).
+2. Launch `Tachograph.app` once. The first run opens the GUI; the tray process runs as an accessory app and only the GUI child gets a Dock icon.
+3. Release builds are ad-hoc signed locally; distribution outside your own machine still needs Apple code signing and notarization to avoid Gatekeeper warnings.
+4. Verify the download with `shasum -a 256 -c SHA256SUMS` before installing.
+
+If you move an installed binary or `.app` after the first run, launch it once from the new location so the Linux desktop entry, autostart entry, and Windows Run key are refreshed.
+
+### Uninstalling
+
+Quit Tachograph from the tray menu first. Remove the platform integration and the installed binary as shown below; the lines for the config, history and state directories are optional and reset Tachograph completely. If you use custom `XDG_*` directories, adjust the paths accordingly.
+
+#### Linux
 
 ```bash
-curl -LO https://github.com/TheFranconianCoder/tachograph/releases/download/v2.0.0/tachograph-linux-amd64
-chmod +x tachograph-linux-amd64
-install -m 755 tachograph-linux-amd64 ~/.local/bin/tachograph
-tachograph
+rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/io.github.thefranconiancoder.tachograph.desktop"
+rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/io.github.thefranconiancoder.tachograph.desktop"
+rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/512x512/apps/io.github.thefranconiancoder.tachograph.png"
+rm -f "$HOME/.local/bin/tachograph"
+# Optional: config, history and state
+rm -rf "${XDG_CONFIG_HOME:-$HOME/.config}/tachograph"
+rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}/tachograph"
+rm -rf "${XDG_STATE_HOME:-$HOME/.local/state}/tachograph"
 ```
 
-Windows: download `tachograph-windows-amd64.exe` and run it.
+Adjust the binary path if you installed Tachograph to `/usr/local/bin/tachograph` or another location.
 
-Verify the download with `sha256sum -c SHA256SUMS` on Linux or
-`shasum -a 256 -c SHA256SUMS` on macOS. The macOS binaries are unsigned;
-Gatekeeper may need an explicit allow in System Settings.
+#### Windows
 
-The first start opens the Wails desktop window; add a root such as `~/Code` and the worktrees
-below it are recorded. Closing the window ends the GUI process while recording continues in the
-system tray; opening Tachograph again from the tray starts a fresh window. Start at login is
-available in the Settings dialog.
+```bat
+reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v Tachograph /f
+rmdir /s /q "%LOCALAPPDATA%\Programs\Tachograph"
+rem Optional: config, history and state
+rmdir /s /q "%APPDATA%\tachograph"
+rmdir /s /q "%LOCALAPPDATA%\tachograph"
+rmdir /s /q "%USERPROFILE%\.local\share\tachograph"
+```
+
+If the GUI was pinned to the taskbar, unpin it manually before removing the installation.
+
+#### macOS
+
+```bash
+launchctl unload -w "$HOME/Library/LaunchAgents/dev.tachograph.tray.plist"
+rm -f "$HOME/Library/LaunchAgents/dev.tachograph.tray.plist"
+rm -rf /Applications/Tachograph.app
+# Optional: config, history and state
+rm -rf "$HOME/Library/Application Support/tachograph"
+rm -rf "$HOME/.local/share/tachograph"
+rm -rf "$HOME/.local/state/tachograph"
+```
+
+Use `~/Applications/Tachograph.app` instead when Tachograph was installed there.
+
+### Publishing a release
+
+Build the release artifacts with `task package:linux`, `task build:windows`, and `task package:macos:zip` (repeat the Linux and Windows tasks with `GOARCH=arm64` for the arm64 assets), then run `task release:checksums`. Upload the files from `bin/` to the GitHub release for tag `v<VERSION>`:
+
+- `tachograph-linux-amd64` / `tachograph-linux-arm64`
+- `tachograph-windows-amd64.exe` / `tachograph-windows-arm64.exe`
+- `tachograph-darwin-universal.zip`
+- `SHA256SUMS`
+
+The macOS asset is a zip with `Tachograph.app` as its single top-level entry; the Windows `.exe`
+has its icon and manifest embedded. The `VERSION` task variable is stamped into the binary and the
+macOS bundle; keep it aligned with the release tag without the `v` prefix.
 
 ## Build from source
 
-Requirements: Go 1.27+, Node 22+, pnpm 11+ and the Wails3 CLI (`wails3`). `watchexec` is optional: when it is installed (PATH or
-a mise installation) it becomes the primary trigger; without it the app polls. Set `watcher.engine` to
-force one path.
+### Requirements
 
-[delta](https://github.com/dandavison/delta) and
-[difftastic](https://difftastic.wilfred.me.uk) (`difft`) are optional and improve the snapshot
-diff. Delta adds syntax highlighting and line numbers, while difftastic shows structural changes.
-Their ANSI colors are preserved, and the renderer follows the UI's light/dark theme. Both are
-detected in PATH or a mise installation; `diff.tool` selects `auto` (delta, then difftastic), `git`,
-`delta` or `difft`, and `diff.path` points at a specific binary. Without them, the timeline shows
-Git's unified diff. Tabs render as four spaces by default; `diff.tabWidth` changes that for all
-three renderers.
+- Go 1.27+
+- Node 26+ and pnpm 11+
+- The Wails3 CLI (`wails3`)
+- `watchexec` is optional: when it is installed (PATH or a mise installation) it becomes the primary trigger; without it the app polls. Set `watcher.engine` to force one path.
+- [delta](https://github.com/dandavison/delta) and [difftastic](https://github.com/difftastic.wilfred.me.uk) (`difft`) are optional and improve the snapshot diff. Delta adds syntax highlighting and line numbers, while difftastic shows structural changes. Their ANSI colors are preserved, and the renderer follows the UI's light/dark theme. Both are detected in PATH or a mise installation; `diff.tool` selects `auto` (delta, then difftastic), `git`, `delta` or `difft`, and `diff.path` points at a specific binary. Without them, the timeline shows Git's unified diff. Tabs render as four spaces by default; `diff.tabWidth` changes that for all three renderers.
+- Quality and workflow tools are pinned in `mise.toml`: Go, Node, pnpm, Task, `difftastic`, `watchexec`, `delta`, `gofumpt`, `golangci-lint`, `syft`, `grype`, `grant`, and `lefthook`. Run `mise install` once to provision them.
+
+### Build and run
 
 ```bash
-task build          # generate bindings, build frontend and Wails desktop binary
-task dev            # Wails dev server with an in-process backend on port 19211
-task run            # tray supervisor and Wails desktop window
-task run:headless   # control service only, no desktop window
-task check          # gofumpt check, golangci-lint, vet, Go tests, web type check
-task audit          # SBOM, vulnerability and license scan
-task hooks          # install the lefthook Git hooks
+task generate:bindings  # regenerate web/bindings from the Go services
+task build             # generates bindings, builds frontend, then bin/tachograph with production,purego,nofakecgo
+./bin/tachograph       # tray mode; wakes a running tray or starts according to the config
+./bin/tachograph --gui
+task package:linux     # bin/tachograph-linux-amd64 (override with GOARCH=arm64)
+task build:windows     # bin/tachograph-windows-amd64.exe with embedded icon + manifest (override with GOARCH=arm64)
+task package:macos:zip # bin/Tachograph.app + bin/tachograph-darwin-universal.zip
+task release:checksums # bin/SHA256SUMS for the release artifacts in bin/
+```
+
+Windows embedding uses a temporary `.syso` generated during `build:windows`; it is linked into the `.exe` and not distributed separately. `package:macos:zip` writes `Info.plist` and `icons.icns` into `Tachograph.app` and archives that single top-level bundle.
+
+`nofakecgo` prevents a duplicate `_cgo_init` link error on macOS, where `gogpu/systray` uses `goffi`'s fakecgo runtime alongside Wails' purego runtime.
+
+Without Task installed:
+
+```bash
+cd web && pnpm install && pnpm build && cd ..
+CGO_ENABLED=0 go build -tags "production,purego,nofakecgo" -trimpath -buildvcs=false \
+  -ldflags="-w -s -X github.com/TheFranconianCoder/tachograph/internal/version.Version=2.0.0" -o bin/tachograph ./cmd/tachograph
 ```
 
 `task audit` builds a CycloneDX SBOM with `syft`, scans it with `grype` (configured in
 `.grype.yaml`; fails on high and critical findings) and checks dependency licenses against
-`.grant.yaml` with `grant`. The tool versions are pinned in `mise.toml`; `mise install` provisions
-them. `task hooks` installs the pre-commit hook that runs the audit when `go.mod` or `go.sum`
-changes, formats and lints Go files, and type-checks the web app.
+`.grant.yaml` with `grant`. `task hooks` installs the pre-commit hook that runs the audit when
+`go.mod` or `go.sum` changes, formats and lints Go files, and type-checks the web app.
+
+### Development with hot reload
+
+```bash
+wails3 dev
+# or: task dev
+```
+
+`wails3 dev` uses `build/config.yml`, builds `bin/tachograph` without the `production` tag so the Wails dev asset proxy talks to the Vite dev server, and runs the GUI directly (`bin/tachograph --gui --port 19211`). Frontend changes hot-reload through Vite; Go changes rebuild and restart the GUI. The official `wails3` CLI (v3.2.0) defaults to CGO on Linux/macOS, so `mise.toml` sets `WAILS_PUREGO=1` to opt into the purego backend and have `wails3 build/package/dev` inject the `purego` build tag; `CGO_ENABLED=0` keeps direct `go build`/`go test` commands CGO-free as well (those still need the explicit `purego` tag, which the Taskfile passes). Production builds pin `github:TheFranconianCoder/tool-roll#v0.6.0`; Vite `serve` aliases the sibling `../tool-roll` checkout so local Tool Roll changes are picked up immediately during development. Run `task build` to restore the production binary afterwards.
 
 The headless/CLI control service listens on `127.0.0.1:9211` when requested or running alongside
 the desktop window:
@@ -138,7 +220,7 @@ login command is `tachograph app --no-open`, so autostart never opens the window
 the tray. Failures are logged and never block the app.
 
 ```text
-Linux    ~/.config/autostart/tachograph.desktop
+Linux    ~/.config/autostart/io.github.thefranconiancoder.tachograph.desktop
 macOS    ~/Library/LaunchAgents/dev.tachograph.tray.plist
 Windows  HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Tachograph
 ```
@@ -730,7 +812,8 @@ The app icon is the studio pictogram on its quartic-squircle tile (`x⁴ + y⁴ 
 `web/scripts/render-icons.mjs`:
 
 ```bash
-task icons   # regenerate the desktop app icon and the tray state icons
+task icons          # regenerate the desktop app icon and the tray state icons
+task generate:icons # derive build/windows/icon.ico and build/darwin/icons.icns for packaging
 ```
 
 The studio pictogram in the Codebook keeps its own squircle tile for the card; the app/tray renderer

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/TheFranconianCoder/tachograph/internal/autostart"
+	"github.com/TheFranconianCoder/tachograph/internal/desktop"
 )
 
 func (a *App) autostartSnapshot() bool {
@@ -29,7 +30,12 @@ func (a *App) autostartOptions() (autostart.Options, error) {
 		args = append(args, "--config", a.cfgPath)
 	}
 
-	return autostart.Options{Executable: executable, Args: args}, nil
+	return autostart.Options{
+		Executable:     executable,
+		Args:           args,
+		Icon:           desktop.IconPath(desktop.ApplicationID),
+		StartupWMClass: desktop.ApplicationID,
+	}, nil
 }
 
 // syncAutostart checks and refreshes the login entry on every start. Failures

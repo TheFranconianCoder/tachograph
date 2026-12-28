@@ -319,8 +319,10 @@ verified by the type check and by the Go tests that back it.
 `task hooks` installs the lefthook hooks: pre-commit formats, lints and vets Go files, type-checks
 the web app and audits a changed `go.mod`/`go.sum`; pre-push runs `task check`.
 
-Releases are cut from `main` with the `release` skill; the version is stamped into
-`internal/version` at build time. Nothing is committed and no tag is moved by the release.
+Release artifacts are built from `main` with `task package:linux`, `task build:windows`,
+`task package:macos:zip` and `task release:checksums`; the version is stamped into
+`internal/version` at build time. The files in `bin/` are uploaded to the GitHub release for
+`v<VERSION>`; nothing is committed and no tag is moved by the build tasks.
 
 ## Related documentation
 

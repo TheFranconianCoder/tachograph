@@ -2,6 +2,9 @@
 
 version: "3"
 
+vars:
+  VERSION: '{{.VERSION | default "2.0.0"}}'
+
 # CGO-free Wails3 desktop app on the lazy purego backend.
 env:
   CGO_ENABLED: "0"
@@ -13,19 +16,163 @@ tasks:
     cmds:
       - wails3 generate bindings -ts -i -clean=true -d web/bindings -f '-tags=production,purego,nofakecgo' ./cmd/tachograph
 
-  build:
-    desc: Build the Wails3 desktop binary with the UI embedded
-    deps: [web:build]
+  generate:icons:
+    desc: Generate Windows .ico and macOS .icns from internal/app/icon.png
     cmds:
-      - go build -tags "production,purego,nofakecgo" -trimpath -buildvcs=false -ldflags="-w -s -X github.com/TheFranconianCoder/tachograph/internal/version.Version=2.0.0" -o dist/tachograph ./cmd/tachograph
+      - mkdir -p build/windows build/darwin
+      - wails3 generate icons -input internal/app/icon.png -windowsfilename build/windows/icon.ico -macfilename build/darwin/icons.icns
+
+  frontend:
+    desc: Generate bindings and build the Svelte frontend
+    deps: [generate:bindings]
+    dir: web
+    env:
+      CI: 'true'
+    cmds:
+      - mkdir -p ../internal/web/dist
+      - find ../internal/web/dist -mindepth 1 ! -name .gitkeep -delete
+      - pnpm install --frozen-lockfile
+      - pnpm build
+      # Vite empties the output dir; keep the placeholder that lets `go build`
+      # succeed on a fresh checkout without Node.
+      - touch ../internal/web/dist/.gitkeep
+
+  build:
+    desc: Build bin/tachograph with the lazy purego Wails backend
+    deps: [frontend]
+    cmds:
+      - go build -tags "production,purego,nofakecgo" -trimpath -buildvcs=false -ldflags="-w -s -X github.com/TheFranconianCoder/tachograph/internal/version.Version={{.VERSION}}" -o bin/tachograph ./cmd/tachograph
+
+  build:windows:
+    desc: Build a Windows executable with embedded icon and manifest (GOARCH defaults to amd64)
+    deps: [frontend, generate:icons]
+    vars:
+      GOARCH: '{{.GOARCH | default "amd64"}}'
+    env:
+      GOOS: windows
+      GOARCH: '{{.GOARCH}}'
+    cmds:
+      - wails3 generate syso -arch {{.GOARCH}} -icon build/windows/icon.ico -manifest build/windows/wails.exe.manifest -out wails_windows_{{.GOARCH}}.syso
+      - go build -tags "production,purego,nofakecgo" -trimpath -buildvcs=false -ldflags="-w -s -H windowsgui -X github.com/TheFranconianCoder/tachograph/internal/version.Version={{.VERSION}}" -o bin/tachograph-windows-{{.GOARCH}}.exe ./cmd/tachograph
+      - rm -f wails_windows_{{.GOARCH}}.syso
+
+  package:linux:
+    desc: Build a Linux release binary in bin/tachograph-linux-<arch>
+    deps: [frontend]
+    vars:
+      GOARCH: '{{.GOARCH | default "amd64"}}'
+    env:
+      GOOS: linux
+      GOARCH: '{{.GOARCH}}'
+    cmds:
+      - go build -tags "production,purego,nofakecgo" -trimpath -buildvcs=false -ldflags="-w -s -X github.com/TheFranconianCoder/tachograph/internal/version.Version={{.VERSION}}" -o bin/tachograph-linux-{{.GOARCH}} ./cmd/tachograph
+
+  package:macos:
+    desc: Build bin/Tachograph.app for macOS (GOARCH=universal, arm64 or amd64)
+    deps: [frontend, generate:icons]
+    vars:
+      GOARCH: '{{.GOARCH | default "universal"}}'
+    cmds:
+      - rm -rf bin/Tachograph.app
+      - mkdir -p bin/Tachograph.app/Contents/MacOS bin/Tachograph.app/Contents/Resources
+      - |
+        if [ "{{.GOARCH}}" = "universal" ]; then
+          GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -tags "production,purego,nofakecgo" -trimpath -buildvcs=false -ldflags="-w -s -X github.com/TheFranconianCoder/tachograph/internal/version.Version={{.VERSION}}" -o bin/tachograph-darwin-arm64 ./cmd/tachograph
+          GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build -tags "production,purego,nofakecgo" -trimpath -buildvcs=false -ldflags="-w -s -X github.com/TheFranconianCoder/tachograph/internal/version.Version={{.VERSION}}" -o bin/tachograph-darwin-amd64 ./cmd/tachograph
+          wails3 tool lipo -output bin/Tachograph.app/Contents/MacOS/tachograph -input bin/tachograph-darwin-arm64 -input bin/tachograph-darwin-amd64
+          rm -f bin/tachograph-darwin-arm64 bin/tachograph-darwin-amd64
+        else
+          GOOS=darwin GOARCH={{.GOARCH}} CGO_ENABLED=0 go build -tags "production,purego,nofakecgo" -trimpath -buildvcs=false -ldflags="-w -s -X github.com/TheFranconianCoder/tachograph/internal/version.Version={{.VERSION}}" -o bin/Tachograph.app/Contents/MacOS/tachograph ./cmd/tachograph
+        fi
+      - cp build/darwin/icons.icns bin/Tachograph.app/Contents/Resources/icons.icns
+      - sed "s/__VERSION__/{{.VERSION}}/g" build/darwin/Info.plist.in > bin/Tachograph.app/Contents/Info.plist
+      - |
+        if [ "$(uname -s)" = "Darwin" ] && command -v codesign >/dev/null 2>&1; then
+          xattr -cr bin/Tachograph.app
+          codesign --force --deep --sign - bin/Tachograph.app
+          codesign --verify --deep --strict bin/Tachograph.app
+        fi
+
+  package:macos:zip:
+    desc: Build Tachograph.app and archive it as bin/tachograph-darwin-<arch>.zip
+    deps:
+      - task: package:macos
+        vars:
+          GOARCH: '{{.GOARCH | default "universal"}}'
+    vars:
+      GOARCH: '{{.GOARCH | default "universal"}}'
+    cmds:
+      - |
+        set -e
+        archive="bin/tachograph-darwin-{{.GOARCH}}.zip"
+        rm -f "$archive"
+        if command -v ditto >/dev/null 2>&1; then
+          ditto -c -k --sequesterRsrc --keepParent bin/Tachograph.app "$archive"
+        elif command -v zip >/dev/null 2>&1; then
+          (cd bin && zip -qr "tachograph-darwin-{{.GOARCH}}.zip" Tachograph.app)
+        else
+          python3 - "$archive" <<'PY'
+        import os
+        import sys
+        import zipfile
+
+        archive = sys.argv[1]
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
+            for root, dirs, files in os.walk("bin/Tachograph.app"):
+                for name in sorted(dirs) + sorted(files):
+                    full = os.path.join(root, name)
+                    zf.write(full, os.path.relpath(full, "bin"))
+        PY
+        fi
+
+  release:checksums:
+    desc: Write bin/SHA256SUMS for release artifacts in bin
+    cmds:
+      - |
+        set -e
+        cd bin
+        rm -f SHA256SUMS
+        files=""
+        for f in tachograph-linux-* tachograph-windows-*.exe tachograph-darwin-*.zip; do
+          if [ -f "$f" ]; then
+            files="$files $f"
+          fi
+        done
+        if [ -z "$files" ]; then
+          echo "no release artifacts found in bin/" >&2
+          exit 1
+        fi
+        if command -v sha256sum >/dev/null 2>&1; then
+          sha256sum $files > SHA256SUMS
+        else
+          shasum -a 256 $files > SHA256SUMS
+        fi
+
+  run:
+    desc: Build and start Tachograph in the foreground
+    deps: [build]
+    cmds:
+      - ./bin/tachograph --foreground
+
+  run:debug:
+    desc: Build and start Tachograph with writing Git commands logged
+    deps: [build]
+    cmds:
+      - ./bin/tachograph --debug --foreground
+
+  run:headless:
+    desc: Build and start the control service without the desktop window
+    deps: [build]
+    cmds:
+      - ./bin/tachograph --headless --no-open
 
   build:dev:
-    desc: Build the development Wails binary for wails3 dev
+    desc: Build a development binary for wails3 dev
     deps: [generate:bindings]
     cmds:
       - mkdir -p internal/web/dist
       - test -f internal/web/dist/index.html || printf '<!doctype html><html><body></body></html>' > internal/web/dist/index.html
-      - go build -tags "purego,nofakecgo" -buildvcs=false -gcflags=all="-l" -ldflags="-X github.com/TheFranconianCoder/tachograph/internal/version.Version=2.0.0" -o dist/tachograph ./cmd/tachograph
+      - go build -tags "purego,nofakecgo" -buildvcs=false -gcflags=all="-l" -ldflags="-X github.com/TheFranconianCoder/tachograph/internal/version.Version={{.VERSION}}" -o bin/tachograph ./cmd/tachograph
 
   common:dev:frontend:
     desc: Run the Vite frontend for wails3 dev
@@ -44,26 +191,6 @@ tasks:
     cmds:
       - wails3 dev --port {{.DEV_PORT}}
 
-  run:
-    desc: Run the Wails3 desktop app
-    deps: [web:build]
-    cmd: go run -tags "production,purego,nofakecgo" ./cmd/tachograph app --foreground
-
-  run:debug:
-    desc: Run the desktop app with writing git commands logged
-    deps: [web:build]
-    cmd: go run -tags "production,purego,nofakecgo" ./cmd/tachograph app --debug --foreground
-
-  run:headless:
-    desc: Run the service without the desktop window (development, CI, headless hosts)
-    deps: [web:build]
-    cmd: go run -tags "production,purego,nofakecgo" ./cmd/tachograph app --headless --no-open
-
-  web:install:
-    desc: Install the desktop frontend toolchain (pnpm)
-    dir: web
-    cmd: pnpm install --frozen-lockfile
-
   icons:
     desc: Render the app icons (squircle) from web/icons/pictogram.svg
     dir: web
@@ -78,49 +205,20 @@ tasks:
       - internal/app/icon-polling.png
       - internal/app/icon-watching.png
 
-  web:build:
-    desc: Generate Wails bindings and build the frontend into internal/web/dist
+  dev:frontend:
+    desc: Run the Vite frontend dev server
+    dir: web
+    cmds:
+      - pnpm dev
+
+  frontend:lint:
+    desc: Lint the Svelte frontend independently of the build (fails on warnings)
     deps: [generate:bindings]
     dir: web
     env:
       CI: 'true'
     cmds:
-      - pnpm install --frozen-lockfile
-      - node scripts/render-icons.mjs
-      - pnpm run build
-      # Vite empties the output dir; keep the placeholder that lets `go build`
-      # succeed on a fresh checkout without Node.
-      - touch ../internal/web/dist/.gitkeep
-    sources:
-      - web/src/**/*
-      - web/index.html
-      - web/vite.config.ts
-      - web/svelte.config.js
-      - web/tsconfig.json
-      - web/package.json
-      - web/pnpm-lock.yaml
-      - web/icons/pictogram.svg
-      - web/scripts/render-icons.mjs
-      - web/public/fonts/**/*
-    generates:
-      - internal/web/dist/index.html
-      - web/public/icon.svg
-      - internal/app/icon.png
-      - internal/app/icon-idle.png
-      - internal/app/icon-polling.png
-      - internal/app/icon-watching.png
-
-  web:dev:
-    desc: Run the Vite dev server used by wails3 dev
-    dir: web
-    cmd: pnpm run dev
-
-  web:lint:
-    desc: Lint the desktop frontend independently of the build (fails on warnings)
-    dir: web
-    env:
-      CI: 'true'
-    cmd: pnpm run lint
+      - pnpm lint
 
   web:check:
     desc: Type-check and lint the desktop frontend
@@ -190,7 +288,7 @@ tasks:
   audit:
     desc: Supply-chain scan (SBOM + vulnerabilities + licenses)
     cmds:
-      - syft dir:. --exclude './.git/**' --exclude './dist/**' -o cyclonedx-json=sbom.json
+      - syft dir:. --exclude './.git/**' --exclude './bin/**' -o cyclonedx-json=sbom.json
       - defer: rm -f sbom.json
       - grype sbom.json
       - grant check sbom.json

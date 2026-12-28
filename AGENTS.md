@@ -45,10 +45,13 @@ The current release is `v2.0.0`, with the following feature set:
 - **Discovery.** Roots, worktree patterns, existing history stores as the durable registry, and
   lifecycle actions (copy patterns and a setup step) for new worktrees.
 - **Desktop shell.** Tray supervisor with a supervised Wails3 GUI child process, autostart, `tachograph open`, `tachograph status`, `tachograph shell`.
-- **Delivery.** Five release binaries (Linux/macOS/Windows) plus `SHA256SUMS`, built from the
-  developer machine by the `release` skill.
+- **Delivery.** Release artifacts are built from `main` with the packaging tasks: Linux binaries
+  (`tachograph-linux-amd64`, `tachograph-linux-arm64`), Windows executables
+  (`tachograph-windows-amd64.exe`, `tachograph-windows-arm64.exe`), a macOS bundle zip
+  (`tachograph-darwin-universal.zip` with `Tachograph.app`) and `SHA256SUMS`, uploaded from `bin/`
+  to the GitHub release for `v<VERSION>`.
 
-Tests are Go only; Go changes pass gofumpt, golangci-lint and `go vet`, and the Wails frontend is linted and type-checked (`web:lint`, also run by `web:check`, with svelte-check failing on warnings). The frontend has no Vitest suite yet.
+Tests are Go only; Go changes pass gofumpt, golangci-lint and `go vet`, and the Wails frontend is linted and type-checked (`frontend:lint`, also run by `web:check`, with svelte-check failing on warnings). The frontend has no Vitest suite yet.
 
 ## Positioning
 
@@ -102,7 +105,7 @@ Tests are Go only; Go changes pass gofumpt, golangci-lint and `go vet`, and the 
 
 | Building block | Choice | Rationale |
 | --- | --- | --- |
-| Language | Go 1.26 minimum (toolchain pinned 1.27.5 via `mise.toml`) | House standard |
+| Language | Go 1.27 minimum (toolchain pinned 1.27.5 via `mise.toml`) | House standard |
 | Module | `github.com/TheFranconianCoder/tachograph` | Repo remote |
 | License | MPL-2.0 | see `LICENSE` |
 | Desktop | Wails3 (studio fork `github.com/TheFranconianCoder/wails/v3` pinned via `go.mod` replace, lazy purego backend) | native window, tray, bindings and events |
@@ -148,6 +151,7 @@ internal/tui/           the worktree picker
 internal/version/       build-stamped version, commit and date
 internal/web/           go:embed of the built frontend assets
 web/                    Svelte 5 + Vite + TypeScript + Tool Roll
+build/                  Wails dev config, packaging metadata, icons and platform manifests
 docs/                   behavior, architecture, ADRs, plans
 ```
 
@@ -160,12 +164,18 @@ state except through the coordinator. The UI never holds a second copy of the st
 task check          # gofumpt check, golangci-lint, vet, Go tests, web type check
 task format         # format Go code with gofumpt
 task lint           # run golangci-lint
-task test           # Go tests
-task build          # generate bindings + frontend + Wails desktop binary
-task run            # tray supervisor + Wails desktop window
-task run:headless   # control service only, no desktop window
-task audit          # SBOM, vulnerability and license scan
-task hooks          # install the lefthook Git hooks
+task test               # Go tests
+task frontend           # generate bindings + build Svelte frontend into internal/web/dist
+task build              # generate bindings, build frontend, build bin/tachograph
+task build:windows      # bin/tachograph-windows-<arch>.exe with embedded icon + manifest
+task package:linux      # bin/tachograph-linux-<arch>
+task package:macos:zip  # bin/Tachograph.app + bin/tachograph-darwin-<arch>.zip
+task release:checksums  # bin/SHA256SUMS for the release artifacts in bin/
+task dev                # Wails dev mode with hot reload
+task run                # build and run bin/tachograph --foreground
+task run:headless       # control service only, no desktop window
+task audit              # SBOM, vulnerability and license scan
+task hooks              # install the lefthook Git hooks
 ```
 
 ## Working agreements
@@ -181,9 +191,10 @@ task hooks          # install the lefthook Git hooks
 - **Plans are dated and temporary.** Implementation plans live in
   `docs/plans/YYYY-MM-DD-<slug>.md`, are checked off while the work proceeds, and are deleted when
   the work lands; lasting decisions move to an ADR. The product plan stays.
-- **Releases are cut from `main` with the `release` skill** (`.opencode/skills/release/`). The
-  binary version is stamped at build time through `internal/version` (`-ldflags`); never hand-edit a
-  version constant.
+- **Releases are built from `main` with the packaging tasks** (`task package:linux`,
+  `task build:windows`, `task package:macos:zip`, `task release:checksums`) and uploaded from
+  `bin/` to the GitHub release for `v<VERSION>`. The binary version is stamped at build time
+  through `internal/version` (`-ldflags`); never hand-edit a version constant.
 - **Run `task check` before calling work done.** The lefthook pre-push hook runs the same gate.
 - **A test that starts Git uses `internal/testutil.GitEnv`**, directly or through `TestMain`, and
   never inherits the developer's signing, editor or hooks (ADR 0004). A fixture that creates a tag

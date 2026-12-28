@@ -40,7 +40,7 @@ func TestAutostartHandler(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	entry := filepath.Join(configDir, "autostart", "tachograph.desktop")
+	entry := filepath.Join(configDir, "autostart", "io.github.thefranconiancoder.tachograph.desktop")
 	content, err := os.ReadFile(entry)
 	if err != nil {
 		t.Fatalf("read desktop entry: %v", err)

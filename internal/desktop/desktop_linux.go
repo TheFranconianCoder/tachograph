@@ -32,16 +32,11 @@ func EnsureDesktopEntry(appID, name, comment string, icon []byte, execPath strin
 		exe = resolved
 	}
 
-	dataHome := os.Getenv("XDG_DATA_HOME")
-	if dataHome == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return err
-		}
-		dataHome = filepath.Join(home, ".local", "share")
+	base, err := dataHome()
+	if err != nil {
+		return err
 	}
-
-	iconPath := filepath.Join(dataHome, "icons", "hicolor", "512x512", "apps", appID+".png")
+	iconPath := filepath.Join(base, "icons", "hicolor", "512x512", "apps", appID+".png")
 	if err := writeIfChanged(iconPath, icon, 0o644); err != nil {
 		return err
 	}
@@ -57,9 +52,31 @@ Categories=Development;Utility;
 StartupNotify=false
 StartupWMClass=%s
 `, name, comment, quoteExec(exe), iconPath, appID)
-	desktopPath := filepath.Join(dataHome, "applications", appID+".desktop")
+	desktopPath := filepath.Join(base, "applications", appID+".desktop")
 
 	return writeIfChanged(desktopPath, []byte(entry), 0o644)
+}
+
+// IconPath returns the per-user hicolor icon path for appID.
+func IconPath(appID string) string {
+	base, err := dataHome()
+	if err != nil {
+		return ""
+	}
+
+	return filepath.Join(base, "icons", "hicolor", "512x512", "apps", appID+".png")
+}
+
+func dataHome() (string, error) {
+	if base := os.Getenv("XDG_DATA_HOME"); base != "" {
+		return base, nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+
+	return filepath.Join(home, ".local", "share"), nil
 }
 
 func quoteExec(path string) string {

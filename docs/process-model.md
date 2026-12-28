@@ -102,7 +102,7 @@ communication runs over stdio only; the GUI child has no HTTP client for it.
 wails3 dev (task dev)
 ├── blocking build: wails3 task build:dev
 ├── background:     wails3 task common:dev:frontend  (Vite)
-└── primary:        ./dist/tachograph --gui --port 19211
+└── primary:        ./bin/tachograph --gui --port 19211
                          └── RunStandaloneGUI
                               ├── wait for FRONTEND_DEVSERVER_URL
                               ├── App backend in-process (loopback API on 19211)

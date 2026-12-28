@@ -7,3 +7,7 @@ package desktop
 func EnsureDesktopEntry(string, string, string, []byte, string) error {
 	return nil
 }
+
+// IconPath returns the per-user icon path; native bundles own their icons
+// outside Linux.
+func IconPath(string) string { return "" }

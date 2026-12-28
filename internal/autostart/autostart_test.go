@@ -15,8 +15,18 @@ func TestSyncLinux(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	executable := filepath.Join(t.TempDir(), "My Apps", "tachograph")
 	opts := Options{
-		Executable: executable,
-		Args:       []string{"app", "--no-open", "--config", "/tmp/config file.yaml"},
+		Executable:     executable,
+		Args:           []string{"app", "--no-open", "--config", "/tmp/config file.yaml"},
+		Icon:           "/home/me/.local/share/icons/hicolor/512x512/apps/io.github.thefranconiancoder.tachograph.png",
+		StartupWMClass: "io.github.thefranconiancoder.tachograph",
+	}
+
+	legacy := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "autostart", "tachograph.desktop")
+	if err := os.MkdirAll(filepath.Dir(legacy), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(legacy, []byte("legacy"), 0o644); err != nil {
+		t.Fatal(err)
 	}
 
 	result, err := Sync(true, opts)
@@ -25,6 +35,12 @@ func TestSyncLinux(t *testing.T) {
 	}
 	if !result.Enabled || result.Path == "" {
 		t.Fatalf("result = %+v", result)
+	}
+	if filepath.Base(result.Path) != "io.github.thefranconiancoder.tachograph.desktop" {
+		t.Fatalf("autostart path = %q, want the application desktop id", result.Path)
+	}
+	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
+		t.Errorf("legacy autostart entry still exists after migration: %v", err)
 	}
 	content, err := os.ReadFile(result.Path)
 	if err != nil {
@@ -39,6 +55,19 @@ func TestSyncLinux(t *testing.T) {
 	}
 	if strings.Contains(text, "--open") && !strings.Contains(text, "--no-open") {
 		t.Errorf("desktop entry opens the UI:\n%s", text)
+	}
+	for _, want := range []string{
+		"Comment=Local history recorder for every Git worktree",
+		"Icon=" + opts.Icon,
+		"Terminal=false",
+		"Categories=Development;Utility;",
+		"StartupNotify=false",
+		"StartupWMClass=" + opts.StartupWMClass,
+		"X-GNOME-Autostart-enabled=true",
+	} {
+		if !strings.Contains(text, want+"\n") {
+			t.Errorf("desktop entry missing %q:\n%s", want, text)
+		}
 	}
 
 	if _, err := Sync(true, opts); err != nil {

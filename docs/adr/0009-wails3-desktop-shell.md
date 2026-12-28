@@ -43,6 +43,9 @@ terminal interrupt could not reliably stop the Wails event loop.
 - Builds pin the studio Wails fork (`github.com/TheFranconianCoder/wails/v3` commit
   `1e9bfdd24e86`) through a `go.mod` replace with `production,purego,nofakecgo` tags and
   Wails-generated TypeScript bindings in `web/bindings`.
+- Release packaging follows Steward: raw Linux binaries in `bin/`, a Windows executable with
+  embedded icon and manifest, and a universal `Tachograph.app` zip; `task release:checksums`
+  writes `bin/SHA256SUMS`.
 
 ## Consequences
 
