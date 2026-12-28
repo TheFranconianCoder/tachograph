@@ -16,7 +16,7 @@ A tachograph records a journey continuously, without gaps, on a physical chart. 
 same for Git worktrees: it records the states between commits, keeps them out of the project's Git
 graph, and gives every worktree its own timeline.
 
-> **Status:** **v2.1.0 — Wails3 desktop release** — every worktree has a snapshot timeline with a
+> **Status:** **v2.1.1 — Wails3 desktop release** — every worktree has a snapshot timeline with a
 > file filter, a colored per-file diff, snapshot revert and snapshot labels, recorded by watchexec
 > events with an adaptive poll fallback. The project Git drawer adds changes, staging, commits, a
 > commit graph, branch comparison, fetch/pull/push, squash merge and tip-commit combine. The
@@ -189,7 +189,7 @@ Without Task installed:
 ```bash
 cd web && pnpm install && pnpm build && cd ..
 CGO_ENABLED=0 go build -tags "production,purego,nofakecgo" -trimpath -buildvcs=false \
-  -ldflags="-w -s -X github.com/TheFranconianCoder/tachograph/internal/version.Version=2.1.0" -o bin/tachograph ./cmd/tachograph
+  -ldflags="-w -s -X github.com/TheFranconianCoder/tachograph/internal/version.Version=2.1.1" -o bin/tachograph ./cmd/tachograph
 ```
 
 `task audit` builds a CycloneDX SBOM with `syft`, scans it with `grype` (configured in
