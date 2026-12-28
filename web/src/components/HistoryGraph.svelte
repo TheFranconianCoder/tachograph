@@ -306,7 +306,8 @@
     }
 
     .graph-row--compact .graph-row__time,
-    .graph-row--compact .ref {
+    .graph-row--compact :global(.tr-chip),
+    .graph-row--compact :global(.tr-tooltip-anchor) {
         display: none;
     }
 
@@ -445,7 +446,20 @@
         flex-wrap: wrap;
         gap: 6px;
         align-items: center;
+        min-width: 0;
         font-size: 9.5px;
+    }
+
+    .graph-row__top :global(.tr-tooltip-anchor) {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .graph-row__top :global(.tr-chip) {
+        min-width: 0;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .graph-row__time {

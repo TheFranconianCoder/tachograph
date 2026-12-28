@@ -398,6 +398,12 @@ a {
     white-space: nowrap;
 }
 
+/* Dense view drawers share one default text size; headings, metadata and
+   controls set their own smaller or larger sizes. */
+.drawer {
+    font-size: 12px;
+}
+
 /* ── Tooltips ──────────────────────────────────────────────────────────── */
 
 /* One layer for every hint (see lib/tooltip.svelte.ts). It is never interactive, so it never steals
