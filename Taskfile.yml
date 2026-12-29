@@ -3,7 +3,7 @@
 version: "3"
 
 vars:
-  VERSION: '{{.VERSION | default "2.2.1"}}'
+  VERSION: '{{.VERSION | default "2.3.0"}}'
 
 # CGO-free Wails3 desktop app on the lazy purego backend.
 env:
