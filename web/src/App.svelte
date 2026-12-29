@@ -19,13 +19,21 @@
         PageHeader,
         SearchInput,
         Spinner,
+        ToastHost,
         Tooltip,
+        toast,
     } from 'tool-roll';
     import ConfirmDialog from './components/ui/ConfirmDialog.svelte';
     import TooltipLayer from './components/ui/TooltipLayer.svelte';
     import { apiCall, errorText } from './lib/api';
     import { fetchRemote } from './lib/git';
+    import {
+        isTerminalOperation,
+        operationExcerpt,
+        operationKindLabel,
+    } from './lib/operation';
     import { currentRoute, navigate, startRouter, timelineURL, gitURL, compareURL } from './lib/router';
+    import type { GitOperation } from './lib/git';
     import { withMinimumSpin } from './lib/spin';
     import { rememberTheme, theme, type ThemeMode } from './lib/theme.svelte';
     import type { GitTab, GitURLState, Route } from './lib/router';
@@ -260,6 +268,57 @@
 
     const roots = $derived(status?.roots ?? []);
     const projects = $derived(status?.projects ?? []);
+    const runningByProject = $derived.by(() => {
+        const running = new Map<string, GitOperation>();
+        for (const operation of status?.operations ?? []) {
+            if (!isTerminalOperation(operation)) running.set(operation.project, operation);
+        }
+        return running;
+    });
+
+    const quietSuccessKinds = new Set([
+        'stage',
+        'unstage',
+        'revert',
+        'partial-stage',
+        'partial-unstage',
+        'fetch',
+    ]);
+    const seenTerminalOperations = new Set<string>();
+    let operationWatchReady = false;
+
+    function notifyFinishedOperation(operation: GitOperation): void {
+        const label = operationKindLabel(operation.kind);
+        if (operation.state === 'succeeded') {
+            if (!quietSuccessKinds.has(operation.kind)) {
+                toast(`${label} finished`, 'success');
+            }
+            return;
+        }
+        const detail = operationExcerpt(operation, 1, 160);
+        const message = detail
+            ? `${label} ${operation.state}: ${detail}`
+            : `${label} ${operation.state}`;
+        toast(message, operation.state === 'failed' ? 'danger' : 'warning');
+    }
+
+    $effect(() => {
+        const operations = status?.operations ?? [];
+        if (!operationWatchReady) {
+            for (const operation of operations) {
+                if (isTerminalOperation(operation)) seenTerminalOperations.add(operation.id);
+            }
+            if (status) operationWatchReady = true;
+            return;
+        }
+        for (const operation of operations) {
+            if (!isTerminalOperation(operation) || seenTerminalOperations.has(operation.id)) {
+                continue;
+            }
+            seenTerminalOperations.add(operation.id);
+            notifyFinishedOperation(operation);
+        }
+    });
     // The worktree index also covers projects hidden by Active only, so a
     // timeline deep link can still resolve them.
     const worktrees = $derived(status?.worktrees ?? []);
@@ -1016,6 +1075,7 @@
                             {copiedPath}
                             {copyPath}
                             {activating}
+                            runningOperation={project.id ? runningByProject.get(project.id) ?? null : null}
                             onActivateWorktree={activateProject}
                             onOpenTimeline={openTimeline}
                             onOpenGit={openGit}
@@ -1134,6 +1194,7 @@
 
 <ConfirmDialog />
 <TooltipLayer />
+<ToastHost />
 {/if}
 
 <style>

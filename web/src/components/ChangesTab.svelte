@@ -24,7 +24,11 @@
     import type { GitBranch, GitChangeFile, GitDiff, GitOperation, GitSafety } from '../lib/git';
     import { confirm } from '../lib/confirm.svelte';
     import { loadCommitDraft, saveCommitDraft } from '../lib/commitDraft';
-    import { operationExcerpt } from '../lib/operation';
+    import {
+        isActiveOperation,
+        isTerminalOperation,
+        operationExcerpt,
+    } from '../lib/operation';
     import { withMinimumSpin } from '../lib/spin';
     import { resolvedTheme } from '../lib/theme.svelte';
     import { tooltipAttachment } from '../lib/tooltip.svelte';
@@ -77,8 +81,6 @@
         onSelectFile,
     }: Props = $props();
 
-    const terminalStates = new Set(['succeeded', 'failed', 'rejected', 'conflicted', 'cancelled']);
-
     let changes = $state<GitChangeFile[]>([]);
     let safety = $state<GitSafety | null>(null);
     let safetyError = $state('');
@@ -91,8 +93,29 @@
     let message = $state('');
     let draftRestored = false;
     let submitting = $state(false);
-    let pendingOperation = $state('');
+    let startingOperationId = $state('');
     let activeAction = $state('');
+    const localChangeKinds = new Set([
+        'stage',
+        'unstage',
+        'revert',
+        'ignore',
+        'partial-stage',
+        'partial-unstage',
+        'commit',
+        'amend',
+        'merge',
+        'squash',
+        'merge-abort',
+        'squash-abort',
+        'combine',
+        'worktree-delete',
+        'branch-delete',
+        'pull',
+    ]);
+    const activeOperation = $derived(operations.find(operation => isActiveOperation(operation)) ?? null);
+    let seenTerminalOperations = new Set<string>();
+    let watchedWorktree = '';
     let operationStartError = $state('');
     let operationResult = $state<GitOperation | null>(null);
     let detailsOpen = $state(false);
@@ -115,7 +138,9 @@
     const untrackedFiles = $derived(allUntracked.filter(file => matchesPathFilter(file, fileFilter)));
     const visibleCount = $derived(stagedFiles.length + unstagedFiles.length + untrackedFiles.length);
     const stagedCount = $derived(allStaged.length);
-    const busy = $derived(submitting || pendingOperation !== '');
+    const busy = $derived(
+        submitting || startingOperationId !== '' || Boolean(activeOperation)
+    );
     const canCommit = $derived(stagedCount > 0 && message.trim() !== '' && !busy);
     const publish = $derived(!branchInfo?.upstream);
     const canSync = $derived(Boolean(branchInfo?.worktreePath && remote && onSync) && !busy);
@@ -297,7 +322,9 @@
         error = null;
         try {
             const result = await operation;
-            pendingOperation = result.operation.id;
+            startingOperationId = result.operation.id;
+            submitting = false;
+            activeAction = '';
         } catch (cause) {
             submitting = false;
             activeAction = '';
@@ -421,25 +448,36 @@
     });
 
     $effect(() => {
-        const id = pendingOperation;
-        if (!id) return;
-        const operation = operations.find(item => item.id === id);
-        if (!operation || !terminalStates.has(operation.state)) return;
-        pendingOperation = '';
-        submitting = false;
-        activeAction = '';
-        operationStartError = '';
-        operationResult = operation;
-        if (operation.state === 'succeeded') {
-            const committed = operation.kind === 'commit' || operation.kind === 'amend';
-            void loadChanges().then(() => {
-                if (!committed) return;
-                if (operation.kind === 'commit') {
-                    message = '';
-                    saveCommitDraft(worktree, branch, '');
-                }
+        const ops = operations;
+        const currentWorktree = worktree;
+        if (watchedWorktree !== currentWorktree) {
+            watchedWorktree = currentWorktree;
+            seenTerminalOperations = new Set(
+                ops.filter(operation => isTerminalOperation(operation)).map(operation => operation.id)
+            );
+            startingOperationId = '';
+            return;
+        }
+        for (const operation of ops) {
+            if (!isTerminalOperation(operation)) continue;
+            if (startingOperationId === operation.id) startingOperationId = '';
+            if (seenTerminalOperations.has(operation.id)) continue;
+            seenTerminalOperations.add(operation.id);
+            if (operation.worktree && operation.worktree !== currentWorktree) continue;
+            if (!localChangeKinds.has(operation.kind)) continue;
+            operationStartError = '';
+            operationResult = operation;
+            if (operation.state === 'succeeded' && operation.kind === 'commit') {
+                message = '';
+                saveCommitDraft(currentWorktree, branch, '');
                 onCommitted();
-            });
+                void loadChanges();
+            } else if (operation.state === 'succeeded' && operation.kind === 'amend') {
+                onCommitted();
+                void loadChanges();
+            } else {
+                void loadChanges();
+            }
         }
     });
 </script>
@@ -1036,7 +1074,7 @@
                     activeAction = '';
                     operationStartError = '';
                     operationResult = null;
-                    pendingOperation = id;
+                    startingOperationId = id;
                 }}
             />
         {:else if diffError}

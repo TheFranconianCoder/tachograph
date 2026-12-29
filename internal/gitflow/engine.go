@@ -232,6 +232,27 @@ func (e *Engine) env() []string {
 	}
 }
 
+// commandEnv returns the process environment for a Git command with PWD set to
+// its worktree. Hooks inherit both the process directory and PWD, so tools such
+// as mise resolve the worktree's own project configuration.
+func (e *Engine) commandEnv(dir string) []string {
+	absolute, err := filepath.Abs(dir)
+	if err == nil {
+		dir = absolute
+	}
+	environment := make([]string, 0, len(os.Environ())+len(e.env())+1)
+	for _, entry := range os.Environ() {
+		if strings.HasPrefix(entry, "PWD=") {
+			continue
+		}
+		environment = append(environment, entry)
+	}
+	environment = append(environment, e.env()...)
+	environment = append(environment, "PWD="+filepath.Clean(dir))
+
+	return environment
+}
+
 // read runs a read-only probe with --no-optional-locks so a background read
 // does not write the index.
 func (e *Engine) read(ctx context.Context, dir string, args ...string) (string, error) {
@@ -300,11 +321,18 @@ func (e *Engine) raw(ctx context.Context, dir string, args ...string) (string, s
 // rawInput is raw with a caller-provided stdin. It is used for patch
 // application, where the patch never appears in the process arguments.
 func (e *Engine) rawInput(ctx context.Context, dir, input string, args ...string) (string, string, error) {
+	if absolute, err := filepath.Abs(dir); err == nil {
+		dir = absolute
+	}
 	// log.showSignature would print verification text before the
 	// machine-readable format and corrupt every parser. Signatures are read
 	// explicitly with %G? instead.
 	command := exec.CommandContext(ctx, "git", append([]string{"-c", "log.showSignature=false", "-C", dir}, args...)...)
-	command.Env = append(os.Environ(), e.env()...)
+	// Git changes to the worktree for -C, but setting Dir as well keeps hooks
+	// and child processes in the target worktree even if the command shape
+	// changes. PWD is updated to match because mise reads it alongside cwd.
+	command.Dir = dir
+	command.Env = e.commandEnv(dir)
 	command.Stdin = strings.NewReader(input)
 	var stdout, stderr bytes.Buffer
 	command.Stdout = &stdout

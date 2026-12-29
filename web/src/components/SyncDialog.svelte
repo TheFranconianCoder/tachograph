@@ -46,8 +46,8 @@
         error = '';
         output = '';
         try {
-            const result = await operation;
-            pendingOperation = result.operation.id;
+            await operation;
+            onClose();
         } catch (cause) {
             submitting = false;
             error = cause instanceof Error ? cause.message : 'the Git operation could not be started';

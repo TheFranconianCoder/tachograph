@@ -68,8 +68,8 @@
         submitting = true;
         error = '';
         void ignoreFile(worktree, file, selected)
-            .then(result => {
-                pendingOperation = result.operation.id;
+            .then(() => {
+                onClose();
             })
             .catch(cause => {
                 submitting = false;

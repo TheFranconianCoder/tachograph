@@ -708,8 +708,8 @@ The dialog runs in both directions. A worktree row's **from main** targets that 
 main branch as the source and preselects the merge commit, which is how a parallel worktree stays
 current. The Changes branch bar offers the same action, and both entry points are enabled only
 while main has new commits. The main branch is never a cleanup candidate, so the reverse direction
-never offers to delete it. After a successful merge or squash the result offers to delete the source branch
-directly. A squash needs an explicit force choice because its source commits are not ancestors of
+never offers to delete it. After a successful merge or squash the Git drawer offers to delete
+the source branch directly. A squash needs an explicit force choice because its source commits are not ancestors of
 the target; when the source is checked out in a linked worktree, the same offer removes that
 worktree together with its branch, with a separate force choice for uncommitted files. Remote
 branches are never touched. If the removed worktree is the one currently open in Changes, the view
@@ -725,9 +725,14 @@ refused when the branch moved after the commit was selected. **Combine**
 rewrites a contiguous run ending at a checked-out branch tip into one commit with `reset --soft`
 plus `commit`; published history requires an explicit opt-in.
 
-The operation manager allows one Git operation per project. Fetch may be cancelled; pull, push,
-commit, squash and abort are not interrupted once started. The snapshot gate keeps the recorder from
-taking a snapshot while an operation writes the worktree. Mutating HTTP requests reject a foreign
+Git mutations run in the background through the project operation manager: one operation per
+project at a time, while other projects stay usable. The affected project shows a running chip in
+the project list, and the Git drawer shows a running banner with the operation kind and elapsed
+time. Only that project's mutating Git actions stay disabled until it finishes. Mutation dialogs
+close as soon as the backend accepts the operation; completion and failure appear as toasts and in
+the operation strip. Fetch may be cancelled while queued or running; pull, push, commit, squash and
+abort are not interrupted once started. The snapshot gate keeps the recorder from taking a snapshot
+while an operation writes the worktree. Mutating HTTP requests reject a foreign
 `Origin`, require a loopback `Host`, and require `Content-Type: application/json` when a body is
 present.
 
@@ -778,6 +783,9 @@ tachograph combine HASH... -m MESSAGE [--allow-published] [--json]
 
 **Credentials** are delegated to Git: the user's credential helper, SSH agent and SSH configuration
 are used unchanged. `GIT_TERMINAL_PROMPT=0` prevents a hidden password prompt from hanging the app.
+Every Git command runs with its working directory and `PWD` set to the target worktree, so hooks
+see the project directory and `mise x` inside a hook reads that worktree's local mise
+configuration.
 If authentication needs a terminal, the operation fails with Git's message and a hint to run the
 same command in `tachograph shell` or a terminal. HTTPS tokens in remote URLs are redacted before an
 operation is stored or shown.

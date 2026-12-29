@@ -6,6 +6,40 @@ export function isTerminalOperation(operation: GitOperation): boolean {
     return terminalStates.has(operation.state);
 }
 
+export function isActiveOperation(operation: GitOperation): boolean {
+    return !isTerminalOperation(operation);
+}
+
+const kindLabels: Record<string, string> = {
+    stage: 'Stage',
+    unstage: 'Unstage',
+    revert: 'Revert',
+    ignore: 'Ignore',
+    'partial-stage': 'Stage lines',
+    'partial-unstage': 'Unstage lines',
+    commit: 'Commit',
+    amend: 'Amend',
+    merge: 'Merge',
+    'merge-abort': 'Abort merge',
+    squash: 'Squash',
+    'squash-abort': 'Abort squash',
+    combine: 'Combine',
+    'commit-delete': 'Delete commit',
+    tag: 'Create tag',
+    'tag-push': 'Push tag',
+    'tag-delete': 'Delete tag',
+    fetch: 'Fetch',
+    pull: 'Pull',
+    push: 'Push',
+    'push-all': 'Push all',
+    'worktree-delete': 'Delete worktree',
+    'branch-delete': 'Delete branch',
+};
+
+export function operationKindLabel(kind: string): string {
+    return kindLabels[kind] ?? kind;
+}
+
 // The inline text of an operation. The status document carries a bounded
 // preview, so this is never the complete output; the details dialog fetches
 // that on demand.

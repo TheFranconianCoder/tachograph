@@ -223,6 +223,15 @@ task hooks              # install the lefthook Git hooks
   provider and handles `/api/v1/update/install` locally. A successful install writes
   `$XDG_STATE_HOME/tachograph/reopen-gui-after-update`, emits `updater-restarting`, waits for the
   tray to close IPC and exit, and the relaunched tray consumes the marker to reopen the GUI.
+- **Git mutations are background project operations.** `gitflow.Manager` runs one mutating
+  operation per project in a goroutine while other projects remain usable; the project list shows a
+  running chip and the Git drawer shows a running banner. Mutation dialogs close after the request
+  is accepted instead of waiting for terminal output; the UI reacts to completed operations from
+  status frames and shows completion or failure as a toast. Do not introduce dialog-local wait
+  loops or a global Git busy flag.
+- **Git hooks inherit the target worktree.** `gitflow` runs every Git command with `Dir` and `PWD`
+  set to the target worktree, so hooks and `mise x` inside a hook read that worktree's
+  `mise.toml` settings. Keep both aligned when changing how Git processes are started.
 - **Only the maximized flag is persisted.** The GUI child stores `window.json` in
   `$XDG_STATE_HOME/tachograph` as `{ "maximized": bool }`, restores it via Wails `StartState`, and
   writes only on actual maximize, unmaximize or restore transitions. Unchanged restored state is

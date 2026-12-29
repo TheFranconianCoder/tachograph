@@ -84,8 +84,8 @@
         error = '';
         output = '';
         void pushAllWorktrees(projectID, selected)
-            .then(result => {
-                pendingOperation = result.operation.id;
+            .then(() => {
+                onClose();
             })
             .catch(cause => {
                 submitting = false;

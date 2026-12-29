@@ -44,8 +44,8 @@
         error = '';
         output = '';
         void deleteTag(worktree, name, deleteRemote ? remote : '')
-            .then(result => {
-                pendingOperation = result.operation.id;
+            .then(() => {
+                onClose();
             })
             .catch(cause => {
                 submitting = false;

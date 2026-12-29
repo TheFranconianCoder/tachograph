@@ -53,8 +53,8 @@
         error = '';
         output = '';
         void createTag(worktree, name.trim(), commit, message, annotated, push, remote)
-            .then(result => {
-                pendingOperation = result.operation.id;
+            .then(() => {
+                onClose();
             })
             .catch(cause => {
                 submitting = false;

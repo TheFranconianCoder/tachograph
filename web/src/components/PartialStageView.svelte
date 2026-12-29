@@ -134,8 +134,8 @@
         operationOutput = '';
         void applyFilePatch(worktree, patch.file, staged, patch.fingerprint, selectedHunks())
             .then(result => {
-                pendingOperation = result.operation.id;
                 onStarted(result.operation.id);
+                onClose();
             })
             .catch(cause => {
                 submitting = false;

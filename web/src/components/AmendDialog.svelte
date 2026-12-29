@@ -52,8 +52,8 @@
         operationError = '';
         operationOutput = '';
         void amendCommit(worktree, message, { allowPublished, sign, expectedHead })
-            .then(result => {
-                pendingOperation = result.operation.id;
+            .then(() => {
+                onClose();
             })
             .catch(cause => {
                 submitting = false;

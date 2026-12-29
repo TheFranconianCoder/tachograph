@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -65,9 +65,13 @@ func (e *Engine) detectSignedCommits(ctx context.Context, dir string, hashes []s
 	ctx, cancel := e.context(ctx)
 	defer cancel()
 
+	if absolute, err := filepath.Abs(dir); err == nil {
+		dir = absolute
+	}
 	command := exec.CommandContext(ctx, "git",
 		"-c", "log.showSignature=false", "-C", dir, "cat-file", "--batch")
-	command.Env = append(os.Environ(), e.env()...)
+	command.Dir = dir
+	command.Env = e.commandEnv(dir)
 	command.Stdin = strings.NewReader(strings.Join(hashes, "\n") + "\n")
 	var stdout, stderr bytes.Buffer
 	command.Stdout = &stdout

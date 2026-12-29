@@ -201,7 +201,10 @@ feedback and the Branches Git activity strip render at most two lines of it; a p
 button opens a modal that fetches the full captured output from
 `GET /api/v1/git/operations/output?id=<operation-id>`. The response includes a `truncated` flag, so a
 hook that exceeded the detail limit is marked instead of silently cut
-([ADR 0005](adr/0005-operation-output-preview-and-detail.md)).
+([ADR 0005](adr/0005-operation-output-preview-and-detail.md)). The frontend derives active
+operations per project from this list, marks the affected project card and Git drawer while one
+runs, disables only that project's mutating Git actions, closes mutation dialogs after the server
+accepts the request, and shows terminal success or failure as a toast.
 
 The newest cumulative diffstats per worktree are persisted in
 `$XDG_STATE_HOME/tachograph/activity.json` and restored on startup, so the project list shows the
@@ -304,12 +307,14 @@ Wails' `StartState` on startup and updates it on `WindowMaximise`, `WindowUnMaxi
 | --- | --- | --- |
 | Repository mutex | One project history repository | Serializes snapshots, worktree removal, label writes, and compaction. |
 | `snapshotgate.Gate` | One worktree | Snapshots take the read lock; mutating Git operations take the write lock. |
-| `gitflow.Manager` | One project | Allows one mutating Git operation at a time and publishes its state. |
+| `gitflow.Manager` | One project | Runs one mutating Git operation at a time in the background and publishes its state. |
 | Recorder worker pool | All worktrees | Four snapshots run concurrently; each worktree has at most one active snapshot. |
 | Request guard | HTTP API | Rejects a Host header that is neither loopback nor `localhost`, cross-origin writes, and non-JSON bodies. |
 
 The operation manager and the recorder share the same gate. A snapshot therefore never observes a
 half-finished index, checkout, pull, or squash. Fetch and push only move refs and remain ungated.
+Different projects can run operations at the same time; within one project a second mutation is
+rejected with `another Git operation is running`.
 
 ---
 

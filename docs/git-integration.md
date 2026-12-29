@@ -37,7 +37,9 @@ use a smaller variant):
 git -c log.showSignature=false -C <directory> <subcommand> <arguments...>
 ```
 
-`-C` is used instead of changing the process working directory, so concurrent Git processes can run
+`-C` selects the repository and, for `internal/gitflow`, the process working directory and `PWD`
+are also set to the target worktree. Hooks therefore run in the worktree directory and a `mise x`
+inside a hook resolves that worktree's local mise configuration. Concurrent Git processes still run
 in different repositories without interfering with each other. `log.showSignature=false` keeps
 signature verification text out of machine-readable output; signatures are read explicitly with the
 `%G?` format placeholder.
@@ -47,7 +49,7 @@ The wrappers differ slightly by package:
 | Package | Additional environment / options |
 | --- | --- |
 | `internal/history` | `-c log.showSignature=false`, `-C`; optional date environment for compaction. |
-| `internal/gitflow` | `LC_ALL=C`, `GIT_TERMINAL_PROMPT=0`; reads prepend `--no-optional-locks`. |
+| `internal/gitflow` | `LC_ALL=C`, `GIT_TERMINAL_PROMPT=0`, `Dir` and `PWD` set to the target worktree; reads prepend `--no-optional-locks`. |
 | `internal/diffview` | `LC_ALL=C`, `GIT_TERMINAL_PROMPT=0`, `GIT_OPTIONAL_LOCKS=0`. |
 | `internal/discovery` | Plain `git -C <directory>`; read-only probes. |
 | `internal/app/dirty.go` | `git --no-optional-locks -C <path> status ...`; five-second timeout. |
@@ -234,8 +236,11 @@ the engine accepts.
 
 ## Project repository writes
 
-The `gitflow.Manager` allows one mutating operation per project. All local mutations are gated
-against snapshots; fetch and push only move refs and stay ungated.
+The `gitflow.Manager` runs one mutating operation per project in the background while other
+projects remain usable. All local mutations are gated against snapshots; fetch and push only move
+refs and stay ungated. The UI shows the running operation on the affected project card and in the
+Git drawer, disables only that project's mutation actions, closes mutation dialogs once the request
+is accepted, and refreshes from terminal status updates.
 
 ### Staging and commits
 

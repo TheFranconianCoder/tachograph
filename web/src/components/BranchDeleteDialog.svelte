@@ -78,8 +78,8 @@
         submitting = true;
         error = '';
         void deleteBranch(projectID, preview.branch, preview.commit, force)
-            .then(result => {
-                pendingOperation = result.operation.id;
+            .then(() => {
+                onClose();
             })
             .catch(cause => {
                 submitting = false;

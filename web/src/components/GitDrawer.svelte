@@ -30,6 +30,11 @@
     import { diffTruncated } from '../lib/diff';
     import { matchesPathFilter } from '../lib/filter';
     import { absoluteTime, baseName, relativeTime } from '../lib/format';
+    import {
+        isTerminalOperation,
+        operationDuration,
+        operationKindLabel,
+    } from '../lib/operation';
     import { signatureInfo } from '../lib/signature';
     import { copyText } from '../lib/clipboard';
     import { confirm } from '../lib/confirm.svelte';
@@ -145,7 +150,15 @@
     let branchDelete = $state<string | null>(null);
     let pushAllOpen = $state(false);
     let rewriteHead = $state<string | null>(null);
-    let lastSyncOperation = $state('');
+    let pendingMergeCleanup = $state<{
+        operationId: string;
+        source: string;
+        target: string;
+    } | null>(null);
+    let mergeCleanup = $state<{ source: string; target: string } | null>(null);
+    let seenTerminalOperations = new Set<string>();
+    let operationWatchProject = '';
+    let operationsSeeded = false;
     let copiedLink = $state('');
     let deleteBusy = $state(false);
     let deleteError = $state('');
@@ -230,8 +243,12 @@
         { value: '@WORKTREE', label: 'Working tree', hint: 'uncommitted' },
     ]);
     const projectOperations = $derived(
-        operations.filter(operation => operation.project === inventory?.project.id)
+        operations.filter(operation => operation.project === projectID)
     );
+    const runningOperation = $derived(
+        projectOperations.find(operation => !isTerminalOperation(operation)) ?? null
+    );
+    const projectBusy = $derived(Boolean(runningOperation));
     const lastFetch = $derived(
         [...projectOperations].reverse().find(operation => operation.kind === 'fetch' && operation.state === 'succeeded')
     );
@@ -305,11 +322,6 @@
             if (sequence !== inventorySequence) return;
             error = cause instanceof Error ? cause.message : 'could not load the project';
         }
-    }
-
-    function rememberRemovedSource(source: string, target: string): void {
-        if (!source || !target || source === target) return;
-        removalTargets.set(source, target);
     }
 
     async function loadGraph(reset = true): Promise<void> {
@@ -522,6 +534,7 @@
     }
 
     function openSquash(source: string): void {
+        if (projectBusy) return;
         integrateTarget = null;
         squashSource = source;
     }
@@ -529,6 +542,7 @@
     // A reverse merge brings the main branch into one worktree. It opens the
     // same dialog with the target already chosen and a merge commit preselected.
     function openIntegrate(path: string): void {
+        if (projectBusy) return;
         squashSource = null;
         integrateTarget = path;
     }
@@ -551,7 +565,7 @@
     }
 
     function openCombine(): void {
-        if (!graph || combineSelection.length < 2) return;
+        if (projectBusy || !graph || combineSelection.length < 2) return;
         const selected = new Set(combineSelection);
         const newest = graph.commits.find(commit => selected.has(commit.hash));
         const branch = inventory?.branches.find(
@@ -596,13 +610,13 @@
     }
 
     function openSync(kind: 'pull' | 'push', branch: GitBranch): void {
-        if (!branch.worktreePath) return;
+        if (projectBusy || !branch.worktreePath) return;
         syncError = null;
         syncRequest = { kind, branch, remote: branchRemote(branch) };
     }
 
     async function startTagPush(name: string): Promise<void> {
-        if (!fetchWorktree || !inventory) return;
+        if (projectBusy || !fetchWorktree || !inventory) return;
         const remotes = inventory.remotes ?? [];
         const remote = remotes.includes('origin') ? 'origin' : (remotes[0] ?? '');
         if (!remote) {
@@ -618,7 +632,7 @@
     }
 
     async function startFetch(): Promise<void> {
-        if (!fetchWorktree) return;
+        if (projectBusy || runningFetch || !fetchWorktree) return;
         syncError = null;
         try {
             await fetchRemote(fetchWorktree);
@@ -649,7 +663,7 @@
     }
 
     async function requestDeleteCommit(hash: string): Promise<void> {
-        if (!hash || deleteBusy || !fetchWorktree) return;
+        if (!hash || deleteBusy || projectBusy || !fetchWorktree) return;
         const subject = selectedGraphCommit?.subject?.trim() || hash.slice(0, 8);
         const confirmed = await confirm({
             title: 'Delete orphaned commit',
@@ -700,29 +714,94 @@
         deleteError = operation.error || operation.output || operation.state;
     });
 
-    $effect(() => {
-        const operations = projectOperations;
-        if (operations.length === 0) return;
-        const newest = operations[operations.length - 1];
-        if (newest.id === lastSyncOperation || !terminalStates.has(newest.state)) return;
-        lastSyncOperation = newest.id;
+    function deleteMergeSource(): void {
+        if (!mergeCleanup || !inventory) return;
+        const source = mergeCleanup.source;
+        const target = mergeCleanup.target;
+        const sourceState = inventory.worktrees.find(worktree => worktree.branch === source);
+        mergeCleanup = null;
+        if (sourceState) {
+            if (sourceState.path === inventory.project.mainWorktree) return;
+            removalTargets.set(sourceState.path, target);
+            worktreeDelete = sourceState;
+            return;
+        }
+        branchDelete = source;
+    }
+
+    function refreshAfterOperation(operation: GitOperation): void {
         if (
-            newest.kind === 'fetch' ||
-            newest.kind === 'pull' ||
-            newest.kind === 'push' ||
-            newest.kind === 'commit-delete' ||
-            newest.kind === 'merge' ||
-            newest.kind === 'merge-abort' ||
-            newest.kind === 'amend' ||
-            newest.kind === 'tag' ||
-            newest.kind === 'tag-push' ||
-            newest.kind === 'tag-delete' ||
-            newest.kind === 'worktree-delete' ||
-            newest.kind === 'branch-delete' ||
-            newest.kind === 'push-all'
+            operation.kind === 'fetch' ||
+            operation.kind === 'pull' ||
+            operation.kind === 'push' ||
+            operation.kind === 'commit' ||
+            operation.kind === 'commit-delete' ||
+            operation.kind === 'amend' ||
+            operation.kind === 'merge' ||
+            operation.kind === 'merge-abort' ||
+            operation.kind === 'squash' ||
+            operation.kind === 'squash-abort' ||
+            operation.kind === 'combine' ||
+            operation.kind === 'tag' ||
+            operation.kind === 'tag-push' ||
+            operation.kind === 'tag-delete' ||
+            operation.kind === 'worktree-delete' ||
+            operation.kind === 'branch-delete' ||
+            operation.kind === 'push-all'
         ) {
             void loadInventory();
             void loadGraph(true);
+        }
+    }
+
+    $effect(() => {
+        if (operationWatchProject !== projectID) {
+            operationWatchProject = projectID;
+            operationsSeeded = false;
+            seenTerminalOperations = new Set();
+            pendingMergeCleanup = null;
+            mergeCleanup = null;
+        }
+        const terminalNow = projectOperations.filter(operation => isTerminalOperation(operation));
+        if (!operationsSeeded) {
+            for (const operation of terminalNow) seenTerminalOperations.add(operation.id);
+            operationsSeeded = true;
+            return;
+        }
+        for (const operation of terminalNow) {
+            if (seenTerminalOperations.has(operation.id)) continue;
+            seenTerminalOperations.add(operation.id);
+            refreshAfterOperation(operation);
+            if (operation.state !== 'succeeded') continue;
+            if (operation.kind === 'amend' && operation.commit) {
+                onSelectCommit(operation.commit);
+            }
+            if (operation.kind === 'combine') {
+                onSetCombineMode(false);
+                onSelectCommit(null);
+            }
+            if (
+                operation.kind === 'tag' ||
+                operation.kind === 'tag-push' ||
+                operation.kind === 'tag-delete'
+            ) {
+                detailRevision++;
+            }
+        }
+    });
+
+    $effect(() => {
+        const pending = pendingMergeCleanup;
+        if (!pending) return;
+        const operation = projectOperations.find(item => item.id === pending.operationId);
+        if (!operation || !isTerminalOperation(operation)) return;
+        pendingMergeCleanup = null;
+        if (
+            operation.state === 'succeeded' &&
+            pending.source &&
+            pending.source !== mainBranch
+        ) {
+            mergeCleanup = { source: pending.source, target: pending.target };
         }
     });
 </script>
@@ -841,6 +920,53 @@
             <Alert tone="danger">{syncError}</Alert>
         </div>
     {/if}
+    {#if runningOperation}
+        <div class="drawer-running" role="status" aria-live="polite">
+            <span class="drawer-running__dot" aria-hidden="true"></span>
+            <span class="drawer-running__label">
+                <strong>{operationKindLabel(runningOperation.kind)}</strong>
+                {runningOperation.state}
+            </span>
+            {#if runningOperation.message}
+                <span class="drawer-running__message mono faint truncate">
+                    {runningOperation.message}
+                </span>
+            {/if}
+            <span class="drawer-running__elapsed mono faint">
+                {runningOperation.startedAt ? operationDuration(runningOperation, now) : ''}
+            </span>
+            {#if runningOperation.kind === 'fetch'}
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    onclick={() => cancelFetch(runningOperation.id)}
+                >
+                    Cancel
+                </Button>
+            {/if}
+        </div>
+    {/if}
+    {#if mergeCleanup && mergeCleanup.source !== mainBranch}
+        <div class="drawer-cleanup" role="status">
+            <span>
+                Merged <span class="mono">{mergeCleanup.source}</span> into
+                <span class="mono">{baseName(mergeCleanup.target)}</span>.
+            </span>
+            <div class="drawer-cleanup__actions">
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={projectBusy}
+                    onclick={deleteMergeSource}
+                >
+                    Delete source branch
+                </Button>
+                <Button variant="ghost" size="sm" onclick={() => (mergeCleanup = null)}>
+                    Keep
+                </Button>
+            </div>
+        </div>
+    {/if}
 
     {#if tab === 'changes'}
         {#if changesWorktree}
@@ -868,7 +994,7 @@
             {#key changesWorktree}
                 <ChangesTab
                     worktree={changesWorktree}
-                    {operations}
+                    operations={projectOperations}
                     branch={changesBranch}
                     branchInfo={changesBranchInfo}
                     remote={changesRemote}
@@ -942,7 +1068,7 @@
                                     variant="ghost"
                                     size="sm"
                                     loading={Boolean(runningFetch)}
-                                    disabled={!fetchWorktree}
+                                    disabled={projectBusy || !fetchWorktree}
                                     onclick={() => void startFetch()}
                                 >
                                     <Icon name="refresh" size={12} />
@@ -961,17 +1087,27 @@
                                     <Button
                                         variant="primary"
                                         size="sm"
-                                        disabled={combineSelection.length < 2}
+                                        disabled={projectBusy || combineSelection.length < 2}
                                         onclick={openCombine}
                                     >
                                         Combine…
                                     </Button>
                                 </Tooltip>
-                                <Button variant="ghost" size="sm" onclick={toggleCombineMode}>
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    disabled={projectBusy}
+                                    onclick={toggleCombineMode}
+                                >
                                     Cancel
                                 </Button>
                             {:else}
-                                <Button variant="ghost" size="sm" onclick={toggleCombineMode}>
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    disabled={projectBusy}
+                                    onclick={toggleCombineMode}
+                                >
                                     Combine commits
                                 </Button>
                             {/if}
@@ -1127,6 +1263,7 @@
                                                 <Button
                                                     variant="ghost"
                                                     size="sm"
+                                                    disabled={projectBusy}
                                                     onclick={() => (rewriteHead = detailHash)}
                                                 >
                                                     <Icon name="edit" size={12} />
@@ -1138,6 +1275,7 @@
                                             <Button
                                                 variant="ghost"
                                                 size="sm"
+                                                disabled={projectBusy}
                                                 onclick={() => (tagCommit = detailHash)}
                                             >
                                                 <Icon name="tag" size={12} />
@@ -1150,7 +1288,7 @@
                                                     variant="danger"
                                                     size="sm"
                                                     loading={deleteBusy}
-                                                    disabled={!canDeleteCommit}
+                                                    disabled={!canDeleteCommit || projectBusy}
                                                     onclick={() => void requestDeleteCommit(detailHash)}
                                                 >
                                                     Delete orphaned commit
@@ -1175,6 +1313,7 @@
                                                     type="button"
                                                     class="tag-chip__delete"
                                                     aria-label={`Delete tag ${tag}`}
+                                                    disabled={projectBusy}
                                                     {@attach tooltipAttachment(() => (`Delete tag ${tag}`))}
                                                     onclick={() => (tagDelete = tag)}
                                                 >
@@ -1332,7 +1471,11 @@
                             <Button
                                 variant="ghost"
                                 size="sm"
-                                disabled={!fetchWorktree || (inventory?.remotes?.length ?? 0) === 0}
+                                disabled={
+                                    projectBusy ||
+                                    !fetchWorktree ||
+                                    (inventory?.remotes?.length ?? 0) === 0
+                                }
                                 onclick={() => (pushAllOpen = true)}
                             >
                                 Push all clean
@@ -1347,7 +1490,11 @@
                                 variant="ghost"
                                 size="sm"
                                 loading={Boolean(runningFetch)}
-                                disabled={!fetchWorktree || (inventory?.remotes?.length ?? 0) === 0}
+                                disabled={
+                                    projectBusy ||
+                                    !fetchWorktree ||
+                                    (inventory?.remotes?.length ?? 0) === 0
+                                }
                                 onclick={() => void startFetch()}
                             >
                                 <Icon name="refresh" size={12} />
@@ -1418,7 +1565,12 @@
                                                 <Button
                                                     variant="ghost"
                                                     size="sm"
-                                                    disabled={!branch.upstream || branch.upstreamGone || branchModified(branch)}
+                                                    disabled={
+                                                        projectBusy ||
+                                                        !branch.upstream ||
+                                                        branch.upstreamGone ||
+                                                        branchModified(branch)
+                                                    }
                                                     onclick={() => openSync('pull', branch)}
                                                 >
                                                     pull
@@ -1438,6 +1590,7 @@
                                                 <Button
                                                     variant="ghost"
                                                     size="sm"
+                                                    disabled={projectBusy}
                                                     onclick={() => openSync('push', branch)}
                                                 >
                                                     {branch.upstream ? 'push' : 'publish'}
@@ -1468,6 +1621,7 @@
                                             <Button
                                                 variant="ghost"
                                                 size="sm"
+                                                disabled={projectBusy}
                                                 onclick={() => openSquash(branch.name)}
                                             >
                                                 merge
@@ -1497,6 +1651,7 @@
                                                         label={`Delete worktree and branch ${branch.name}`}
                                                         variant="danger"
                                                         size="sm"
+                                                        disabled={projectBusy}
                                                         onclick={() => {
                                                             worktreeDelete =
                                                                 inventory?.worktrees.find(
@@ -1512,6 +1667,7 @@
                                                         label={`Delete local branch ${branch.name}`}
                                                         variant="danger"
                                                         size="sm"
+                                                        disabled={projectBusy}
                                                         onclick={() => (branchDelete = branch.name)}
                                                     />
                                                 </Tooltip>
@@ -1540,7 +1696,7 @@
                                 <button
                                     type="button"
                                     class="tag-push"
-                                    disabled={!inventory?.remotes?.length}
+                                    disabled={projectBusy || !inventory?.remotes?.length}
                                     aria-label={`Push tag ${tag}`}
                                     {@attach tooltipAttachment(() => ((inventory?.remotes?.length ?? 0) === 0
                                         ? 'This repository has no remote'
@@ -1597,7 +1753,7 @@
                                             <Button
                                                 variant="ghost"
                                                 size="sm"
-                                                disabled={worktreeMainAhead === 0}
+                                                disabled={projectBusy || worktreeMainAhead === 0}
                                                 ariaLabel={`Merge ${mainBranch} into ${worktree.branch}`}
                                                 onclick={() => openIntegrate(worktree.path)}
                                             >
@@ -1611,6 +1767,7 @@
                                         <Button
                                             variant="ghost"
                                             size="sm"
+                                            disabled={projectBusy}
                                             onclick={() => openSquash(worktree.branch)}
                                         >
                                             merge
@@ -1634,13 +1791,10 @@
         worktrees={inventory.worktrees}
         mainWorktree={inventory.project.mainWorktree}
         allowUnrelatedHistories={allowUnrelatedHistories}
-        {operations}
-        onClose={() => (squashSource = null)}
-        onSourceRemoved={rememberRemovedSource}
-        onFinished={() => {
-            void loadInventory();
-            void loadGraph(true);
+        onStarted={(operationId, context) => {
+            pendingMergeCleanup = { operationId, ...context };
         }}
+        onClose={() => (squashSource = null)}
     />
 {/if}
 
@@ -1654,12 +1808,10 @@
         worktrees={inventory.worktrees}
         mainWorktree={inventory.project.mainWorktree}
         allowUnrelatedHistories={allowUnrelatedHistories}
-        {operations}
-        onClose={() => (integrateTarget = null)}
-        onFinished={() => {
-            void loadInventory();
-            void loadGraph(true);
+        onStarted={(operationId, context) => {
+            pendingMergeCleanup = { operationId, ...context };
         }}
+        onClose={() => (integrateTarget = null)}
     />
 {/if}
 
@@ -1669,7 +1821,7 @@
         initialTarget={combineRequest.target}
         worktrees={inventory.worktrees}
         mainWorktree={inventory.project.mainWorktree}
-        {operations}
+        operations={projectOperations}
         onClose={closeCombine}
         onFinished={() => {
             onSetCombineMode(false);
@@ -1683,7 +1835,7 @@
 {#if rewriteHead && rewriteWorktree}
     <AmendDialog
         worktree={rewriteWorktree}
-        {operations}
+        operations={projectOperations}
         expectedHead={rewriteHead}
         onClose={() => (rewriteHead = null)}
         onFinished={(hash) => {
@@ -1703,7 +1855,7 @@
         worktree={fetchWorktree}
         commit={tagCommit}
         remotes={inventory.remotes}
-        {operations}
+        operations={projectOperations}
         onClose={() => (tagCommit = null)}
         onFinished={() => {
             void loadInventory();
@@ -1718,7 +1870,7 @@
         worktree={fetchWorktree}
         name={tagDelete}
         remotes={inventory.remotes}
-        {operations}
+        operations={projectOperations}
         onClose={() => (tagDelete = null)}
         onFinished={() => {
             tagDelete = null;
@@ -1732,7 +1884,7 @@
 {#if pushAllOpen}
     <PushAllDialog
         projectID={projectID}
-        {operations}
+        operations={projectOperations}
         onClose={() => (pushAllOpen = false)}
         onFinished={() => {
             void loadInventory();
@@ -1744,7 +1896,7 @@
 {#if worktreeDelete}
     <WorktreeDeleteDialog
         worktree={worktreeDelete}
-        {operations}
+        operations={projectOperations}
         onClose={() => (worktreeDelete = null)}
         onFinished={() => {
             const path = worktreeDelete?.path ?? '';
@@ -1760,7 +1912,7 @@
     <BranchDeleteDialog
         projectID={projectID}
         branch={branchDelete}
-        {operations}
+        operations={projectOperations}
         onClose={() => (branchDelete = null)}
         onFinished={() => {
             branchDelete = null;
@@ -1778,7 +1930,7 @@
         dirty={branchDirty(syncRequest.branch)}
         pullBlocked={branchModified(syncRequest.branch)}
         remote={syncRequest.remote}
-        {operations}
+        operations={projectOperations}
         onClose={() => (syncRequest = null)}
         onFinished={() => {
             void loadInventory();
@@ -1898,6 +2050,74 @@
     .drawer-sub__path {
         flex: 1 1 auto;
         min-width: 0;
+    }
+
+    .drawer-running,
+    .drawer-cleanup {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 10px;
+        margin: 10px 16px 0;
+        padding: 8px 12px;
+        border: 1px solid var(--tr-line);
+        border-radius: var(--tr-radius-sm);
+        background: var(--tr-bg-elevated);
+        font-size: 11.5px;
+    }
+
+    .drawer-running {
+        border-color: color-mix(in srgb, var(--tr-accent) 45%, var(--tr-line));
+    }
+
+    .drawer-running__dot {
+        width: 7px;
+        height: 7px;
+        flex: none;
+        border-radius: 50%;
+        background: var(--tr-accent);
+        animation: drawer-running-pulse 1.1s ease-in-out infinite;
+    }
+
+    .drawer-running__label {
+        display: inline-flex;
+        flex: none;
+        gap: 5px;
+        align-items: baseline;
+    }
+
+    .drawer-running__message {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .drawer-running__elapsed {
+        flex: none;
+        margin-left: auto;
+    }
+
+    .drawer-cleanup {
+        flex-wrap: wrap;
+        justify-content: space-between;
+    }
+
+    .drawer-cleanup__actions {
+        display: flex;
+        gap: 6px;
+        margin-left: auto;
+    }
+
+    @keyframes drawer-running-pulse {
+        0%,
+        100% {
+            opacity: 0.35;
+            transform: scale(0.8);
+        }
+
+        50% {
+            opacity: 1;
+            transform: scale(1);
+        }
     }
 
     .drawer-notice {
@@ -2611,6 +2831,12 @@
             max-height: 40vh;
             border-right: 0;
             border-bottom: 1px solid var(--tr-line);
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .drawer-running__dot {
+            animation: none;
+            opacity: 1;
         }
     }
 </style>

@@ -72,8 +72,8 @@
         submitting = true;
         error = '';
         void deleteWorktree(worktree.path, force)
-            .then(result => {
-                pendingOperation = result.operation.id;
+            .then(() => {
+                onClose();
             })
             .catch(cause => {
                 submitting = false;

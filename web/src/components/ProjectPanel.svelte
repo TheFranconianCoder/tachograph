@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Button, Card, Icon, IconButton, Tooltip } from 'tool-roll';
+    import { Button, Card, Chip, Icon, IconButton, Tooltip } from 'tool-roll';
 
     import Lamp from './ui/Lamp.svelte';
     import DirtyMarker from './ui/DirtyMarker.svelte';
@@ -7,7 +7,9 @@
     import WorktreeRow from './WorktreeRow.svelte';
     import GitStateChips from './GitStateChips.svelte';
     import { lifecycleTitle, relativeTime, watcherTitle } from '../lib/format';
+    import { operationKindLabel } from '../lib/operation';
     import { tooltipAttachment } from '../lib/tooltip.svelte';
+    import type { GitOperation } from '../lib/git';
     import type { Project, Worktree } from '../lib/types';
 
     interface Props {
@@ -16,6 +18,7 @@
         copiedPath: string | null;
         copyPath: (path: string) => void;
         activating: Record<string, boolean>;
+        runningOperation?: GitOperation | null;
         onActivateWorktree: (worktree: Worktree) => void;
         onOpenTimeline: (worktree: Worktree) => void;
         onOpenGit: (project: Project) => void;
@@ -30,6 +33,7 @@
         copiedPath,
         copyPath,
         activating,
+        runningOperation = null,
         onActivateWorktree,
         onOpenTimeline,
         onOpenGit,
@@ -146,6 +150,19 @@
                     onOpen={() => onOpenSync(project, main)}
                 />
             {/if}
+            {#if runningOperation}
+                <span
+                    class="project-operation"
+                    role="status"
+                    aria-live="polite"
+                    {@attach tooltipAttachment(() =>
+                        `${operationKindLabel(runningOperation.kind)} is ${runningOperation.state} in this project`)}
+                >
+                    <Chip tone="accent" dot>
+                        {operationKindLabel(runningOperation.kind)} {runningOperation.state}
+                    </Chip>
+                </span>
+            {/if}
         </div>
 
         {#if main}
@@ -226,5 +243,11 @@
         width: 25px;
         height: 25px;
         padding: 0;
+    }
+
+    .project-operation {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
     }
 </style>
