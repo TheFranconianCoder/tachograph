@@ -288,9 +288,12 @@ publish/push and forge pull-request actions without a detour through the Branche
 | `$XDG_DATA_HOME/tachograph/git/<project-id>-graph-v1.json` | Cached project commit graph. |
 | `$XDG_STATE_HOME/tachograph/activity.json` | Last-active timestamps and cumulative diffstats per worktree. |
 | `$XDG_STATE_HOME/tachograph/tachograph.log` | Tray supervisor log when detached from an interactive terminal. |
+| `$XDG_STATE_HOME/tachograph/window.json` | Whether the GUI window was maximized (`{ "maximized": bool }`). |
 
 `history.root` and `--data-dir` can move the history tree. The graph cache is optional and is rebuilt
-when missing or invalid.
+when missing or invalid. `window.json` stores only the maximized flag. The GUI restores it through
+Wails' `StartState` on startup and updates it on `WindowMaximise`, `WindowUnMaximise` and
+`WindowRestore` events; window size, position, minimize and fullscreen are not stored.
 
 ---
 

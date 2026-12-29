@@ -221,6 +221,10 @@ task hooks              # install the lefthook Git hooks
   provider and handles `/api/v1/update/install` locally. A successful install writes
   `$XDG_STATE_HOME/tachograph/reopen-gui-after-update`, emits `updater-restarting`, waits for the
   tray to close IPC and exit, and the relaunched tray consumes the marker to reopen the GUI.
+- **Only the maximized flag is persisted.** The GUI child stores `window.json` in
+  `$XDG_STATE_HOME/tachograph` as `{ "maximized": bool }`, restores it via Wails `StartState`, and
+  writes only on actual maximize, unmaximize or restore transitions. Unchanged restored state is
+  not rewritten; window size, position, minimize and fullscreen are ignored.
 - **The app takes its PATH from the login shell.** Started from a launcher or autostart, the
   session PATH lacks mise shims and `~/.local/bin`, so Git hooks (`lefthook` → `task` → `go`/`pnpm`)
   and optional tools are not found. The app resolves the login shell once at startup

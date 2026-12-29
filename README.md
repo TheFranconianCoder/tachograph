@@ -396,6 +396,7 @@ The desktop UI is live: the Wails event `tachograph:status` delivers a complete 
 on connect and after every change, and the topbar/status card show the live connection state. The
 Wails window is frameless and uses Tool Roll's window controls; closing it ends the GUI child
 process while recording continues in the tray supervisor, and reopening it starts a fresh window.
+A maximized window reopens maximized; the window size and position are not persisted.
 No browser, PWA manifest or SSE stream is involved.
 
 The interface follows the shared Tool Roll design system: warm paper in light, graphite in dark, one

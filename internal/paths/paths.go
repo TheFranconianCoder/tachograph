@@ -39,6 +39,11 @@ func UpdateStateFile() string {
 	return filepath.Join(StateDir(), "updates.json")
 }
 
+// WindowStateFile returns the JSON file that remembers the window state.
+func WindowStateFile() string {
+	return filepath.Join(StateDir(), "window.json")
+}
+
 // ReopenMarkerFile returns the marker consumed by a freshly swapped update so
 // the relaunched tray reopens the GUI that initiated the update.
 func ReopenMarkerFile() string {

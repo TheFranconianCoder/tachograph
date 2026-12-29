@@ -69,6 +69,9 @@
         const cancelUnmaximise = Events.On(Events.Types.Common.WindowUnMaximise, () => {
             maximized = false;
         });
+        const cancelRestore = Events.On(Events.Types.Common.WindowRestore, () => {
+            maximized = false;
+        });
         const cancelFullscreen = Events.On(Events.Types.Common.WindowFullscreen, () => {
             maximized = true;
         });
@@ -91,6 +94,7 @@
             cancelStatus();
             cancelMaximise();
             cancelUnmaximise();
+            cancelRestore();
             cancelFullscreen();
             cancelUnfullscreen();
             window.clearInterval(timer);

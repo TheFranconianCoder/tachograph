@@ -225,6 +225,11 @@ func newDesktopApp(service *WailsService, provider wailsupdater.Provider, adapte
 	})
 	initUpdater(wailsApp, provider, adapter)
 
+	savedState := loadWindowState()
+	startState := application.WindowStateNormal
+	if savedState.Maximized {
+		startState = application.WindowStateMaximised
+	}
 	window := wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "Tachograph",
 		Width:            1280,
@@ -232,6 +237,7 @@ func newDesktopApp(service *WailsService, provider wailsupdater.Provider, adapte
 		MinWidth:         960,
 		MinHeight:        640,
 		Frameless:        true,
+		StartState:       startState,
 		BackgroundColour: application.NewRGB(12, 15, 19),
 		URL:              "/",
 		Mac: application.MacWindow{
@@ -240,6 +246,7 @@ func newDesktopApp(service *WailsService, provider wailsupdater.Provider, adapte
 			TitleBar:                application.MacTitleBarHiddenInset,
 		},
 	})
+	trackWindowState(window, savedState)
 
 	return wailsApp, window
 }
