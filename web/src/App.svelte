@@ -32,6 +32,17 @@
     import type { GitTab, GitURLState, Route } from './lib/router';
     import type { ConnectionState, Project, Status, Worktree } from './lib/types';
 
+    type HistoryDirection = 'back' | 'forward';
+
+    const MOUSE_BACK_EVENT = 'wails:mouse-back';
+    const MOUSE_FORWARD_EVENT = 'wails:mouse-forward';
+
+    function historyDirection(button: number): HistoryDirection | null {
+        if (button === 3 || button === 8) return 'back';
+        if (button === 4 || button === 9) return 'forward';
+        return null;
+    }
+
     let status = $state<Status | null>(null);
     let actionError = $state<string | null>(null);
     let rootInput = $state('');
@@ -63,6 +74,12 @@
             statusReceivedAt = Date.now();
             connection = 'live';
         });
+        const cancelMouseBack = Events.On(MOUSE_BACK_EVENT, () => {
+            navigateHistory('back');
+        });
+        const cancelMouseForward = Events.On(MOUSE_FORWARD_EVENT, () => {
+            navigateHistory('forward');
+        });
         const cancelMaximise = Events.On(Events.Types.Common.WindowMaximise, () => {
             maximized = true;
         });
@@ -86,17 +103,25 @@
                 maximized = false;
             });
         void loadBootstrap();
+        window.addEventListener('mousedown', handleHistoryMouseDown, true);
+        window.addEventListener('mouseup', handleHistoryMouseUp, true);
+        window.addEventListener('auxclick', handleHistoryAuxClick, true);
         const timer = window.setInterval(() => {
             now = Date.now();
         }, 5000);
         return () => {
             stopRouter();
             cancelStatus();
+            cancelMouseBack();
+            cancelMouseForward();
             cancelMaximise();
             cancelUnmaximise();
             cancelRestore();
             cancelFullscreen();
             cancelUnfullscreen();
+            window.removeEventListener('mousedown', handleHistoryMouseDown, true);
+            window.removeEventListener('mouseup', handleHistoryMouseUp, true);
+            window.removeEventListener('auxclick', handleHistoryAuxClick, true);
             window.clearInterval(timer);
         };
     });
@@ -770,6 +795,34 @@
 
     function minimizeWindow(): void {
         void WailsWindow.Minimise().catch(() => {});
+    }
+
+    function navigateHistory(direction: HistoryDirection): void {
+        if (direction === 'back') window.history.back();
+        else window.history.forward();
+    }
+
+    function preventHistoryButton(event: MouseEvent): boolean {
+        if (!historyDirection(event.button)) return false;
+        event.preventDefault();
+        event.stopPropagation();
+        return true;
+    }
+
+    function handleHistoryMouseDown(event: MouseEvent): void {
+        preventHistoryButton(event);
+    }
+
+    function handleHistoryMouseUp(event: MouseEvent): void {
+        const direction = historyDirection(event.button);
+        if (!direction) return;
+        event.preventDefault();
+        event.stopPropagation();
+        navigateHistory(direction);
+    }
+
+    function handleHistoryAuxClick(event: MouseEvent): void {
+        preventHistoryButton(event);
     }
 
     function toggleMaximizeWindow(): void {
