@@ -206,7 +206,9 @@ task hooks              # install the lefthook Git hooks
   the application shell (no sidebar; brand/profile in topbar, framed main surface, scroll-to-top),
   and its components and `--tr-*` tokens replace a local palette, modal, select or icon set.
   Tool Roll is the base library; Tachograph-specific spacing and focus-ring geometry live in
-  `web/src/app.css` and never prompt edits to Tool Roll. Read-only diff, patch and output regions
+  `web/src/app.css` and never prompt edits to Tool Roll. Tool Roll scopes its button styles to its
+  own `<button>` components, so external anchors that reuse `tr-btn`/`tr-icon-btn` classes rely on
+  the matching `a.tr-btn`/`a.tr-icon-btn` rules in `web/src/app.css`. Read-only diff, patch and output regions
   opt into selection with `.tr-selectable`. Custom full-screen drawers (`GitDrawer`,
   `TimelineDrawer`, `BranchCompareDrawer`) start below `--tr-window-chrome-height` and expose
   `role="dialog"` with `aria-modal="true"` so the Wails titlebar stays draggable and Tool Roll

@@ -543,10 +543,91 @@ a {
     background: var(--tr-bg-active);
 }
 
+/* External links reuse Tool Roll's button class names, but Tool Roll scopes its
+ * component styles to its own <button> elements. Match the ghost and icon
+ * button controls so link buttons render and hover like their siblings. */
+a.tr-btn {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 32px;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0 12px;
+    border: 1px solid transparent;
+    border-radius: var(--tr-radius-sm);
+    background: transparent;
+    color: var(--tr-ink-2);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 520;
+    line-height: 1;
+    text-align: center;
+    text-decoration: none;
+    white-space: nowrap;
+    vertical-align: middle;
+    cursor: pointer;
+    transition:
+        background 0.14s var(--tr-ease),
+        border-color 0.14s var(--tr-ease),
+        color 0.14s var(--tr-ease);
+}
+
+a.tr-btn:hover,
+a.tr-btn--ghost:hover {
+    background: var(--tr-bg-hover);
+    color: var(--tr-ink);
+}
+
+a.tr-btn--ghost {
+    color: var(--tr-muted);
+}
+
+a.tr-btn--sm {
+    height: 27px;
+    padding: 0 9px;
+    font-size: 12px;
+}
+
+a.tr-icon-btn {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--tr-radius-sm);
+    background: transparent;
+    color: var(--tr-muted);
+    text-decoration: none;
+    vertical-align: middle;
+    cursor: pointer;
+    transition:
+        background 0.14s var(--tr-ease),
+        border-color 0.14s var(--tr-ease),
+        color 0.14s var(--tr-ease);
+}
+
+a.tr-icon-btn:hover {
+    background: var(--tr-bg-hover);
+    color: var(--tr-ink);
+}
+
+a.tr-icon-btn--sm {
+    width: 25px;
+    height: 25px;
+}
+
 /* Tachograph keeps focus rings inside its controls. Tool Roll supplies the
  * base component styles; this offset is an app-specific layout choice. */
 button.tr-btn.tr-btn:focus-visible,
-button.tr-icon-btn.tr-icon-btn:focus-visible {
+button.tr-icon-btn.tr-icon-btn:focus-visible,
+a.tr-btn.tr-btn:focus-visible,
+a.tr-icon-btn.tr-icon-btn:focus-visible {
     outline-offset: -2px;
 }
 
