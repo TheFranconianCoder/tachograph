@@ -116,7 +116,8 @@ six hours via the GitHub Releases provider, verifies whether the running version
 tag, and stores the result including release notes, URL, asset name and any error. The tray menu
 shows the check state, offers **Check for updates**, and switches to the orange update icon and an
 **Update available** item when a newer release exists. Manual checks are forced and run immediately;
-`GET /api/v1/status` carries the cached update state.
+`GET /api/v1/status` carries the cached update state. In the GUI, an available update is marked by
+an accent dot on the topbar Settings icon; the release notes and install action live in Settings.
 
 The GUI child initializes all Wails updater wiring from Steward: `updater.HandleHelperMode()` runs
 before any application startup, `app.Updater.Init` uses the GitHub Releases provider with checksum
@@ -263,10 +264,10 @@ desktop window assets and exposes generated bindings in `web/bindings`.
   the GUI child process; the tray supervisor remains running, and reopening it creates a new child.
 - The UI uses the shared Tool Roll component library and design tokens
   (`tool-roll/style.css`; Inter and Fira Code come from Tool Roll's bundled `@fontsource`
-  dependencies); `AppLayout` is the application shell (no sidebar; brand
-  and connection status in the topbar, built-in Settings and theme actions, framed scroll area
-  and scroll-to-top FAB), and dialogs, controls, status chips/lamps, cards and alerts come from
-  Tool Roll while app-specific composites adapt its tokens and icons. The Settings dialog exposes
+  dependencies); `AppLayout` is the application shell (no sidebar; brand and built-in Settings and
+  theme actions in the topbar, with an accent dot on Settings while an update is available, framed
+  scroll area and scroll-to-top FAB), and dialogs, controls, status chips/lamps, cards and alerts
+  come from Tool Roll while app-specific composites adapt its tokens and icons. The Settings dialog exposes
   the theme selector and runtime summary. Read-only diff, patch and output regions are selectable
   via `.tr-selectable` (ADR 0008).
 

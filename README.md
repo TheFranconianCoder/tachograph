@@ -391,7 +391,7 @@ badge only appears when at least one count is non-zero. The numbers compare agai
 remote-tracking refs, so they match the last fetch; Tachograph never fetches by itself.
 
 The desktop UI is live: the Wails event `tachograph:status` delivers a complete status document
-on connect and after every change, and the topbar/status card show the live connection state. The
+on connect and after every change, and the status card shows the live connection state. The
 Wails window is frameless and uses Tool Roll's window controls; closing it ends the GUI child
 process while recording continues in the tray supervisor, and reopening it starts a fresh window.
 A maximized window reopens maximized; the window size and position are not persisted.
@@ -399,8 +399,9 @@ No browser, PWA manifest or SSE stream is involved.
 
 The interface follows the shared Tool Roll design system: warm paper in light, graphite in dark, one
 functional accent and semantic colours only for states. Tool Roll's `AppLayout` is the shell: the
-framed main area, topbar brand, built-in Settings and theme actions, connection chip, scrolling
-and scroll-to-top button all come from it. Inter and Fira Code are loaded as self-hosted web fonts
+framed main area, topbar brand, built-in Settings and theme actions, scrolling
+and scroll-to-top button all come from it. An available update is marked by an accent dot on the
+Settings icon in the topbar. Inter and Fira Code are loaded as self-hosted web fonts
 through Tool Roll's bundled `@fontsource` dependencies, so UI text, paths, metadata and diff panes keep the same faces on every platform. The
 theme starts at `auto` (follow the OS); the theme button in the topbar cycles auto → light → dark
 and stores the choice (the Settings dialog exposes the same selector). Every hint uses Tool Roll tokens with one fixed, inverted

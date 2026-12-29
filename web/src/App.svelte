@@ -14,7 +14,6 @@
         Alert,
         AppLayout,
         Button,
-        Chip,
         EmptyState,
         Icon,
         PageHeader,
@@ -248,12 +247,6 @@
             default:
                 return 'Connecting to the desktop service';
         }
-    });
-
-    const connectionTone = $derived.by(() => {
-        if (connection === 'offline') return 'danger' as const;
-        if (connection === 'live') return 'success' as const;
-        return 'warning' as const;
     });
 
     function handleThemeChange(mode: ThemeMode): void {
@@ -869,6 +862,7 @@
     </div>
 {:else}
 <AppLayout
+    class={status?.update?.available ? 'app-layout--update' : ''}
     brandIcon="/icon.svg"
     brandName="Tachograph"
     brandSubline="Local history recorder"
@@ -882,17 +876,6 @@
     onmaximize={toggleMaximizeWindow}
     onclose={closeWindow}
 >
-    {#snippet profile()}
-        {#if status?.update?.available}
-            <Tooltip text={`Tachograph ${status.update.version ?? ''} is available`}>
-                <Chip tone="accent" dot>Update {status.update.version ?? ''}</Chip>
-            </Tooltip>
-        {/if}
-        <Tooltip text={connectionTitle}>
-            <Chip tone={connectionTone} mono dot>{connection}</Chip>
-        </Tooltip>
-    {/snippet}
-
     <div class="page">
         <PageHeader
             title="Overview"
