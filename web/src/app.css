@@ -241,6 +241,7 @@ a {
 
 .worktree-row__meta {
     display: inline-flex;
+    flex: none;
     align-items: center;
     gap: 4px;
     font-size: 10.5px;
@@ -257,8 +258,11 @@ a {
 
 .worktree-state {
     display: inline-flex;
+    flex: none;
     align-items: center;
+    justify-content: flex-end;
     justify-self: end;
+    width: 5.5rem;
     gap: 5px;
     color: var(--tr-muted);
     font-family: var(--tr-font-mono);
