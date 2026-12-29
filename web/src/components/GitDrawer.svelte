@@ -1790,21 +1790,17 @@
 <style>
     .drawer-backdrop {
         position: fixed;
-        inset: 0;
+        inset: var(--tr-window-chrome-height, 0px) 0 0 0;
         z-index: 40;
         background: rgb(0 0 0 / 52%);
         backdrop-filter: blur(3px);
     }
 
-    /* The backdrop covers the titlebar so it blurs with the page; the drawer
-     * itself stays below the window controls overlay. */
-    :global(html[data-wco='1']) .drawer {
-        top: calc(env(titlebar-area-height, 0px) + 10px);
-    }
-
+    /* The backdrop covers the content below the titlebar so the Wails window
+     * remains draggable while the drawer is open. */
     .drawer {
         position: fixed;
-        inset: 10px;
+        inset: calc(var(--tr-window-chrome-height, 0px) + 10px) 10px 10px;
         z-index: 41;
         display: flex;
         flex-direction: column;
@@ -2577,7 +2573,7 @@
 
     @media (max-width: 860px) {
         .drawer {
-            inset: 6px;
+            inset: calc(var(--tr-window-chrome-height, 0px) + 6px) 6px 6px;
             max-width: none;
             border-radius: var(--tr-radius-sm);
         }

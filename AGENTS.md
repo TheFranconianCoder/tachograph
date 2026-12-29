@@ -202,12 +202,15 @@ task hooks              # install the lefthook Git hooks
 - **A test that starts Git uses `internal/testutil.GitEnv`**, directly or through `TestMain`, and
   never inherits the developer's signing, editor or hooks (ADR 0004). A fixture that creates a tag
   passes `--no-sign`.
-- **The desktop frontend uses Wails3 and Tool Roll** (release builds pin `github:TheFranconianCoder/tool-roll#v0.6.1`; Vite `serve` aliases the sibling `../../tool-roll` checkout for local development, `web/src/main.ts`, ADR 0008). `AppLayout` is
+- **The desktop frontend uses Wails3 and Tool Roll** (release builds pin `github:TheFranconianCoder/tool-roll#v0.6.2`; Vite `serve` aliases the sibling `../../tool-roll` checkout for local development, `web/src/main.ts`, ADR 0008). `AppLayout` is
   the application shell (no sidebar; brand/profile in topbar, framed main surface, scroll-to-top),
   and its components and `--tr-*` tokens replace a local palette, modal, select or icon set.
   Tool Roll is the base library; Tachograph-specific spacing and focus-ring geometry live in
   `web/src/app.css` and never prompt edits to Tool Roll. Read-only diff, patch and output regions
-  opt into selection with `.tr-selectable`.
+  opt into selection with `.tr-selectable`. Custom full-screen drawers (`GitDrawer`,
+  `TimelineDrawer`, `BranchCompareDrawer`) start below `--tr-window-chrome-height` and expose
+  `role="dialog"` with `aria-modal="true"` so the Wails titlebar stays draggable and Tool Roll
+  disables the topbar actions while they are open.
 - **A local `AGENTS.md` is allowed** in a package that uncovers non-obvious behavior worth
   preserving; it must not restate this file.
 
