@@ -1,6 +1,6 @@
 <h1 align="center">Tachograph</h1>
 
-<p align="center"><em>The local history recorder for every worktree.</em></p>
+<p align="center"><em>Local snapshot history for every Git worktree.</em></p>
 
 <p align="center">
   <a href="https://go.dev"><img src="https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white" alt="Go 1.27"></a>
@@ -9,14 +9,13 @@
   <a href="https://github.com/watchexec/watchexec"><img src="https://img.shields.io/badge/watchexec-event--driven-DEA584?logo=rust&logoColor=white" alt="watchexec"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MPL--2.0-blue" alt="MPL-2.0"></a>
   <a href="https://github.com/TheFranconianCoder/tachograph/releases"><img src="https://img.shields.io/github/v/release/TheFranconianCoder/tachograph?include_prereleases&amp;label=release" alt="Release"></a>
-  <a href="#why"><img src="https://img.shields.io/badge/local--first-loopback%20only-2ea44f" alt="Local-first"></a>
+  <a href="#why-tachograph"><img src="https://img.shields.io/badge/local--first-loopback%20only-2ea44f" alt="Local-first"></a>
 </p>
 
-A tachograph records a journey continuously, without gaps, on a physical chart. Tachograph does the
-same for Git worktrees: it records the states between commits, keeps them out of the project's Git
-graph, and gives every worktree its own timeline.
+Tachograph records the states between Git commits for every worktree. Each worktree has its own
+timeline, and the snapshots stay out of the project's Git graph.
 
-> **Status:** **v2.1.1 — Wails3 desktop release** — every worktree has a snapshot timeline with a
+> **Status:** **v2.1.1: Wails3 desktop release.** Every worktree has a snapshot timeline with a
 > file filter, a colored per-file diff, snapshot revert and snapshot labels, recorded by watchexec
 > events with an adaptive poll fallback. The project Git drawer adds changes, staging, commits, a
 > commit graph, branch comparison, fetch/pull/push, squash merge and tip-commit combine. The
@@ -27,23 +26,22 @@ graph, and gives every worktree its own timeline.
 
 ---
 
-## Why
+## Why Tachograph
 
-Git records commits, not work. The most valuable states are often the ones that never became a
-commit: the paragraph that was almost right, the refactor that was abandoned, the file that was
-overwritten an hour ago. JetBrains Local History solves this inside the IDE; `jj` solves it by
-replacing the workflow. Tachograph is the desktop-first, worktree-aware recorder that stays out of
-both.
+Git records commits and leaves the intermediate states of work untracked. Many useful states never
+become a commit, for example an abandoned refactor or a file that was overwritten an hour ago. JetBrains
+Local History covers this inside the IDE, and `jj` covers it by replacing the workflow. Tachograph
+is a desktop, worktree-aware recorder that works alongside the existing Git workflow.
 
-- **Automatic** — no commit discipline required to be protected.
-- **Worktree-aware** — one recorder and one timeline per worktree.
-- **Local** — loopback only, no cloud, no telemetry; only explicit Git actions and the update check reach the network.
-- **Inspectable** — diffs and per-file history.
-- **Restorable** — put a file or a whole worktree back without touching the project's Git history.
-- **Useful on arrival** — copy local files such as `.env` from the main worktree and run a setup step
+- **Automatic:** no commit discipline is required to be protected.
+- **Worktree-aware:** one recorder and one timeline per worktree.
+- **Local:** loopback only, no cloud, no telemetry; only explicit Git actions and the update check reach the network.
+- **Inspectable:** diffs and per-file history.
+- **Restorable:** put a file or a whole worktree back without touching the project's Git history.
+- **New worktree setup:** copy local files such as `.env` from the main worktree and run a setup step
   when a new worktree appears.
-- **Tool-friendly** — it orchestrates `git`, `watchexec`, `delta` and `difftastic` instead of reimplementing
-  them.
+- **External tools:** it orchestrates `git`, `watchexec`, `delta` and `difftastic` instead of
+  reimplementing them.
 
 ---
 
@@ -263,14 +261,14 @@ returns to it.
 ### Discovery and roots
 
 Tachograph starts from the existing history stores, so previously recorded projects appear
-immediately — even when no root is configured. Known stores are read directly from their
+immediately even when no root is configured. Known stores are read directly from their
 per-worktree `config.worktree`; no git process is spawned for them. A root scan only adds new
 projects: it walks each root for Git repositories, resolves every worktree with `git worktree list`,
 ensures its history store and runs the lifecycle actions for worktrees without a setup marker.
 
-**New linked worktrees register themselves.** Tachograph watches the linked-worktree metadata under
+**Linked worktrees register automatically.** Tachograph watches the linked-worktree metadata under
 each project's common Git directory (every two seconds, debounced), so a `git worktree add` anywhere
-appears within a few seconds — even outside the configured roots — and gets its copy rules applied
+appears within a few seconds, even outside the configured roots, and gets its copy rules applied
 immediately. Removing a worktree cleans up its placeholder and snapshot branch just as quickly. The
 two-minute root scan remains the fallback and is still what discovers brand-new projects.
 
@@ -338,7 +336,7 @@ copy:
 
 Entries are optional by default, so a missing source is skipped; `optional: false` makes one
 required. A project entry replaces a global entry with the same path, so a repository can change the
-`overwrite` or `optional` flag. Only copies are allowed here — `run` commands stay in the global
+`overwrite` or `optional` flag. Only copies are allowed here; `run` commands stay in the global
 config. The file is meant to be committed with the project. **Apply to existing** also applies the
 project rules.
 
@@ -378,14 +376,14 @@ summarizes the recorder state of all worktrees: **watching**, **polling** and **
 `+/-` diffstats. Hovering the state uses the Tool Roll tooltip style and explains that state:
 watchexec watching, active polling with its interval, hibernated idle polling, paused recording or
 the snapshot error. Snapshot counts, ages and diffstats carry no tooltip. Linked worktrees show the
-cumulative added and deleted lines since initialization; the main worktree deliberately stays
+cumulative added and deleted lines since initialization; the main worktree stays
 without diffstats. The newest diffstats per worktree are persisted in
 `$XDG_STATE_HOME/tachograph/activity.json` and restored on startup.
 
 A small dot at the left edge of the project header and of every worktree row marks a **dirty** source
 worktree: `git status` reports uncommitted or untracked, non-ignored changes against `HEAD`. The
-marker describes the real checkout, not the snapshot store; it refreshes every few seconds while the
-UI is connected.
+marker reflects the working checkout instead of the snapshot store; it refreshes every few seconds
+while the UI is connected.
 
 Next to the history-repository button in the project header, a compact `↑N ↓M` badge shows how many
 commits the main worktree is ahead of (to push) or behind (to pull) its configured upstream. The
@@ -401,12 +399,12 @@ No browser, PWA manifest or SSE stream is involved.
 
 The interface follows the shared Tool Roll design system: warm paper in light, graphite in dark, one
 functional accent and semantic colours only for states. Tool Roll's `AppLayout` is the shell: the
-framed main surface, topbar brand, built-in Settings and theme actions, connection chip, scrolling
+framed main area, topbar brand, built-in Settings and theme actions, connection chip, scrolling
 and scroll-to-top button all come from it. Inter and Fira Code are loaded as self-hosted web fonts
 through Tool Roll's bundled `@fontsource` dependencies, so UI text, paths, metadata and diff panes keep the same faces on every platform. The
 theme starts at `auto` (follow the OS); the theme button in the topbar cycles auto → light → dark
 and stores the choice (the Settings dialog exposes the same selector). Every hint uses Tool Roll tokens with one fixed, inverted
-surface above all overlays, shown after a short hover delay, immediately on keyboard focus, and
+panel above all overlays, shown after a short hover delay, immediately on keyboard focus, and
 dismissed by pointer, scroll, resize, click or Escape.
 
 Deleted worktrees are removed on the next scan: the placeholder, its snapshot branch, its last-active
@@ -432,7 +430,7 @@ packs the rest. A background job additionally thins old snapshots:
 With `archive: true` the state immediately before the retained window becomes an `archive:` root
 commit, so the old state survives even though its intermediate snapshots do not. The archive root is
 parented on the initialization baseline, never on the emptied base root. A rewrite reuses the
-original trees and commit dates, so the tip tree—and therefore the next snapshot—is unchanged.
+original trees and commit dates, so the tip tree, and therefore the next snapshot, is unchanged.
 `autoGc` then expires the reflog and prunes the dropped objects. The job runs one minute after start
 and then every `interval`.
 
@@ -468,7 +466,7 @@ POST /api/v1/revert    {"path": "...", "from": "...", "to": "..."}
 
 The list contains only the relative time and the short hash; the snapshot itself is shown in the
 detail pane, where the diff renderer (`delta`, `difftastic` or `git diff`) is labelled. Every scroll
-container reserves its gutter, so a scrollbar appearing—or the drawer locking the page—never shifts
+container reserves its gutter, so a scrollbar appearing, or the drawer locking the page, never shifts
 the layout.
 
 Every view has an addressable URL:
@@ -586,8 +584,8 @@ highlighted before staging. A permanent, non-dismissible banner above the panes 
 reason and every affected path, stays visible when the sidebar is collapsed, and clears only when
 the underlying state changes. When the main branch has commits the checked-out branch does not
 contain, a second banner names how far main is ahead and offers **from main**, the same reverse
-merge as on a worktree row. The action is disabled while main has nothing new, so it is a
-before-push check rather than a permanent one-click merge. A pending squash blocks stage, unstage
+merge as on a worktree row. The action is disabled while main has nothing new, so it only serves
+as a before-push check. A pending squash blocks stage, unstage
 and commit and offers only **Abort squash**; conflict resolution belongs to the terminal.
 
 Every Git view refreshes on demand. **Refresh** in Changes reloads the file list and the branch
@@ -680,9 +678,9 @@ POST /api/v1/git/branch/delete  {"project": "<project-id>", "branch": "<name>", 
 ```
 
 [Git integration](docs/git-integration.md) documents the exact commands behind these endpoints, the
-ref and path validation, the diff renderers, and the locking boundaries.
+ref and path validation, the diff renderers, and the locking rules.
 
-### Sync, squash and safety
+### Sync, merge and rewrite operations
 
 **Fetch** runs `git fetch --all` and prunes stale remote-tracking refs by default. Removed refs are
 reported in the operation strip and summarized in the Branches header. The home page's Projects
@@ -926,12 +924,12 @@ The product plan lives at [`docs/plans/tachograph.md`](docs/plans/tachograph.md)
 Detailed documentation lives in [`docs/README.md`](docs/README.md). Start there for the document map
 and reading paths.
 
-- [Architecture](docs/architecture.md) — process model, discovery, Wails status events, the control API,
+- [Architecture](docs/architecture.md): process model, discovery, Wails status events, the control API,
   the embedded frontend, persistence and concurrency.
-- [Recording and history](docs/recording.md) — snapshot contents, the history store layout,
+- [Recording and history](docs/recording.md): snapshot contents, the history store layout,
   initialization, the trigger pipeline, timeline, revert, labels and retention.
-- [Git integration](docs/git-integration.md) — the exact Git CLI invocations for both repositories,
-  ref and path validation, diff rendering, locking, credentials and safety boundaries.
+- [Git integration](docs/git-integration.md): the exact Git CLI invocations for both repositories,
+  ref and path validation, diff rendering, locking, credentials and safety rules.
 
 ---
 

@@ -142,7 +142,7 @@ project. Worktrees without changes record nothing.
 
 ### Scheduling and workers
 
-`recorder.Supervisor` owns a heap-free schedule of the next poll per worktree and a pool of four
+`recorder.Supervisor` manages a heap-free schedule of the next poll per worktree and a pool of four
 workers. A trigger that arrives while a snapshot is running is folded into exactly one follow-up run.
 Each worktree has a `busy` flag, so two workers never snapshot the same path at the same time.
 
@@ -155,7 +155,7 @@ write side. The gate is what prevents a snapshot from seeing a half-finished ind
 
 `Recorder.Snapshot` runs under the project repository lock:
 
-1. **Check `index.lock` while initializing.** A checkout that still owns the index returns
+1. **Check `index.lock` while initializing.** A checkout that still holds the index returns
    `ErrWorktreeBusy`; the supervisor retries after one second.
 2. **Detect the initialization baseline.** A missing baseline means there is no completed
    initialization yet; for a managed linked worktree, the first snapshot is still part of the
@@ -198,8 +198,8 @@ write side. The gate is what prevents a snapshot from seeing a half-finished ind
    git -C <placeholder> diff --numstat <initialization-baseline> HEAD
    ```
 
-   The statistics cover every visible snapshot since initialization. The main worktree deliberately
-   stays without statistics because it is the source tree.
+   The statistics cover every visible snapshot since initialization. The main worktree stays
+   without statistics because it is the source tree.
 
 The base commit is `base: history initialized`. Every recorded snapshot starts with `snap: `;
 compaction may additionally insert an `archive:` root.
@@ -208,14 +208,14 @@ compaction may additionally insert an `archive:` root.
 
 ## Initialization window
 
-A freshly created linked worktree is not useful history yet: the checkout and setup step create many
-files, and every intermediate state would otherwise appear as a user change.
+A freshly created linked worktree does not yet contain useful history: the checkout and setup step
+create many files, and every intermediate state would otherwise appear as a user change.
 
 For a new placeholder, `Ensure` records these per-worktree config values:
 
-- `local-history.initAt` — when the store was created.
-- `local-history.initDone` — whether the window is closed.
-- `local-history.initSnapshotAt` — the first initialization snapshot.
+- `local-history.initAt`: when the store was created.
+- `local-history.initDone`: whether the window is closed.
+- `local-history.initSnapshotAt`: the first initialization snapshot.
 
 The window opens only when the worktree is still fresh: it has a live `index.lock`, or its `.git`
 file was modified within two minutes. An existing, fully checked-out worktree skips the open window;
@@ -261,7 +261,8 @@ A snapshot detail lists changed files and renders the patch:
 git -C <placeholder> diff-tree --no-commit-id --name-status -r <parent> <hash>
 ```
 
-Base and archive roots are states, not changes: they have no file list or patch of their own.
+Base and archive roots describe states rather than changes: they have no file list or patch of
+their own.
 
 ### Ranges and the all view
 
@@ -366,11 +367,11 @@ resynchronized after a rewrite; the tip tree is unchanged, so the next snapshot 
 
 The supervisor reports one of these states per worktree:
 
-- `watching` — a watchexec process is live.
-- `polling` — the poll schedule is active.
-- `idle` — the watcher was hibernated and the worktree is on the slow poll.
-- `paused` — recording is paused.
-- `error` — the last snapshot failed.
+- `watching`: a watchexec process is live.
+- `polling`: the poll schedule is active.
+- `idle`: the watcher was hibernated and the worktree is on the slow poll.
+- `paused`: recording is paused.
+- `error`: the last snapshot failed.
 
 The tray folds these into one icon state: watching wins over polling, polling over idle, and a paused
 recorder shows idle. The newest cumulative diffstats per worktree are persisted in `activity.json`
@@ -414,7 +415,7 @@ the same path starts a fresh history store.
 
 ## Related documentation
 
-- [Architecture](architecture.md) — process model, discovery, status, and API.
-- [Git integration](git-integration.md) — exact Git commands and safety boundaries.
-- [ADR 0001](adr/0001-immutable-initialization-prefix.md) — why the initialization prefix is
+- [Architecture](architecture.md): process model, discovery, status, and API.
+- [Git integration](git-integration.md): exact Git commands and safety rules.
+- [ADR 0001](adr/0001-immutable-initialization-prefix.md): why the initialization prefix is
   immutable.

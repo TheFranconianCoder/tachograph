@@ -3,18 +3,18 @@
 These documents describe how Tachograph works: the Wails3 desktop shell, the Git-backed recorder,
 the worktree model, the timeline and Git workflow, and the headless control API. They complement the
 [README](../README.md), which is the short overview and quick start, and [AGENTS.md](../AGENTS.md),
-which owns orientation and the working agreements.
+which covers orientation and the working agreements.
 
 ## Document map
 
 | Document | What it covers |
 | --- | --- |
 | [Architecture](architecture.md) | Process startup, components, discovery, Wails status events, control API, frontend, persistence, concurrency |
-| [Process model and communication](process-model.md) | Tray supervisor and Wails GUI roles, stdio protocol, IPC and loopback boundaries, development mode |
+| [Process model and communication](process-model.md) | Tray supervisor and Wails GUI roles, stdio protocol, IPC and loopback channels, development mode |
 | [Recording and history](recording.md) | Snapshot contents, history store layout, initialization, triggers, timeline, revert, labels, retention |
 | [Git integration](git-integration.md) | Project and history repositories, exact Git commands, ref and path validation, diff rendering, locking, credentials |
 | [ADR 0001](adr/0001-immutable-initialization-prefix.md) | Why the initialization prefix is immutable during compaction |
-| [ADR 0002](adr/0002-git-workflow-safety.md) | Safety boundaries for the project Git workflow |
+| [ADR 0002](adr/0002-git-workflow-safety.md) | Safety rules for the project Git workflow |
 | [ADR 0003](adr/0003-the-app-inherits-the-login-shell-path.md) | Why the app takes its PATH from the login shell |
 | [ADR 0004](adr/0004-tests-ignore-the-developers-git-config.md) | Why tests ignore the developer's Git configuration |
 | [ADR 0005](adr/0005-operation-output-preview-and-detail.md) | Why operation output is a bounded preview with an on-demand detail |
@@ -32,8 +32,8 @@ which owns orientation and the working agreements.
   [ADR 0001](adr/0001-immutable-initialization-prefix.md). The history store and the compaction rules
   are intentionally coupled.
 - **Working on the Git workflow:** read [Git integration](git-integration.md) and
-  [ADR 0002](adr/0002-git-workflow-safety.md). The safety boundaries are part of the contract, not
-  implementation detail. When touching pull controls, also read
+  [ADR 0002](adr/0002-git-workflow-safety.md). The safety rules are a required part of the design,
+  and the implementation must keep them. When touching pull controls, also read
   [ADR 0006](adr/0006-pull-gates-on-tracked-modifications.md): pull gates on `modified`, not on the
   broad `dirty` flag.
 - **Working on the API or UI:** read [Architecture](architecture.md) first. It describes the status
@@ -45,10 +45,11 @@ which owns orientation and the working agreements.
 ## Conventions
 
 - These documents use American English.
-- Behavior is described from the current implementation, not from a future roadmap.
-- Code references point at the files that own a behavior. When behavior changes, update the matching
-  document in the same change.
-- **A decision changes the document that owns it, before the code.** Orientation and the working
+- Behavior descriptions follow the current implementation; planned work stays out of these
+  documents.
+- Code references point at the files that implement a behavior. When behavior changes, update the
+  matching document in the same change.
+- **A decision changes its document before the code changes.** Orientation and the working
   agreements live in [AGENTS.md](../AGENTS.md); behavior lives in this directory; rationale lives in
   an ADR under `adr/`.
 - Git commands are shown as examples with placeholders such as `<worktree>` and `<hash>`. Tachograph

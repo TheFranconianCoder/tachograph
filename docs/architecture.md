@@ -1,14 +1,14 @@
 # Architecture
 
 Tachograph is a single, CGO-free Wails3 desktop binary with a tray-resident recorder and an embedded
-Svelte frontend. The tray supervisor owns recording, the tray and the loopback control API; the
+Svelte frontend. The tray supervisor runs recording, the tray and the loopback control API; the
 Wails window runs as a supervised child process, talks to the supervisor over its stdio pipes and
 receives `tachograph:status` events. It records the states between Git commits for every worktree
 without writing snapshot branches into the project repository.
 
-The architecture follows from one constraint: the project's Git history must stay untouched. The
-recorder therefore owns a separate Git repository per project, and every other subsystem either feeds
-that recorder or reads its data. The exact process split and wire protocols are described in
+The architecture follows from one constraint: the project's Git history must stay untouched.
+Tachograph therefore keeps a separate Git repository per project for the recorder, and every other
+subsystem either feeds that recorder or reads its data. The exact process split and wire protocols are described in
 [Process model and communication](process-model.md).
 
 ```text
@@ -35,18 +35,18 @@ cmd/tachograph
   network operation.
 - **Separate storage.** Snapshots live in a dedicated history repository. The project's branches,
   index, and reflog are never used for recording.
-- **Orchestrate, do not reimplement.** Git, `watchexec`, `delta`, and `difftastic` are invoked as
-  external tools. Tachograph keeps their behavior instead of approximating it.
-- **One coordinator.** A single process owns discovery, scheduling, writes, and status. The UI is a
-  client of that process, not a second source of truth.
-- **Full snapshots over deltas.** Every Wails status event is a complete status document, and every
+- **External tools.** Git, `watchexec`, `delta`, and `difftastic` are invoked as external tools.
+  Tachograph keeps their behavior instead of approximating it.
+- **One coordinator.** A single process handles discovery, scheduling, writes, and status. The UI
+  is a client of that process and does not keep a second copy of the state.
+- **Complete snapshots.** Every Wails status event is a complete status document, and every
   snapshot is a complete tree. A slow client never needs a replay.
 
 ---
 
 ## Process model
 
-`internal/app.RunTray` starts the tray supervisor: it owns the tray icon (`gogpu/systray`), the
+`internal/app.RunTray` starts the tray supervisor: it manages the tray icon (`gogpu/systray`), the
 recorder, the loopback control listener and a fixed set of background loops. The Wails GUI is a
 separate child process started with `--gui` by `internal/desktop.GUIProcess`; it is launched on
 demand and exits when its window closes. `internal/app.App.Run` starts only the headless control
@@ -109,7 +109,7 @@ and stdio GUI child split.
 
 ## Updates and self-update
 
-The tray supervisor owns the update check loop and the JSON state cache at
+The tray supervisor runs the update check loop and the JSON state cache at
 `$XDG_STATE_HOME/tachograph/updates.json` (Windows: the per-user cache directory). When
 `checkForUpdates` is enabled, it looks up the latest Tachograph GitHub release at startup and every
 six hours via the GitHub Releases provider, verifies whether the running version has a published
@@ -133,7 +133,7 @@ restart emits `updater-restart-failed` and the supervisor reopens the IPC endpoi
 
 ## Discovery and the durable registry
 
-Discovery has two inputs that deliberately overlap:
+Discovery has two inputs that overlap in part:
 
 1. **Existing history stores.** `history.Store.List` enumerates the placeholders below the history
    root and reads each `config.worktree` directly. This is the durable registry: known projects appear
@@ -161,8 +161,8 @@ Linked worktrees register themselves between root scans: the metadata watcher fi
 - Directory names: `<slug>-<8 hex>`, where the slug is readable and the hash is the stable identity.
 - History branch: `wt/<worktree-dir>`.
 
-Moving a worktree changes its path hash and therefore starts a new history store. This is deliberate:
-the path is the identity.
+Moving a worktree changes its path hash and therefore starts a new history store because the path
+is the identity.
 
 ### Active only
 
@@ -206,7 +206,7 @@ The newest cumulative diffstats per worktree are persisted in
 `$XDG_STATE_HOME/tachograph/activity.json` and restored on startup, so the project list shows the
 `+/-` numbers immediately after a restart.
 
-`dirtyLoop` refreshes the real checkout, not the snapshot store. It runs only while a UI is connected
+`dirtyLoop` refreshes the working checkout rather than the snapshot store. It runs only while a UI is connected
 and uses `git status --porcelain=v2 --branch` plus the presence of `SQUASH_MSG`, `MERGE_HEAD`,
 `CHERRY_PICK_HEAD`, and rebase directories.
 
@@ -264,7 +264,7 @@ desktop window assets and exposes generated bindings in `web/bindings`.
 - The UI uses the shared Tool Roll component library and design tokens
   (`tool-roll/style.css`; Inter and Fira Code come from Tool Roll's bundled `@fontsource`
   dependencies); `AppLayout` is the application shell (no sidebar; brand
-  and connection status in the topbar, built-in Settings and theme actions, framed scroll surface
+  and connection status in the topbar, built-in Settings and theme actions, framed scroll area
   and scroll-to-top FAB), and dialogs, controls, status chips/lamps, cards and alerts come from
   Tool Roll while app-specific composites adapt its tokens and icons. The Settings dialog exposes
   the theme selector and runtime summary. Read-only diff, patch and output regions are selectable
@@ -272,7 +272,7 @@ desktop window assets and exposes generated bindings in `web/bindings`.
 
 The main views are the overview (status, roots, worktree setup, projects), the timeline drawer, the
 Git drawer (Changes, History, Branches), and the branch comparison drawer. The Changes tab is the
-working surface for one worktree: it commits the index and offers the checked-out branch's pull,
+working view for one worktree: it commits the index and offers the checked-out branch's pull,
 publish/push and forge pull-request actions without a detour through the Branches tab.
 
 ---
@@ -357,10 +357,10 @@ Release artifacts are built from `main` with `task package:linux`, `task build:w
 
 ## Related documentation
 
-- [Recording and history](recording.md) — snapshots, initialization, timeline, revert, retention.
-- [Git integration](git-integration.md) — exact CLI invocations, validation, and safety.
-- [Product plan](plans/tachograph.md) — milestones and product direction.
-- [ADR 0001](adr/0001-immutable-initialization-prefix.md) — the immutable initialization prefix.
-- [ADR 0002](adr/0002-git-workflow-safety.md) — the Git workflow safety boundaries.
-- [ADR 0003](adr/0003-the-app-inherits-the-login-shell-path.md) — the login-shell PATH.
-- [AGENTS.md](../AGENTS.md) — orientation, non-goals and the working agreements.
+- [Recording and history](recording.md): snapshots, initialization, timeline, revert, retention.
+- [Git integration](git-integration.md): exact CLI invocations, validation, and safety rules.
+- [Product plan](plans/tachograph.md): milestones and product direction.
+- [ADR 0001](adr/0001-immutable-initialization-prefix.md): the immutable initialization prefix.
+- [ADR 0002](adr/0002-git-workflow-safety.md): the Git workflow safety rules.
+- [ADR 0003](adr/0003-the-app-inherits-the-login-shell-path.md): the login-shell PATH.
+- [AGENTS.md](../AGENTS.md): orientation, non-goals and the working agreements.

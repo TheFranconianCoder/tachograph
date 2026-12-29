@@ -30,8 +30,8 @@ reflog entries.
 
 ## Invocation conventions
 
-The repository wrappers use the same shape (the lightweight discovery and status probes use a
-smaller variant):
+The repository wrappers use the same invocation form (the lightweight discovery and status probes
+use a smaller variant):
 
 ```text
 git -c log.showSignature=false -C <directory> <subcommand> <arguments...>
@@ -64,8 +64,8 @@ Properties shared by the wrappers:
 - Machine-readable formats are preferred: NUL separators (`-z`), `--porcelain=v2`, and
   NUL-delimited `--format` strings. Localized human output is never parsed.
 
-`gitcmd.ShouldLog` classifies durable writes for `--debug` logging. `git add` is deliberately silent
-because it runs on every poll; the commit is the effective write.
+`gitcmd.ShouldLog` classifies durable writes for `--debug` logging. `git add` stays silent because it
+runs on every poll; the commit is the effective write.
 
 ---
 
@@ -424,10 +424,10 @@ are capped at 256 KiB and file lists at 500 entries.
 
 ---
 
-## Revert restores blobs, not checkouts
+## Revert file writing
 
-Revert deliberately does not run `git checkout`, `git restore`, or `git apply`. It reads the snapshot
-tree and writes files directly:
+Revert does not run `git checkout`, `git restore`, or `git apply`. It reads the snapshot tree and
+writes files directly:
 
 ```bash
 git -C <placeholder> ls-tree -r -l -z <commit> -- <path>
@@ -459,8 +459,8 @@ the preview and the detail.
 ### Operation output
 
 The status document and SSE stream carry only the bounded preview. The complete captured output is
-served — and only served — through `GET /api/v1/git/operations/output?id=<operation-id>`, which
-returns `{"output": "...", "truncated": true|false}`. The UI renders at most two inline lines and
+served only through `GET /api/v1/git/operations/output?id=<operation-id>`, which returns
+`{"output": "...", "truncated": true|false}`. The UI renders at most two inline lines and
 loads the rest in a details dialog on demand; a failed CLI command reads the detail endpoint for its
 error message. The response is 400 without `id` and 404 for an unknown operation.
 
@@ -506,6 +506,6 @@ a persisted graph cache, and a watcher that reduces polling.
 
 ## Related documentation
 
-- [Recording and history](recording.md) — snapshot contents, initialization, retention.
-- [Architecture](architecture.md) — process model, API, and frontend.
-- [ADR 0002](adr/0002-git-workflow-safety.md) — Git workflow safety boundaries.
+- [Recording and history](recording.md): snapshot contents, initialization, retention.
+- [Architecture](architecture.md): process model, API, and frontend.
+- [ADR 0002](adr/0002-git-workflow-safety.md): Git workflow safety rules.

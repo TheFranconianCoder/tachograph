@@ -1,12 +1,12 @@
 # Process Model and Communication
 
 Tachograph separates desktop lifecycle from the window/webview process in production. Development uses a
-single Wails process so it matches Steward's `task dev` path. This document is the reference for which
-process owns which state and how the pieces communicate.
+single Wails process so it matches Steward's `task dev` path. This document describes which process
+manages which state and how the processes communicate.
 
 ## Process roles
 
-| Role | Entry point | Owns | Does not own |
+| Role | Entry point | Responsible for | Does not handle |
 | --- | --- | --- | --- |
 | Tray supervisor | `tachograph` / `tachograph app` (detached on Linux terminals unless `--foreground`) | Config, history store, recorder supervisor, Git engine and operations, watcher, loopback control API, update check loop/state, tray icon/menu, IPC endpoint, autostart/desktop entry, GUI child lifetime | Wails window or webview, native updater download/swap |
 | Wails GUI child | `tachograph --gui` launched with `TACHOGRAPH_TRAY=1` | Wails window, embedded/Vite frontend, generated `WailsService` binding, status event delivery, native Wails updater instance | Recorder, history, Git execution, filesystem state beyond rendering |
@@ -81,8 +81,8 @@ limit is 64 MiB (`desktop.MaxMessageSize`).
 | Wails binding | Child process internal | Frontend `apiCall` → `WailsService.Invoke` → stdio request. |
 | Wails event | Child process internal | `tachograph:status` status snapshots to the frontend. |
 
-The loopback API remains the same handler surface as the stdio bridge. It is the client boundary for CLI
-and headless operation. HTTP is never a GUI transport: whenever a tray supervisor exists, all GUI backend
+The loopback API uses the same handler as the stdio bridge. It is the HTTP interface for CLI and
+headless operation. HTTP is never a GUI transport: whenever a tray supervisor exists, all GUI backend
 communication runs over stdio only; the GUI child has no HTTP client for it.
 
 ### Lifecycle
