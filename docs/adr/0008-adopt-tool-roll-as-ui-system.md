@@ -15,7 +15,7 @@ visual rules and made Tool Roll improvements unavailable to Tachograph.
 ## Rules & Solutions
 
 - **Tool Roll is the source of truth.** `web/package.json` pins
-  `github:TheFranconianCoder/tool-roll#v0.6.2` for reproducible release builds.
+  `github:TheFranconianCoder/tool-roll#v0.7.0` for reproducible release builds.
   `web/vite.config.ts` aliases the sibling `../../tool-roll` checkout only in `serve` mode so
   development picks up local Tool Roll changes; production builds resolve the pinned package.
   `web/src/main.ts` imports `tool-roll/style.css`, and components consume `--tr-*` tokens.
