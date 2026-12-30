@@ -305,11 +305,12 @@ git -C <dir> commit -m "<message>"
 Squash and merge take a labeled checkpoint snapshot before touching the target. Pull and combine do
 the same. Checkpoint snapshots update the live worktree counters and status broadcast so the project
 list stays aligned with the timeline. Fast-forward is unavailable when the target has commits the source does not have. A
-conflict is listed; the only in-app action is abort. After a successful merge or squash, the UI may
-delete the source branch through the branch or worktree removal path below; it is a separate
-operation, requires an explicit choice, and never touches a remote branch. When the cleanup deletes
-the worktree an open Changes view is showing, the view moves to the worktree that received the
-merge. A worktree removed outside that flow still falls back to the project's main worktree.
+conflict is listed; the only in-app action is abort. After a successful merge or squash, the UI
+shows a Merge finished alert in the Git drawer that may delete the source branch through the branch
+or worktree removal path below; it is a separate operation, requires an explicit choice, and never
+touches a remote branch. When the cleanup deletes the worktree an open Changes view is showing, the
+view moves to the worktree that received the merge. A worktree removed outside that flow still
+falls back to the project's main worktree.
 
 The source is a ref, not a checkout, so the same command brings the main branch into a linked
 worktree. The UI offers that direction as **from main** on a worktree row and in the Changes branch

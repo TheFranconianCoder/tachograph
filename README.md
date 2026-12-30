@@ -708,9 +708,10 @@ The dialog runs in both directions. A worktree row's **from main** targets that 
 main branch as the source and preselects the merge commit, which is how a parallel worktree stays
 current. The Changes branch bar offers the same action, and both entry points are enabled only
 while main has new commits. The main branch is never a cleanup candidate, so the reverse direction
-never offers to delete it. After a successful merge or squash the Git drawer offers to delete
-the source branch directly. A squash needs an explicit force choice because its source commits are not ancestors of
-the target; when the source is checked out in a linked worktree, the same offer removes that
+never offers to delete it. After a successful merge or squash the Git drawer shows a **Merge
+finished** alert offering to delete the source branch directly. A squash needs an explicit force
+choice because its source commits are not ancestors of the target; when the source is checked out
+in a linked worktree, the same offer removes that
 worktree together with its branch, with a separate force choice for uncommitted files. Remote
 branches are never touched. If the removed worktree is the one currently open in Changes, the view
 falls back to the project's main worktree instead of keeping the dead path.

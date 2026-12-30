@@ -947,24 +947,28 @@
         </div>
     {/if}
     {#if mergeCleanup && mergeCleanup.source !== mainBranch}
-        <div class="drawer-cleanup" role="status">
-            <span>
-                Merged <span class="mono">{mergeCleanup.source}</span> into
-                <span class="mono">{baseName(mergeCleanup.target)}</span>.
-            </span>
-            <div class="drawer-cleanup__actions">
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={projectBusy}
-                    onclick={deleteMergeSource}
-                >
-                    Delete source branch
-                </Button>
-                <Button variant="ghost" size="sm" onclick={() => (mergeCleanup = null)}>
-                    Keep
-                </Button>
-            </div>
+        <div class="drawer-cleanup">
+            <Alert tone="success" title="Merge finished">
+                <div class="drawer-cleanup__body">
+                    <span>
+                        Merged <span class="mono">{mergeCleanup.source}</span> into
+                        <span class="mono">{baseName(mergeCleanup.target)}</span>.
+                    </span>
+                    <div class="drawer-cleanup__actions">
+                        <Button
+                            variant="primary"
+                            size="sm"
+                            disabled={projectBusy}
+                            onclick={deleteMergeSource}
+                        >
+                            Delete source branch
+                        </Button>
+                        <Button variant="ghost" size="sm" onclick={() => (mergeCleanup = null)}>
+                            Keep
+                        </Button>
+                    </div>
+                </div>
+            </Alert>
         </div>
     {/if}
 
@@ -2052,22 +2056,17 @@
         min-width: 0;
     }
 
-    .drawer-running,
-    .drawer-cleanup {
+    .drawer-running {
         display: flex;
         flex: none;
         align-items: center;
         gap: 10px;
         margin: 10px 16px 0;
         padding: 8px 12px;
-        border: 1px solid var(--tr-line);
+        border: 1px solid color-mix(in srgb, var(--tr-accent) 45%, var(--tr-line));
         border-radius: var(--tr-radius-sm);
         background: var(--tr-bg-elevated);
         font-size: 11.5px;
-    }
-
-    .drawer-running {
-        border-color: color-mix(in srgb, var(--tr-accent) 45%, var(--tr-line));
     }
 
     .drawer-running__dot {
@@ -2097,12 +2096,21 @@
     }
 
     .drawer-cleanup {
+        flex: none;
+        margin: 10px 16px 0;
+    }
+
+    .drawer-cleanup__body {
+        display: flex;
         flex-wrap: wrap;
+        gap: 8px 12px;
+        align-items: center;
         justify-content: space-between;
     }
 
     .drawer-cleanup__actions {
         display: flex;
+        flex-wrap: wrap;
         gap: 6px;
         margin-left: auto;
     }
