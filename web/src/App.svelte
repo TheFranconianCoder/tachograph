@@ -921,13 +921,13 @@
     </div>
 {:else}
 <AppLayout
-    class={status?.update?.available ? 'app-layout--update' : ''}
     brandIcon="/icon.svg"
     brandName="Tachograph"
     brandSubline="Local history recorder"
     padding="md"
     bind:theme={themeMode}
     onsettings={() => (settingsOpen = true)}
+    settingsMarker={status?.update?.available ?? false}
     onthemechange={handleThemeChange}
     windowControls
     {maximized}

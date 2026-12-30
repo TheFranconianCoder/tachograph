@@ -202,7 +202,7 @@ task hooks              # install the lefthook Git hooks
 - **A test that starts Git uses `internal/testutil.GitEnv`**, directly or through `TestMain`, and
   never inherits the developer's signing, editor or hooks (ADR 0004). A fixture that creates a tag
   passes `--no-sign`.
-- **The desktop frontend uses Wails3 and Tool Roll** (release builds pin `github:TheFranconianCoder/tool-roll#v0.7.0`; Vite `serve` aliases the sibling `../../tool-roll` checkout for local development, `web/src/main.ts`, ADR 0008). `AppLayout` is
+- **The desktop frontend uses Wails3 and Tool Roll** (release builds pin `github:TheFranconianCoder/tool-roll#v0.8.0`; Vite `serve` aliases the sibling `../../tool-roll` checkout for local development, `web/src/main.ts`, ADR 0008). `AppLayout` is
   the application shell (no sidebar; brand in topbar, framed main surface, scroll-to-top),
   and its components and `--tr-*` tokens replace a local palette, modal, select or icon set.
   Tool Roll is the base library; Tachograph-specific spacing and focus-ring geometry live in

@@ -635,17 +635,3 @@ a.tr-icon-btn.tr-icon-btn:focus-visible {
     outline-offset: -2px;
 }
 
-/* The topbar Settings action carries an accent dot while an update is available. */
-.app-layout--update .tr-app-layout__topbar-actions .tr-icon-btn[aria-label='Settings']::after {
-    position: absolute;
-    top: 5px;
-    right: 5px;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--tr-accent);
-    box-shadow: 0 0 0 2px var(--tr-bg-sidebar);
-    content: '';
-    pointer-events: none;
-}
-
