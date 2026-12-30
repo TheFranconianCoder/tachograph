@@ -32,7 +32,7 @@ here; the rationale for a rule belongs in an ADR.
 
 ## Current state
 
-The current release is `v2.3.4`, with the following feature set:
+The current release is `v2.3.5`, with the following feature set:
 
 - **Recording.** Every worktree gets a timeline of snapshots. `watchexec` triggers on change when it
   is installed; an adaptive poll is the fallback and the liveness check. A linked worktree that
@@ -202,7 +202,7 @@ task hooks              # install the lefthook Git hooks
 - **A test that starts Git uses `internal/testutil.GitEnv`**, directly or through `TestMain`, and
   never inherits the developer's signing, editor or hooks (ADR 0004). A fixture that creates a tag
   passes `--no-sign`.
-- **The desktop frontend uses Wails3 and Tool Roll** (release builds pin `github:TheFranconianCoder/tool-roll#v0.8.0`; Vite `serve` aliases the sibling `../../tool-roll` checkout for local development, `web/src/main.ts`, ADR 0008). `AppLayout` is
+- **The desktop frontend uses Wails3 and Tool Roll** (release builds pin `github:TheFranconianCoder/tool-roll#v0.8.1`; Vite `serve` aliases the sibling `../../tool-roll` checkout for local development, `web/src/main.ts`, ADR 0008). `AppLayout` is
   the application shell (no sidebar; brand in topbar, framed main surface, scroll-to-top),
   and its components and `--tr-*` tokens replace a local palette, modal, select or icon set.
   Tool Roll is the base library; Tachograph-specific spacing and focus-ring geometry live in

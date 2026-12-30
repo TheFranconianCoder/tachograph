@@ -15,7 +15,7 @@
 Tachograph records the states between Git commits for every worktree. Each worktree has its own
 timeline, and the snapshots stay out of the project's Git graph.
 
-> **Status:** **v2.3.4: Wails3 desktop release.** Every worktree has a snapshot timeline with a
+> **Status:** **v2.3.5: Wails3 desktop release.** Every worktree has a snapshot timeline with a
 > file filter, a colored per-file diff, snapshot revert and snapshot labels, recorded by watchexec
 > events with an adaptive poll fallback. The project Git drawer adds changes, staging, commits, a
 > commit graph, branch comparison, fetch/pull/push, squash merge and tip-commit combine. The
@@ -187,7 +187,7 @@ Without Task installed:
 ```bash
 cd web && pnpm install && pnpm build && cd ..
 CGO_ENABLED=0 go build -tags "production,purego,nofakecgo" -trimpath -buildvcs=false \
-  -ldflags="-w -s -X github.com/TheFranconianCoder/tachograph/internal/version.Version=2.3.4" -o bin/tachograph ./cmd/tachograph
+  -ldflags="-w -s -X github.com/TheFranconianCoder/tachograph/internal/version.Version=2.3.5" -o bin/tachograph ./cmd/tachograph
 ```
 
 `task audit` builds a CycloneDX SBOM with `syft`, scans it with `grype` (configured in
@@ -202,7 +202,7 @@ wails3 dev
 # or: task dev
 ```
 
-`wails3 dev` uses `build/config.yml`, builds `bin/tachograph` without the `production` tag so the Wails dev asset proxy talks to the Vite dev server, and runs the GUI directly (`bin/tachograph --gui --port 19211`). Frontend changes hot-reload through Vite; Go changes rebuild and restart the GUI. The official `wails3` CLI (v3.2.0) defaults to CGO on Linux/macOS, so `mise.toml` sets `WAILS_PUREGO=1` to opt into the purego backend and have `wails3 build/package/dev` inject the `purego` build tag; `CGO_ENABLED=0` keeps direct `go build`/`go test` commands CGO-free as well (those still need the explicit `purego` tag, which the Taskfile passes). Production builds pin `github:TheFranconianCoder/tool-roll#v0.8.0`; Vite `serve` aliases the sibling `../tool-roll` checkout so local Tool Roll changes are picked up immediately during development. Run `task build` to restore the production binary afterwards.
+`wails3 dev` uses `build/config.yml`, builds `bin/tachograph` without the `production` tag so the Wails dev asset proxy talks to the Vite dev server, and runs the GUI directly (`bin/tachograph --gui --port 19211`). Frontend changes hot-reload through Vite; Go changes rebuild and restart the GUI. The official `wails3` CLI (v3.2.0) defaults to CGO on Linux/macOS, so `mise.toml` sets `WAILS_PUREGO=1` to opt into the purego backend and have `wails3 build/package/dev` inject the `purego` build tag; `CGO_ENABLED=0` keeps direct `go build`/`go test` commands CGO-free as well (those still need the explicit `purego` tag, which the Taskfile passes). Production builds pin `github:TheFranconianCoder/tool-roll#v0.8.1`; Vite `serve` aliases the sibling `../tool-roll` checkout so local Tool Roll changes are picked up immediately during development. Run `task build` to restore the production binary afterwards.
 
 The headless/CLI control service listens on `127.0.0.1:9211` when requested or running alongside
 the desktop window:
