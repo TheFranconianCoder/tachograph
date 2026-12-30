@@ -260,9 +260,9 @@ a {
     display: inline-flex;
     flex: none;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: space-between;
     justify-self: end;
-    width: 5.5rem;
+    width: 4.5rem;
     gap: 5px;
     color: var(--tr-muted);
     font-family: var(--tr-font-mono);
